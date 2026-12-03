@@ -262,7 +262,7 @@ public struct GeminiSeminarTutorView: View {
                                     .font(.caption2)
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
-                                    .background(palette.cardBackground)
+                                    .background(palette.elevatedCard)
                                     .foregroundStyle(palette.secondaryInk)
                                     .clipShape(Capsule())
                             }
