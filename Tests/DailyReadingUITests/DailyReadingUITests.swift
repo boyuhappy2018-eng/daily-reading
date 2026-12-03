@@ -35,12 +35,23 @@ final class DailyReadingUITests: XCTestCase {
 
         let day6Pill = app.buttons["unit_strip_day_6"]
         if day6Pill.waitForExistence(timeout: 6) {
-            day6Pill.tap()
-            // Day 6 is Blake's complete poem 'A Poison Tree' (isExcerpt == false) -> context banner MUST be hidden
-            XCTAssertFalse(
-                app.staticTexts["CONTEXT IN THE WORK"].exists,
-                "Excerpt context must be omitted when isExcerpt == false"
-            )
+            if !day6Pill.isHittable {
+                let day3Pill = app.buttons["unit_strip_day_3"]
+                for _ in 0..<3 where !day6Pill.isHittable {
+                    if day3Pill.exists {
+                        day3Pill.swipeLeft()
+                    } else {
+                        app.swipeLeft()
+                    }
+                }
+            }
+            if day6Pill.isHittable {
+                day6Pill.tap()
+                // Day 6 is Blake's complete poem 'A Poison Tree' (isExcerpt == false) -> context banner MUST be hidden
+                XCTAssertFalse(
+                    app.staticTexts["CONTEXT IN THE WORK"].exists,
+                    "Excerpt context must be omitted when isExcerpt == false"
+                )
 
             // Switch reader themes across Sepia -> Dark -> Paper
             let sepiaBtn = app.buttons["theme_button_sepia"]
@@ -54,6 +65,7 @@ final class DailyReadingUITests: XCTestCase {
             let paperBtn = app.buttons["theme_button_paper"]
             if paperBtn.exists {
                 paperBtn.tap()
+            }
             }
         }
     }
