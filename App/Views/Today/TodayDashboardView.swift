@@ -138,45 +138,76 @@ public struct TodayDashboardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
+    private var currentUnitReadings: [ReadingEntryDTO] {
+        let unitNum = activeReading.unitNumber
+        let sameUnit = store.readings.filter { $0.unitNumber == unitNum }
+        return sameUnit.isEmpty ? Array(store.readings.prefix(7)) : sameUnit
+    }
+
     private var unitStripSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("UNIT 1: WRATH, PRIDE & POWER (DAYS 1–7)")
+            Text(activeReading.unitTheme.uppercased())
                 .font(.caption2.weight(.bold))
                 .tracking(1.0)
                 .foregroundStyle(palette.secondaryInk)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(store.readings) { item in
-                        Button {
-                            openReading(day: item.dayNumber)
-                        } label: {
+                    ForEach(currentUnitReadings) { item in
+                        let unlocked = store.isReadingUnlocked(item)
+                        if unlocked {
+                            Button {
+                                openReading(day: item.dayNumber)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle.dotted")
+                                        .foregroundStyle(item.completed ? palette.success : palette.accent)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("Day \(item.dayNumber)")
+                                            .font(.caption.weight(.bold))
+                                            .foregroundStyle(palette.primaryInk)
+                                        Text(item.author.components(separatedBy: " ").last ?? item.author)
+                                            .font(.caption2)
+                                            .foregroundStyle(palette.secondaryInk)
+                                    }
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(item.dayNumber == activeReading.dayNumber ? palette.accentSoftFill : palette.elevatedCard)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(
+                                            item.dayNumber == activeReading.dayNumber ? palette.accent : palette.borderHairline,
+                                            lineWidth: 1
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("unit_strip_day_\(item.dayNumber)")
+                        } else {
                             HStack(spacing: 6) {
-                                Image(systemName: item.completed ? "checkmark.circle.fill" : "circle.dotted")
-                                    .foregroundStyle(item.completed ? palette.success : palette.accent)
+                                Image(systemName: "lock.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.mutedInk)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("Day \(item.dayNumber)")
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(palette.primaryInk)
-                                    Text(item.author.components(separatedBy: " ").last ?? item.author)
-                                        .font(.caption2)
-                                        .foregroundStyle(palette.secondaryInk)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(palette.mutedInk)
+                                    Text(String(item.dateBJT.suffix(5)))
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(palette.mutedInk.opacity(0.85))
                                 }
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(item.dayNumber == activeReading.dayNumber ? palette.accentSoftFill : palette.elevatedCard)
+                            .background(palette.subtleSurface.opacity(0.55))
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(
-                                        item.dayNumber == activeReading.dayNumber ? palette.accent : palette.borderHairline,
-                                        lineWidth: 1
-                                    )
+                                    .strokeBorder(palette.borderHairline.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                             )
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("unit_strip_day_\(item.dayNumber)")
                     }
                 }
             }
@@ -277,23 +308,62 @@ public struct TodayDashboardView: View {
     @ViewBuilder
     private var eveningModuleSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("22:30 BJT · Evening Literary Craft Slot", systemImage: "moon.stars.fill")
+            HStack {
+                Label(
+                    "\(String(format: "%02d:%02d", store.preferences.eveningCraftHour, store.preferences.eveningCraftMinute)) BJT · Evening Literary Craft Slot",
+                    systemImage: "moon.stars.fill"
+                )
                 .font(.caption.weight(.bold))
                 .foregroundStyle(palette.accent)
+                Spacer()
+                if !store.isEveningCraftUnlockedNow {
+                    Text(store.eveningCraftCountdownText)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.secondaryInk)
+                        .clipShape(Capsule())
+                }
+            }
 
-            switch cadencePlan.eveningModule {
-            case .dailyCraftNote:
-                if let noteNum = cadencePlan.expectedCraftNoteNumber,
-                   let note = store.craftNotes.first(where: { $0.noteNumber == noteNum }) {
-                    CraftNoteCardView(note: note, store: store)
+            if !store.isEveningCraftUnlockedNow {
+                HStack(spacing: 14) {
+                    Image(systemName: "envelope.badge.shield.half.filled")
+                        .font(.title2)
+                        .foregroundStyle(palette.accent)
+                        .frame(width: 42, height: 42)
+                        .background(palette.accentSoftFill)
+                        .clipShape(Circle())
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Tonight's Literary Craft Note Is Sealed")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(palette.primaryInk)
+                        Text("Reveals automatically at \(String(format: "%02d:%02d", store.preferences.eveningCraftHour, store.preferences.eveningCraftMinute)) BJT so your morning reading stays spoiler-free. You can inspect the full 28-day syllabus anytime in Settings.")
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
                 }
-            case .weeklyCraftQuiz:
-                if let weekQuiz = store.weeklyQuizzes.first(where: { $0.weekNumber == cadencePlan.expectedWeekQuizNumber }) ?? store.weeklyQuizzes.first {
-                    WeeklyCraftQuizView(quiz: weekQuiz, store: store)
-                }
-            case .monthlyMilestoneExam:
-                if let exam = store.monthlyExams.first(where: { $0.examNumber == cadencePlan.expectedMonthlyExamNumber }) ?? store.monthlyExams.first {
-                    MonthlyExamView(exam: exam, store: store)
+                .padding(18)
+                .literaryCard(palette: palette, cornerRadius: 16)
+            } else {
+                switch cadencePlan.eveningModule {
+                case .dailyCraftNote:
+                    if let noteNum = cadencePlan.expectedCraftNoteNumber,
+                       let note = store.craftNotes.first(where: { $0.noteNumber == noteNum }) {
+                        CraftNoteCardView(note: note, store: store)
+                    }
+                case .weeklyCraftQuiz:
+                    if let weekQuiz = store.weeklyQuizzes.first(where: { $0.weekNumber == cadencePlan.expectedWeekQuizNumber }) ?? store.weeklyQuizzes.first {
+                        WeeklyCraftQuizView(quiz: weekQuiz, store: store)
+                    }
+                case .monthlyMilestoneExam:
+                    if let exam = store.monthlyExams.first(where: { $0.examNumber == cadencePlan.expectedMonthlyExamNumber }) ?? store.monthlyExams.first {
+                        MonthlyExamView(exam: exam, store: store)
+                    }
                 }
             }
         }

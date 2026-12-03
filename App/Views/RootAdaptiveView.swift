@@ -205,8 +205,8 @@ public struct RootAdaptiveView: View {
                     }
                 }
 
-                Section("Curriculum · \(store.readings.count) Days") {
-                    ForEach(store.readings) { entry in
+                Section(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days") {
+                    ForEach(store.visibleReadings) { entry in
                         Button {
                             selectedReadingDay = entry.dayNumber
                         } label: {
@@ -232,6 +232,18 @@ public struct RootAdaptiveView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar_day_\(entry.dayNumber)")
+                    }
+
+                    if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
+                        HStack(spacing: 6) {
+                            Image(systemName: "lock.fill")
+                                .font(.caption2)
+                                .foregroundStyle(palette.mutedInk)
+                            Text("Next drop unlocks tomorrow \(String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute))")
+                                .font(.caption2)
+                                .foregroundStyle(palette.mutedInk)
+                        }
+                        .padding(.vertical, 2)
                     }
                 }
             }

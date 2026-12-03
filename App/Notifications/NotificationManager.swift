@@ -35,17 +35,38 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
 
     @Published public private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     @Published public private(set) var scheduledSpecs: [ScheduledNotificationSpec] = []
+    @Published public private(set) var armedPendingSummaries: [String] = []
     @Published public private(set) var lastDebugBannerSummary: String? = nil
     @Published public var activeInAppBanner: InAppNotificationBanner? = nil
 
     private var bannerDismissTask: Task<Void, Never>? = nil
+    private var foregroundWatcherTask: Task<Void, Never>? = nil
+    private var firedWatcherKeys = Set<String>()
 
     private override init() {
         super.init()
         UNUserNotificationCenter.current().delegate = self
     }
 
-    /// Ensures macOS and iOS actually display notification banners & sound even when Daily Reading is open in the foreground.
+    private var preferredNotificationSound: UNNotificationSound {
+        #if os(macOS)
+        return UNNotificationSound(named: UNNotificationSoundName("Glass.aiff"))
+        #else
+        return .default
+        #endif
+    }
+
+    public func playDingChime() {
+        #if os(macOS)
+        if let glass = NSSound(named: NSSound.Name("Glass")) {
+            glass.play()
+        } else {
+            NSSound.beep()
+        }
+        #endif
+    }
+
+    /// Ensures macOS and iOS actually display notification banners & crisp sound even when Daily Reading is open in the foreground.
     nonisolated public func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
@@ -54,6 +75,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
     }
 
     public func presentInAppBanner(title: String, subtitle: String, body: String, sfSymbol: String = "bell.badge.fill") {
+        playDingChime()
         let banner = InAppNotificationBanner(title: title, subtitle: subtitle, body: body, sfSymbol: sfSymbol)
         activeInAppBanner = banner
         bannerDismissTask?.cancel()
@@ -86,6 +108,57 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
     public func refreshAuthorizationStatus() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         self.authorizationStatus = settings.authorizationStatus
+    }
+
+    public func refreshArmedPendingSummary() async {
+        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        let summaries = pending
+            .filter { $0.identifier.hasPrefix("daily_reading_") }
+            .sorted { $0.identifier < $1.identifier }
+            .map { req -> String in
+                if let cal = req.trigger as? UNCalendarNotificationTrigger,
+                   let h = cal.dateComponents.hour,
+                   let m = cal.dateComponents.minute {
+                    return String(format: "%02d:%02d — %@", h, m, req.content.title)
+                }
+                return req.content.title
+            }
+        self.armedPendingSummaries = summaries
+    }
+
+    /// Runs a lightweight 30-second live clock watcher while the app is open so scheduled BJT triggers
+    /// (06:30 Morning Drop, 22:00 Owl Check-In, 22:30 Evening Craft Unlock) fire on the exact minute with a crisp chime
+    /// and also refresh the live UI clock for spoiler-free 22:30 reveals.
+    public func startForegroundScheduleWatcher(store: CurriculumStore) {
+        foregroundWatcherTask?.cancel()
+        foregroundWatcherTask = Task { [weak self, weak store] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled, let self, let store else { break }
+                let now = Date()
+                store.liveClockTick = now
+
+                guard store.preferences.notificationsEnabled else { continue }
+                let cal = BJTScheduler.bjtCalendar(timezoneIdentifier: store.preferences.timezoneIdentifier)
+                let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+                guard let h = comps.hour, let m = comps.minute else { continue }
+                let dayKey = BJTScheduler.dateStringBJT(from: now, timezoneIdentifier: store.preferences.timezoneIdentifier)
+
+                for spec in self.scheduledSpecs where !spec.isSuppressedDueToCrossDeviceCompletion {
+                    if spec.hour == h && spec.minute == m {
+                        let fireKey = "\(dayKey)-\(spec.slot.rawValue)-\(h):\(m)"
+                        if self.firedWatcherKeys.insert(fireKey).inserted {
+                            self.presentInAppBanner(
+                                title: spec.title,
+                                subtitle: spec.subtitle,
+                                body: spec.body,
+                                sfSymbol: spec.slot == .nightlyOwlCheckIn ? "bird.fill" : "bell.badge.fill"
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public func requestAuthorizationIfNeeded() async -> Bool {
@@ -152,9 +225,15 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
             center.removePendingNotificationRequests(withIdentifiers: managedIds)
         }
 
-        guard preferences.notificationsEnabled else { return }
+        guard preferences.notificationsEnabled else {
+            await refreshArmedPendingSummary()
+            return
+        }
         await refreshAuthorizationStatus()
-        guard authorizationStatus == .authorized || authorizationStatus == .provisional else { return }
+        guard authorizationStatus == .authorized || authorizationStatus == .provisional else {
+            await refreshArmedPendingSummary()
+            return
+        }
 
         let targetTZ = BJTScheduler.resolvedTimeZone(preferences.timezoneIdentifier)
         for spec in allSpecs where !spec.isSuppressedDueToCrossDeviceCompletion {
@@ -162,7 +241,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
             content.title = spec.title
             content.subtitle = spec.subtitle
             content.body = spec.body
-            content.sound = .default
+            content.sound = preferredNotificationSound
 
             var dateMatching = DateComponents()
             dateMatching.timeZone = targetTZ
@@ -178,6 +257,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
             )
             try? await center.add(request)
         }
+        await refreshArmedPendingSummary()
     }
 
     /// Smart cross-device cancellation: called immediately when local or CloudKit-synced `completed == true`
@@ -214,7 +294,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
         content.title = evaluation.headline
         content.subtitle = evaluation.badgeLabel
         content.body = evaluation.message
-        content.sound = .default
+        content.sound = preferredNotificationSound
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false)
         let reqId = "daily_reading_debug_preview_\(evaluation.state.rawValue)_\(Int(Date().timeIntervalSince1970))"
@@ -242,7 +322,7 @@ public final class NotificationManager: NSObject, ObservableObject, UNUserNotifi
         content.title = spec.title
         content.subtitle = spec.subtitle
         content.body = spec.body
-        content.sound = .default
+        content.sound = preferredNotificationSound
 
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false)
         let reqId = "daily_reading_debug_spec_\(spec.slot.rawValue)_\(Int(Date().timeIntervalSince1970))"

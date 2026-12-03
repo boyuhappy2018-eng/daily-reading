@@ -43,6 +43,8 @@ public final class CurriculumStore {
     /// Optional BJT simulation override in Settings for testing Day 7 / Day 28 / Owl states;
     /// `nil` uses real wall-clock `Asia/Shanghai` date, defaulting to `"2026-12-02"` when anchored to seed.
     public var simulatedDateOverrideBJT: String? = nil
+    public var bypassSpoilersForTesting: Bool = false
+    public var liveClockTick: Date = Date()
     public var isExpandingCurriculum: Bool = false
     public var isCommissioningSpecialEdition: Bool = false
     public var expansionStatusMessage: String? = nil
@@ -93,9 +95,59 @@ public final class CurriculumStore {
             return override
         }
         return BJTScheduler.dateStringBJT(
-            from: Date(),
+            from: liveClockTick,
             timezoneIdentifier: preferences.timezoneIdentifier
         )
+    }
+
+    public var isSpoilerProtectionActive: Bool {
+        preferences.hideFutureSpoilers && !bypassSpoilersForTesting
+    }
+
+    public func isReadingUnlocked(_ entry: ReadingEntryDTO) -> Bool {
+        if !isSpoilerProtectionActive { return true }
+        return entry.completed || entry.dateBJT <= effectiveDateBJT || entry.unitTheme.hasPrefix("Special Edition")
+    }
+
+    public var visibleReadings: [ReadingEntryDTO] {
+        guard isSpoilerProtectionActive else { return readings }
+        let unlocked = readings.filter { isReadingUnlocked($0) }
+        return unlocked.isEmpty ? Array(readings.prefix(1)) : unlocked
+    }
+
+    public var isEveningCraftUnlockedNow: Bool {
+        if !isSpoilerProtectionActive { return true }
+        if simulatedDateOverrideBJT != nil { return true }
+        let cal = BJTScheduler.bjtCalendar(timezoneIdentifier: preferences.timezoneIdentifier)
+        let comps = cal.dateComponents([.hour, .minute], from: liveClockTick)
+        let currentMins = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let unlockMins = preferences.eveningCraftHour * 60 + preferences.eveningCraftMinute
+        return currentMins >= unlockMins
+    }
+
+    public var eveningCraftCountdownText: String {
+        let cal = BJTScheduler.bjtCalendar(timezoneIdentifier: preferences.timezoneIdentifier)
+        let comps = cal.dateComponents([.hour, .minute], from: liveClockTick)
+        let currentMins = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
+        let unlockMins = preferences.eveningCraftHour * 60 + preferences.eveningCraftMinute
+        let diff = max(0, unlockMins - currentMins)
+        let hours = diff / 60
+        let mins = diff % 60
+        if hours > 0 {
+            return "Unlocks in \(hours)h \(mins)m"
+        }
+        return "Unlocks in \(mins)m"
+    }
+
+    public var visibleCraftNotes: [CraftNoteDTO] {
+        guard isSpoilerProtectionActive else { return craftNotes }
+        let today = effectiveDateBJT
+        return craftNotes.filter { note in
+            if note.readCompleted { return true }
+            if note.dateBJT < today { return true }
+            if note.dateBJT == today { return isEveningCraftUnlockedNow }
+            return false
+        }
     }
 
     public var summaryStats: SummaryStatsDTO {

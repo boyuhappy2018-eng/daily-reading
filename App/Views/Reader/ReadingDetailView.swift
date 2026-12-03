@@ -19,6 +19,9 @@ public struct ReadingDetailView: View {
     @State private var showInspector: Bool = true
     @State private var inspectorTab: InspectorStudyTab = .quiz
     @State private var savedInspectorBeforeFocus: Bool = true
+    @State private var useTwoColumnInFocus: Bool = true
+    @State private var isHoveringFocusPill: Bool = false
+    @State private var narration = PassageNarrationService.shared
 
     public init(
         dayNumber: Int,
@@ -41,6 +44,9 @@ public struct ReadingDetailView: View {
     }
 
     private var activeColumnMaxWidth: CGFloat {
+        if isFocusMode && useTwoColumnInFocus {
+            return 1180
+        }
         let base = isFocusMode
             ? store.preferences.readingColumnWidth.focusMaxWidth
             : store.preferences.readingColumnWidth.normalMaxWidth
@@ -72,77 +78,63 @@ public struct ReadingDetailView: View {
 
     @ViewBuilder
     private func readerBody(for entry: ReadingEntryDTO) -> some View {
-        let contentScroll = ScrollView {
-            VStack(alignment: .center, spacing: isFocusMode ? 30 : 26) {
-                if isFocusMode {
-                    HStack {
-                        Label("Immersive Focus Reader", systemImage: "viewfinder")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(palette.accent)
-                        Spacer()
-                        HStack(spacing: 6) {
-                            Button("A-") {
-                                store.preferences.fontSizePoints = max(14, store.preferences.fontSizePoints - 1)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                            Button("A+") {
-                                store.preferences.fontSizePoints = min(28, store.preferences.fontSizePoints + 1)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    isFocusMode = false
-                                }
-                            } label: {
-                                Label("Exit Focus", systemImage: "arrow.down.right.and.arrow.up.left")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(palette.accent)
-                            .controlSize(.small)
-                        }
-                    }
-                    .frame(maxWidth: activeColumnMaxWidth)
-                }
-
-                LiteraryPassageView(entry: entry, store: store, isFocusMode: isFocusMode)
-
-                if !isFocusMode, let synthesis = entry.unitSynthesis {
-                    UnitSynthesisCardView(
-                        synthesis: synthesis,
-                        stats: store.summaryStats,
-                        palette: palette
+        let contentScroll = ZStack(alignment: .topTrailing) {
+            ScrollView {
+                VStack(alignment: .center, spacing: isFocusMode ? 32 : 26) {
+                    LiteraryPassageView(
+                        entry: entry,
+                        store: store,
+                        isFocusMode: isFocusMode,
+                        useTwoColumnSpread: useTwoColumnInFocus
                     )
-                    .frame(maxWidth: activeColumnMaxWidth)
-                }
 
-                // When Focus Mode is active, keep only the pure reading passage & optional reflection card
-                // so the reader enjoys a full-screen distraction-free book experience.
-                if isFocusMode {
-                    OpenQuestionReflectionCardView(entry: entry, store: store)
+                    if !isFocusMode, let synthesis = entry.unitSynthesis {
+                        UnitSynthesisCardView(
+                            synthesis: synthesis,
+                            stats: store.summaryStats,
+                            palette: palette
+                        )
                         .frame(maxWidth: activeColumnMaxWidth)
-                } else if !allowRightInspector || !showInspector {
-                    VStack(alignment: .leading, spacing: 22) {
-                        VocabularyFiveCardView(entry: entry, store: store)
-                        AuthorBackgroundCardView(entry: entry, palette: palette)
-                        OpenQuestionReflectionCardView(entry: entry, store: store)
-                        QuickCheckQuizView(entry: entry, store: store)
-                        GeminiSeminarTutorView(entry: entry, store: store)
                     }
-                    .frame(maxWidth: activeColumnMaxWidth)
-                } else {
-                    OpenQuestionReflectionCardView(entry: entry, store: store)
+
+                    // In Focus Mode, show ONLY the pure borderless passage (plus optional quiet reflection at bottom)
+                    if isFocusMode {
+                        OpenQuestionReflectionCardView(entry: entry, store: store)
+                            .frame(maxWidth: 760)
+                            .padding(.top, 16)
+                    } else if !allowRightInspector || !showInspector {
+                        VStack(alignment: .leading, spacing: 22) {
+                            VocabularyFiveCardView(entry: entry, store: store)
+                            AuthorBackgroundCardView(entry: entry, palette: palette)
+                            OpenQuestionReflectionCardView(entry: entry, store: store)
+                            QuickCheckQuizView(entry: entry, store: store)
+                            GeminiSeminarTutorView(entry: entry, store: store)
+                        }
                         .frame(maxWidth: activeColumnMaxWidth)
+                    } else {
+                        OpenQuestionReflectionCardView(entry: entry, store: store)
+                            .frame(maxWidth: activeColumnMaxWidth)
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, isFocusMode ? 52 : 20)
+                .padding(.top, isFocusMode ? 44 : 24)
+                .padding(.bottom, 40)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, isFocusMode ? 36 : 20)
-            .padding(.vertical, isFocusMode ? 28 : 24)
+
+            if isFocusMode {
+                floatingFocusControlsPill(for: entry)
+                    .padding(.top, 14)
+                    .padding(.trailing, 20)
+            }
         }
-        .navigationTitle("Day \(entry.dayNumber) · \(entry.author)")
+        .navigationTitle(isFocusMode ? "" : "Day \(entry.dayNumber) · \(entry.author)")
         .inlineNavigationBarIfIOS()
+        #if os(macOS)
+        .toolbar(isFocusMode ? .hidden : .visible, for: .windowToolbar)
+        #else
+        .toolbar(isFocusMode ? .hidden : .visible, for: .navigationBar)
+        #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -157,7 +149,7 @@ public struct ReadingDetailView: View {
                             : "arrow.up.left.and.arrow.down.right"
                     )
                 }
-                .help("Immersive Focus Reader (Cmd+Shift+F) — Hides both sidebars and expands the passage")
+                .help("Immersive Focus Reader (Cmd+Shift+F) — Borderless full-screen canvas with 2-column verse spread")
                 .accessibilityIdentifier("toggle_focus_mode_button")
 
                 if allowRightInspector && !isFocusMode {
@@ -182,6 +174,84 @@ public struct ReadingDetailView: View {
                 }
         } else {
             contentScroll
+        }
+    }
+
+    private func floatingFocusControlsPill(for entry: ReadingEntryDTO) -> some View {
+        let isPlayingThis = (narration.activeDayNumber == entry.dayNumber && narration.isPlaying)
+        return HStack(spacing: 8) {
+            Button {
+                Task {
+                    await narration.togglePlayPause(
+                        entry: entry,
+                        config: store.aiConfiguration,
+                        voiceName: store.preferences.preferredNarrationVoice
+                    )
+                }
+            } label: {
+                Image(systemName: isPlayingThis ? "pause.fill" : "speaker.wave.2.fill")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .help("Listen with AI Studio Voice")
+
+            Divider().frame(height: 12)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    useTwoColumnInFocus.toggle()
+                }
+            } label: {
+                Image(systemName: useTwoColumnInFocus ? "rectangle.split.2x1" : "rectangle")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .help(useTwoColumnInFocus ? "Switch to Single Column" : "Switch to Two-Column Book Spread")
+
+            Button("A-") {
+                store.preferences.fontSizePoints = max(14, store.preferences.fontSizePoints - 1)
+            }
+            .font(.caption2.weight(.bold))
+            .buttonStyle(.plain)
+
+            Button("A+") {
+                store.preferences.fontSizePoints = min(28, store.preferences.fontSizePoints + 1)
+            }
+            .font(.caption2.weight(.bold))
+            .buttonStyle(.plain)
+
+            Divider().frame(height: 12)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isFocusMode = false
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                        .font(.caption2.weight(.bold))
+                    Text("Exit")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(palette.accent)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.escape, modifiers: [])
+        }
+        .foregroundStyle(palette.primaryInk)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(palette.elevatedCard.opacity(isHoveringFocusPill ? 0.96 : 0.65))
+        .clipShape(Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(palette.borderHairline.opacity(0.6), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 3)
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isHoveringFocusPill = hovering
+            }
         }
     }
 

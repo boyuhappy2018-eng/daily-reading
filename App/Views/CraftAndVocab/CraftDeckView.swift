@@ -144,8 +144,9 @@ public struct CraftDeckView: View {
     }
 
     private var filteredNotes: [CraftNoteDTO] {
-        guard let selectedCategory else { return store.craftNotes }
-        return store.craftNotes.filter { $0.category == selectedCategory }
+        let base = store.visibleCraftNotes
+        guard let selectedCategory else { return base }
+        return base.filter { $0.category == selectedCategory }
     }
 
     public var body: some View {

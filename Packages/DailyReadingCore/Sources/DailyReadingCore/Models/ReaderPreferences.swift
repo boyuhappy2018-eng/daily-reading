@@ -122,6 +122,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var enableExamCountdownAlerts: Bool
     public var enableMistakeReviewAlerts: Bool
     public var enableAfternoonSparkAlert: Bool
+    public var hideFutureSpoilers: Bool
+    public var preferredNarrationVoice: String
 
     public init(
         theme: ReaderTheme = .paper,
@@ -143,7 +145,9 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         notificationsEnabled: Bool = true,
         enableExamCountdownAlerts: Bool = true,
         enableMistakeReviewAlerts: Bool = true,
-        enableAfternoonSparkAlert: Bool = false
+        enableAfternoonSparkAlert: Bool = false,
+        hideFutureSpoilers: Bool = true,
+        preferredNarrationVoice: String = "Charon"
     ) {
         self.theme = theme
         self.fontFamily = fontFamily
@@ -165,6 +169,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.enableExamCountdownAlerts = enableExamCountdownAlerts
         self.enableMistakeReviewAlerts = enableMistakeReviewAlerts
         self.enableAfternoonSparkAlert = enableAfternoonSparkAlert
+        self.hideFutureSpoilers = hideFutureSpoilers
+        self.preferredNarrationVoice = preferredNarrationVoice
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -188,6 +194,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case enableExamCountdownAlerts
         case enableMistakeReviewAlerts
         case enableAfternoonSparkAlert
+        case hideFutureSpoilers
+        case preferredNarrationVoice
     }
 
     public init(from decoder: Decoder) throws {
@@ -212,5 +220,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.enableExamCountdownAlerts = try c.decodeIfPresent(Bool.self, forKey: .enableExamCountdownAlerts) ?? true
         self.enableMistakeReviewAlerts = try c.decodeIfPresent(Bool.self, forKey: .enableMistakeReviewAlerts) ?? true
         self.enableAfternoonSparkAlert = try c.decodeIfPresent(Bool.self, forKey: .enableAfternoonSparkAlert) ?? false
+        self.hideFutureSpoilers = try c.decodeIfPresent(Bool.self, forKey: .hideFutureSpoilers) ?? true
+        self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
     }
 }

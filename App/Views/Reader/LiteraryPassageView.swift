@@ -5,11 +5,20 @@ public struct LiteraryPassageView: View {
     public let entry: ReadingEntryDTO
     public let store: CurriculumStore
     public var isFocusMode: Bool
+    public var useTwoColumnSpread: Bool
 
-    public init(entry: ReadingEntryDTO, store: CurriculumStore, isFocusMode: Bool = false) {
+    @State private var narration = PassageNarrationService.shared
+
+    public init(
+        entry: ReadingEntryDTO,
+        store: CurriculumStore,
+        isFocusMode: Bool = false,
+        useTwoColumnSpread: Bool = false
+    ) {
         self.entry = entry
         self.store = store
         self.isFocusMode = isFocusMode
+        self.useTwoColumnSpread = useTwoColumnSpread
     }
 
     private var palette: ThemePalette {
@@ -20,7 +29,17 @@ public struct LiteraryPassageView: View {
         PassageLayoutEngine.buildLayout(for: entry, preferences: store.preferences)
     }
 
+    private var shouldRenderTwoColumns: Bool {
+        guard isFocusMode && useTwoColumnSpread else { return false }
+        let totalLines = layout.blocks.reduce(0) { $0 + $1.lines.count }
+        let isPrimarilyVerse = layout.blocks.contains { $0.type != .proseParagraph }
+        return isPrimarilyVerse && totalLines >= 14
+    }
+
     private var maxColumnWidth: CGFloat {
+        if shouldRenderTwoColumns {
+            return 1180
+        }
         let base = isFocusMode
             ? store.preferences.readingColumnWidth.focusMaxWidth
             : store.preferences.readingColumnWidth.normalMaxWidth
@@ -33,8 +52,11 @@ public struct LiteraryPassageView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: isFocusMode ? 28 : 24) {
+        VStack(alignment: .leading, spacing: isFocusMode ? 28 : 22) {
             metadataHeader
+            if !isFocusMode {
+                narrationPlayerBar
+            }
             if !store.preferences.minimalistMode && !isFocusMode {
                 readerTypographyToolbar
             }
@@ -52,6 +74,105 @@ public struct LiteraryPassageView: View {
             }
         }
         .frame(maxWidth: maxColumnWidth, alignment: .leading)
+    }
+
+    private var narrationPlayerBar: some View {
+        let isThisDayActive = (narration.activeDayNumber == entry.dayNumber)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button {
+                    Task {
+                        await narration.togglePlayPause(
+                            entry: entry,
+                            config: store.aiConfiguration,
+                            voiceName: store.preferences.preferredNarrationVoice
+                        )
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if narration.isLoadingAudio && isThisDayActive {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: (isThisDayActive && narration.isPlaying) ? "pause.fill" : "play.fill")
+                        }
+                        Text((isThisDayActive && narration.isPlaying) ? "Pause Reading" : "Listen · AI Studio Voice")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(palette.accent)
+                    .foregroundStyle(Color.white)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("passage_narration_play_button")
+
+                if isThisDayActive && (narration.isPlaying || narration.isPaused) {
+                    Button {
+                        narration.stop()
+                    } label: {
+                        Image(systemName: "stop.fill")
+                            .font(.caption)
+                            .padding(7)
+                            .background(palette.subtleSurface)
+                            .foregroundStyle(palette.primaryInk)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Menu {
+                    ForEach(NarrationVoiceOption.studioPresets) { voice in
+                        Button {
+                            store.preferences.preferredNarrationVoice = voice.apiName
+                        } label: {
+                            HStack {
+                                Text("\(voice.displayLabel) — \(voice.styleTag)")
+                                if store.preferences.preferredNarrationVoice == voice.apiName {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Label(store.preferences.preferredNarrationVoice, systemImage: "waveform")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.primaryInk)
+                        .clipShape(Capsule())
+                }
+                .menuStyle(.borderlessButton)
+
+                Menu {
+                    ForEach([Float(0.85), Float(1.0), Float(1.15)], id: \.self) { speed in
+                        Button(String(format: "%.2gx", speed)) {
+                            narration.playbackRate = speed
+                        }
+                    }
+                } label: {
+                    Text(String(format: "%.2gx", narration.playbackRate))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.secondaryInk)
+                        .clipShape(Capsule())
+                }
+                .menuStyle(.borderlessButton)
+
+                Spacer()
+            }
+
+            if isThisDayActive, let msg = narration.statusMessage {
+                Text(msg)
+                    .font(.caption2)
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private var metadataHeader: some View {
@@ -235,8 +356,90 @@ public struct LiteraryPassageView: View {
     }
 
     private var verbatimPassageCard: some View {
+        Group {
+            if shouldRenderTwoColumns {
+                twoColumnBookSpread
+            } else {
+                singleColumnBlocksView(layout.blocks)
+            }
+        }
+        .padding(isFocusMode ? 4 : 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(isFocusMode ? Color.clear : palette.elevatedCard)
+        .clipShape(RoundedRectangle(cornerRadius: isFocusMode ? 0 : 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: isFocusMode ? 0 : 16, style: .continuous)
+                .strokeBorder(isFocusMode ? Color.clear : palette.borderHairline, lineWidth: isFocusMode ? 0 : 1)
+        )
+        .accessibilityIdentifier("literary_passage_container")
+    }
+
+    private var twoColumnBookSpread: some View {
+        let split = splitBlocksIntoBalancedSpread(layout.blocks)
+        return HStack(alignment: .top, spacing: 52) {
+            singleColumnBlocksView(split.left)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Rectangle()
+                .fill(palette.borderHairline.opacity(0.45))
+                .frame(width: 1)
+                .padding(.vertical, 6)
+
+            singleColumnBlocksView(split.right)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func splitBlocksIntoBalancedSpread(_ blocks: [RenderedPassageBlock]) -> (left: [RenderedPassageBlock], right: [RenderedPassageBlock]) {
+        let totalLines = blocks.reduce(0) { $0 + $1.lines.count }
+        let targetHalf = max(1, (totalLines + 1) / 2)
+
+        var leftBlocks: [RenderedPassageBlock] = []
+        var rightBlocks: [RenderedPassageBlock] = []
+        var runningCount = 0
+
+        for block in blocks {
+            if runningCount < targetHalf {
+                if runningCount + block.lines.count <= targetHalf + 3 {
+                    leftBlocks.append(block)
+                    runningCount += block.lines.count
+                } else {
+                    // Split a long soliloquy/stanza cleanly across the left & right pages of the spread
+                    let cut = max(1, targetHalf - runningCount)
+                    let leftLines = Array(block.lines.prefix(cut))
+                    let rightLines = Array(block.lines.dropFirst(cut))
+                    if !leftLines.isEmpty {
+                        leftBlocks.append(RenderedPassageBlock(
+                            blockIndex: block.blockIndex,
+                            type: block.type,
+                            speaker: block.speaker,
+                            lines: leftLines,
+                            bottomStanzaSpacingPoints: 0,
+                            showsVerseAccentBar: block.showsVerseAccentBar
+                        ))
+                    }
+                    if !rightLines.isEmpty {
+                        rightBlocks.append(RenderedPassageBlock(
+                            blockIndex: block.blockIndex + 1000,
+                            type: block.type,
+                            speaker: nil,
+                            lines: rightLines,
+                            bottomStanzaSpacingPoints: block.bottomStanzaSpacingPoints,
+                            showsVerseAccentBar: block.showsVerseAccentBar
+                        ))
+                    }
+                    runningCount = totalLines
+                }
+            } else {
+                rightBlocks.append(block)
+            }
+        }
+        return (leftBlocks, rightBlocks)
+    }
+
+    private func singleColumnBlocksView(_ blocks: [RenderedPassageBlock]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(layout.blocks) { block in
+            ForEach(blocks) { block in
                 VStack(alignment: .leading, spacing: 0) {
                     if let speaker = block.speaker, !speaker.isEmpty {
                         Text(speaker.uppercased())
@@ -275,7 +478,7 @@ public struct LiteraryPassageView: View {
                     .overlay(alignment: .leading) {
                         if block.showsVerseAccentBar {
                             Rectangle()
-                                .fill(palette.borderHairline)
+                                .fill(palette.borderHairline.opacity(isFocusMode ? 0.5 : 1.0))
                                 .frame(width: 2)
                         }
                     }
@@ -285,10 +488,6 @@ public struct LiteraryPassageView: View {
                 .accessibilityIdentifier("passage_block_\(block.blockIndex)")
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .literaryCard(palette: palette, cornerRadius: 16)
-        .accessibilityIdentifier("literary_passage_container")
     }
 
     private func surroundingSummaryCard(_ items: [String]) -> some View {

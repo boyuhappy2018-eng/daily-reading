@@ -28,9 +28,10 @@ public struct LibraryBrowserView: View {
     }
 
     private var filteredReadings: [ReadingEntryDTO] {
+        let base = store.visibleReadings
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !q.isEmpty else { return store.readings }
-        return store.readings.filter { entry in
+        guard !q.isEmpty else { return base }
+        return base.filter { entry in
             entry.author.lowercased().contains(q)
                 || entry.workTitle.lowercased().contains(q)
                 || entry.unitTheme.lowercased().contains(q)

@@ -24,6 +24,9 @@ struct DailyReadingApp: App {
         }
 
         let createdStore = CurriculumStore(containerOutcome: outcome)
+        if isUITestInMemory {
+            createdStore.bypassSpoilersForTesting = true
+        }
         if ProcessInfo.processInfo.arguments.contains("--seed-date-2026-12-02") {
             createdStore.simulatedDateOverrideBJT = "2026-12-02"
         }
@@ -39,6 +42,9 @@ struct DailyReadingApp: App {
             )
             .modelContainer(store.modelContainer)
             .task {
+                if !ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory") {
+                    _ = await NotificationManager.shared.requestAuthorizationIfNeeded()
+                }
                 await NotificationManager.shared.syncSchedule(
                     readings: store.readings,
                     craftNotes: store.craftNotes,
@@ -46,6 +52,7 @@ struct DailyReadingApp: App {
                     monthlyExams: store.monthlyExams,
                     preferences: store.preferences
                 )
+                NotificationManager.shared.startForegroundScheduleWatcher(store: store)
             }
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {

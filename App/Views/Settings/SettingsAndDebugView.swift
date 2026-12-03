@@ -9,6 +9,7 @@ public struct SettingsAndDebugView: View {
     @State private var copiedStatusMessage: String? = nil
     @State private var cloudKitToggle: Bool = UserDefaults.standard.bool(forKey: "DailyReading.enableCloudKitSync")
     @State private var showScholarMemoryStudio: Bool = false
+    @State private var showFullSyllabusSheet: Bool = false
 
     public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
@@ -51,6 +52,9 @@ public struct SettingsAndDebugView: View {
         .navigationTitle("Settings, Sync & Owl Lab")
         .sheet(isPresented: $showScholarMemoryStudio) {
             ScholarMemoryStudioView(store: store)
+        }
+        .sheet(isPresented: $showFullSyllabusSheet) {
+            fullSyllabusInspectorSheet
         }
         .task {
             await notificationManager.refreshAuthorizationStatus()
@@ -284,6 +288,53 @@ public struct SettingsAndDebugView: View {
                 }
             }
 
+            Toggle("Spoiler-Free Daily Cadence (Hide tomorrow's reading & seal Craft Note until 22:30)", isOn: $bindableStore.preferences.hideFutureSpoilers)
+                .font(.caption.weight(.medium))
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Preloaded Full Syllabus Inspector")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(palette.primaryInk)
+                    Text("Browse all \(store.readings.count) preloaded days & \(store.craftNotes.count) Craft Notes privately here without spoiling the main workspace.")
+                        .font(.caption2)
+                        .foregroundStyle(palette.secondaryInk)
+                }
+                Spacer()
+                Button("Browse Full Syllabus") {
+                    showFullSyllabusSheet = true
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("System Notification Center Status:")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(palette.primaryInk)
+                    Text(
+                        notificationManager.authorizationStatus == .authorized
+                            ? "Authorized (\(notificationManager.armedPendingSummaries.count) Armed)"
+                            : (notificationManager.authorizationStatus == .denied ? "Denied (Enable in System Settings)" : "Not Yet Authorized")
+                    )
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(notificationManager.authorizationStatus == .authorized ? palette.success : palette.warning)
+                }
+
+                if !notificationManager.armedPendingSummaries.isEmpty {
+                    ForEach(notificationManager.armedPendingSummaries, id: \.self) { line in
+                        Text("🔔 \(line)")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(palette.secondaryInk)
+                    }
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.subtleSurface.opacity(0.6))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Persistence & CloudKit Status")
@@ -327,6 +378,58 @@ public struct SettingsAndDebugView: View {
         }
         .padding(18)
         .literaryCard(palette: palette, cornerRadius: 16)
+    }
+
+    private var fullSyllabusInspectorSheet: some View {
+        NavigationStack {
+            List {
+                Section("All Preloaded Readings (\(store.readings.count) Days)") {
+                    ForEach(store.readings) { entry in
+                        Button {
+                            showFullSyllabusSheet = false
+                            onSelectReadingDay?(entry.dayNumber)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Day \(entry.dayNumber) · \(entry.author) — \(entry.workTitle)")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(palette.primaryInk)
+                                    Text("\(entry.dateBJT) · \(entry.unitTheme)")
+                                        .font(.caption)
+                                        .foregroundStyle(palette.secondaryInk)
+                                }
+                                Spacer()
+                                Text(entry.completed ? "Done" : (store.isReadingUnlocked(entry) ? "Unlocked" : "Scheduled"))
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(entry.completed ? palette.success : palette.accent)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Section("All Preloaded Craft Notes (\(store.craftNotes.count))") {
+                    ForEach(store.craftNotes) { note in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Note #\(note.noteNumber) · \(note.title)")
+                                .font(.footnote.weight(.semibold))
+                            Text("\(note.dateBJT) · \(note.category.rawValue)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Full Syllabus Inspector")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showFullSyllabusSheet = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 580, minHeight: 520)
+        #endif
     }
 
     private var owlEscalationPreviewLabCard: some View {
