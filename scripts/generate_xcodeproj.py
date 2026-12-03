@@ -434,11 +434,12 @@ def generate() -> None:
     def proj_cfg(cid: str, name: str, is_debug: bool) -> str:
         opt = "0" if is_debug else "s"
         comp_mode = "singlefile" if is_debug else "wholemodule"
-        extra = '\n\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";\n\t\t\t\tENABLE_TESTABILITY = YES;' if is_debug else ""
+        extra = '\n\t\t\t\tONLY_ACTIVE_ARCH = YES;\n\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";\n\t\t\t\tENABLE_TESTABILITY = YES;' if is_debug else '\n\t\t\t\tONLY_ACTIVE_ARCH = NO;'
         return f"""\t\t{cid} /* {name} */ = {{
 \t\t\tisa = XCBuildConfiguration;
 \t\t\tbuildSettings = {{
 \t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;
+\t\t\t\tARCHS = "$(ARCHS_STANDARD)";
 \t\t\t\tCLANG_ENABLE_MODULES = YES;
 \t\t\t\tCLANG_ENABLE_OBJC_ARC = YES;
 \t\t\t\tCODE_SIGN_STYLE = Automatic;
