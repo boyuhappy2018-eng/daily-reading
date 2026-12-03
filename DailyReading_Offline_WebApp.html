@@ -762,7 +762,7 @@
             <div class="p-3 rounded-xl" style="background:var(--r-subtle)"><div class="text-xs" style="color:var(--r-muted)">Completed</div><div class="text-sm font-bold mt-0.5">${stats.completed} Days</div></div>
             <div class="p-3 rounded-xl" style="background:var(--r-subtle)"><div class="text-xs" style="color:var(--r-muted)">Quiz Avg</div><div class="text-sm font-bold mt-0.5">${stats.avg} / 3</div></div>
             <div class="p-3 rounded-xl" style="background:var(--r-subtle)"><div class="text-xs" style="color:var(--r-muted)">Assigned</div><div class="text-sm font-bold mt-0.5">${stats.assigned} Days</div></div>
-            <div class="p-3 rounded-xl" style="background:var(--r-subtle)"><div class="text-xs" style="color:var(--r-muted)">Craft Notes</div><div class="text-sm font-bold mt-0.5">${stats.craftDone} / 6</div></div>
+            <div class="p-3 rounded-xl" style="background:var(--r-subtle)"><div class="text-xs" style="color:var(--r-muted)">Craft Notes</div><div class="text-sm font-bold mt-0.5">${stats.craftDone} / ${STATE.craftNotes.length}</div></div>
           </div>
         </div>
 
@@ -851,6 +851,20 @@
           </div>
         </div>
 
+        <div class="rounded-2xl p-5 border space-y-3" style="background:var(--r-card); border-color:var(--r-border)">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">3-Year Curriculum Horizon & Long-Term Sustainability</h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full font-bold" style="background:var(--r-accent-soft);color:var(--r-accent)">${STATE.readings.length} / 1,095 Days</span>
+          </div>
+          <p class="text-xs leading-relaxed" style="color:var(--r-sec)">
+            Month 1 (Days 1–28 · Units 1–4) is pre-loaded. Next up: <strong>Unit 5 (Days 29–35): Language, Illusion & Reality</strong> (Zhuangzi, Cervantes, Descartes, Borges, Calvino). Use the button below to copy a schema-validated AI prompt for ChatGPT/Claude, then paste the JSON reply to unlock infinite future units.
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="const p='Generate Unit '+(Math.floor(STATE.readings.length/7)+1)+' (Days '+(STATE.readings.length+1)+'-'+(STATE.readings.length+7)+') Daily Reading JSON in 100% English with public-domain texts, 5 vocab words, 3 MCQs, and 6 Craft Notes.'; navigator.clipboard&&navigator.clipboard.writeText(p); showToast('Copied Next Unit Prompt','Ready for ChatGPT / Claude / DeepSeek',p);"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold text-white" style="background:var(--r-accent)">Copy Next-Unit AI Prompt</button>
+          </div>
+        </div>
+
         <div class="rounded-2xl p-5 border flex flex-wrap items-center justify-between gap-3" style="background:var(--r-card); border-color:var(--r-border)">
           <div>
             <div class="text-sm font-bold">5-Tab Google Sheet CSV & JSON Export</div>
@@ -906,13 +920,16 @@
       if (STATE.navSection === 'vocab') return renderCraftAndVocabHTML('vocab');
       if (STATE.navSection === 'library') {
         return `<div class="max-w-3xl mx-auto space-y-2.5">
-          <h2 class="text-xl font-bold font-${STATE.font} mb-2">Reading Archive · Unit 1: Wrath, Pride & Power</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 class="text-xl font-bold font-${STATE.font}">Reading Archive · Month 1 (Units 1–4 · ${STATE.readings.length} Days)</h2>
+            <span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:var(--r-accent-soft); color:var(--r-accent)">3-Year Runway: Days 1–1,095</span>
+          </div>
           ${STATE.readings.map(r => `
             <button onclick="openDay(${r.dayNumber})" class="w-full text-left p-4 rounded-xl border flex items-center justify-between gap-3"
               style="background:var(--r-card); border-color:var(--r-border)">
               <div>
-                <div class="text-sm font-bold">Day ${r.dayNumber} · ${r.workTitle} ${!r.isExcerpt ? '<span class="text-xs font-normal px-2 py-0.5 rounded-full ml-1" style="background:var(--r-subtle)">Standalone Poem</span>' : ''}</div>
-                <div class="text-xs mt-0.5" style="color:var(--r-sec)">${r.author} · ${r.era} · ${r.genre}</div>
+                <div class="text-sm font-bold">Day ${r.dayNumber} · ${r.workTitle} ${!r.isExcerpt ? '<span class="text-xs font-normal px-2 py-0.5 rounded-full ml-1" style="background:var(--r-subtle)">Complete Text</span>' : ''}</div>
+                <div class="text-xs mt-0.5" style="color:var(--r-sec)">${r.unitTheme} · ${r.author} · ${r.era} · ${r.genre}</div>
               </div>
               <span class="text-xs font-bold" style="color:${r.completed ? 'var(--r-ok)' : 'var(--r-accent)'}">${r.completed ? r.score + '/3 ✓' : 'Read →'}</span>
             </button>
@@ -921,16 +938,17 @@
       }
       if (STATE.navSection === 'stats') {
         const st = computeStats();
+        const totalVocab = STATE.readings.reduce((acc, r) => acc + r.vocabulary.length, 0);
         return `<div class="max-w-3xl mx-auto space-y-4">
-          <h2 class="text-xl font-bold font-${STATE.font}">Progress, Streak Heatmap & Quarterly Horizon</h2>
+          <h2 class="text-xl font-bold font-${STATE.font}">Progress, 28-Day Streak Heatmap & 3-Year Horizon</h2>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Active Streak</div><div class="text-xl font-bold mt-1">${st.streak} Days</div></div>
-            <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Completed</div><div class="text-xl font-bold mt-1">${st.completed} / 7</div></div>
+            <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Completed</div><div class="text-xl font-bold mt-1">${st.completed} / ${STATE.readings.length}</div></div>
             <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Quiz Accuracy</div><div class="text-xl font-bold mt-1">${st.avg} / 3</div></div>
-            <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Vocab Banked</div><div class="text-xl font-bold mt-1">35 Words</div></div>
+            <div class="p-4 rounded-xl border" style="background:var(--r-card); border-color:var(--r-border)"><div class="text-xs" style="color:var(--r-muted)">Vocab Banked</div><div class="text-xl font-bold mt-1">${totalVocab} Words</div></div>
           </div>
           <div class="p-5 rounded-2xl border" style="background:var(--r-card); border-color:var(--r-border)">
-            <div class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--r-accent)">Unit 1 Consistency Strip (BJT)</div>
+            <div class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--r-accent)">Month 1 (28-Day) Consistency Matrix (BJT)</div>
             <div class="grid grid-cols-7 gap-2">
               ${STATE.readings.map(r => `
                 <div class="p-2.5 rounded-xl text-center text-xs font-bold"
@@ -1052,7 +1070,7 @@
             `).join('')}
           </div>
           <div class="space-y-1">
-            <div class="px-2 text-xs font-bold uppercase tracking-wider mb-1" style="color:var(--r-muted)">Unit 1 · Days 1–7</div>
+            <div class="px-2 text-xs font-bold uppercase tracking-wider mb-1" style="color:var(--r-muted)">Month 1 · Days 1–28</div>
             ${STATE.readings.map(r => `
               <button onclick="openDay(${r.dayNumber})"
                 class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between"

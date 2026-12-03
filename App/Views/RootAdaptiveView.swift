@@ -112,7 +112,7 @@ public struct RootAdaptiveView: View {
                     }
                 }
 
-                Section("Unit 1 · Wrath, Pride & Power") {
+                Section("Curriculum · \(store.readings.count) Days") {
                     ForEach(store.readings) { entry in
                         Button {
                             selectedReadingDay = entry.dayNumber

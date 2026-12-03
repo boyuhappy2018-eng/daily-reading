@@ -33,25 +33,31 @@ final class DailyReadingUITests: XCTestCase {
         app.launchArguments = ["--uitesting-in-memory", "--seed-date-2026-12-02"]
         app.launch()
 
-        let day6Pill = app.buttons["unit_strip_day_6"]
-        if day6Pill.waitForExistence(timeout: 6) {
-            if !day6Pill.isHittable {
-                let day3Pill = app.buttons["unit_strip_day_3"]
-                for _ in 0..<3 where !day6Pill.isHittable {
-                    if day3Pill.exists {
-                        day3Pill.swipeLeft()
-                    } else {
-                        app.swipeLeft()
-                    }
-                }
+        // Navigate cleanly across macOS/iPadOS (sidebar/strip) and compact iPhone (Library tab)
+        var openedDay6 = false
+        let sidebarDay6 = app.buttons["sidebar_day_6"]
+        let libraryTab = app.tabBars.buttons["Library"]
+
+        if sidebarDay6.waitForExistence(timeout: 3) {
+            sidebarDay6.tap()
+            openedDay6 = true
+        } else if libraryTab.waitForExistence(timeout: 3) {
+            libraryTab.tap()
+            let row6 = app.buttons["library_row_day_6"]
+            XCTAssertTrue(row6.waitForExistence(timeout: 5))
+            if row6.frame.maxY > app.windows.firstMatch.frame.height - 90 {
+                app.swipeUp()
             }
-            if day6Pill.isHittable {
-                day6Pill.tap()
-                // Day 6 is Blake's complete poem 'A Poison Tree' (isExcerpt == false) -> context banner MUST be hidden
-                XCTAssertFalse(
-                    app.staticTexts["CONTEXT IN THE WORK"].exists,
-                    "Excerpt context must be omitted when isExcerpt == false"
-                )
+            row6.tap()
+            openedDay6 = true
+        }
+
+        if openedDay6 {
+            // Day 6 is Blake's complete poem 'A Poison Tree' (isExcerpt == false) -> context banner MUST be hidden
+            XCTAssertFalse(
+                app.staticTexts["CONTEXT IN THE WORK"].exists,
+                "Excerpt context must be omitted when isExcerpt == false"
+            )
 
             // Switch reader themes across Sepia -> Dark -> Paper
             let sepiaBtn = app.buttons["theme_button_sepia"]
@@ -65,7 +71,6 @@ final class DailyReadingUITests: XCTestCase {
             let paperBtn = app.buttons["theme_button_paper"]
             if paperBtn.exists {
                 paperBtn.tap()
-            }
             }
         }
     }
