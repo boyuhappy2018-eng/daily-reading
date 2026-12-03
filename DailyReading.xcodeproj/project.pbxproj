@@ -17,6 +17,7 @@
 		33BA6D2B57FC8A7D47D43852 /* CraftDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF917A5009F64827A70E34A4 /* CraftDeckView.swift */; };
 		A3C895FDA4320CDAEE7FE977 /* VocabBankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF402810D3649814685B4A1 /* VocabBankView.swift */; };
 		DEDBCB90D9D076AEEFF0998D /* LibraryBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */; };
+		EB73122A433508CDF576F939 /* GeminiSeminarTutorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 782CC6F8877BA5DE9A32D6DB /* GeminiSeminarTutorView.swift */; };
 		FB493AFA40A68B6F5E1CD662 /* LiteraryPassageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */; };
 		E2A97F760EF7F4BAFAA45410 /* QuickCheckQuizView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */; };
 		E427E32AD0643CFB08A1B6F5 /* ReadingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */; };
@@ -65,6 +66,7 @@
 		EF917A5009F64827A70E34A4 /* CraftDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CraftDeckView.swift"; path = "App/Views/CraftAndVocab/CraftDeckView.swift"; sourceTree = "<group>"; };
 		ADF402810D3649814685B4A1 /* VocabBankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VocabBankView.swift"; path = "App/Views/CraftAndVocab/VocabBankView.swift"; sourceTree = "<group>"; };
 		8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryBrowserView.swift"; path = "App/Views/Library/LibraryBrowserView.swift"; sourceTree = "<group>"; };
+		782CC6F8877BA5DE9A32D6DB /* GeminiSeminarTutorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GeminiSeminarTutorView.swift"; path = "App/Views/Reader/GeminiSeminarTutorView.swift"; sourceTree = "<group>"; };
 		B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiteraryPassageView.swift"; path = "App/Views/Reader/LiteraryPassageView.swift"; sourceTree = "<group>"; };
 		BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuickCheckQuizView.swift"; path = "App/Views/Reader/QuickCheckQuizView.swift"; sourceTree = "<group>"; };
 		95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReadingDetailView.swift"; path = "App/Views/Reader/ReadingDetailView.swift"; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				EF917A5009F64827A70E34A4 /* CraftDeckView.swift */,
 				ADF402810D3649814685B4A1 /* VocabBankView.swift */,
 				8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */,
+				782CC6F8877BA5DE9A32D6DB /* GeminiSeminarTutorView.swift */,
 				B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */,
 				BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */,
 				95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */,
@@ -315,6 +318,7 @@
 				33BA6D2B57FC8A7D47D43852,
 				A3C895FDA4320CDAEE7FE977,
 				DEDBCB90D9D076AEEFF0998D,
+				EB73122A433508CDF576F939,
 				FB493AFA40A68B6F5E1CD662,
 				E2A97F760EF7F4BAFAA45410,
 				E427E32AD0643CFB08A1B6F5,

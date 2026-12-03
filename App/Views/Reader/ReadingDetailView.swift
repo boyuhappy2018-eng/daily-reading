@@ -4,6 +4,7 @@ import DailyReadingCore
 private enum InspectorStudyTab: String, CaseIterable, Identifiable {
     case quiz = "Quiz"
     case vocabulary = "5 Words"
+    case tutor = "Gemini"
     case context = "Context"
 
     var id: String { rawValue }
@@ -69,6 +70,7 @@ public struct ReadingDetailView: View {
                         AuthorBackgroundCardView(entry: entry, palette: palette)
                         OpenQuestionReflectionCardView(entry: entry, store: store)
                         QuickCheckQuizView(entry: entry, store: store)
+                        GeminiSeminarTutorView(entry: entry, store: store)
                     }
                     .frame(maxWidth: 680)
                 } else {
@@ -93,7 +95,7 @@ public struct ReadingDetailView: View {
                             systemImage: "sidebar.right"
                         )
                     }
-                    .help("Toggle Right Study Inspector (Quiz, 5 Words, Seminar Context)")
+                    .help("Toggle Right Study Inspector (Quiz, 5 Words, Gemini, Context)")
                 }
             }
         }
@@ -125,9 +127,13 @@ public struct ReadingDetailView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     switch inspectorTab {
                     case .quiz:
-                        QuickCheckQuizView(entry: entry, store: store)
+                        QuickCheckQuizView(entry: entry, store: store) {
+                            inspectorTab = .tutor
+                        }
                     case .vocabulary:
                         VocabularyFiveCardView(entry: entry, store: store)
+                    case .tutor:
+                        GeminiSeminarTutorView(entry: entry, store: store)
                     case .context:
                         AuthorBackgroundCardView(entry: entry, palette: palette)
                         OpenQuestionReflectionCardView(entry: entry, store: store)

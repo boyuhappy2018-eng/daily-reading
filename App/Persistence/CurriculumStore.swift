@@ -46,6 +46,15 @@ public final class CurriculumStore {
     public var isExpandingCurriculum: Bool = false
     public var expansionStatusMessage: String? = nil
 
+    // Gemini Socratic Seminar & Reflection Critique State
+    public var seminarHistoryByDay: [Int: [SeminarDialogueTurn]] = [:]
+    public var isTutorThinkingByDay: [Int: Bool] = [:]
+    public var tutorErrorByDay: [Int: String] = [:]
+    public var reflectionCritiqueByDay: [Int: GeminiClientResponse] = [:]
+    public var isCritiquingReflectionByDay: [Int: Bool] = [:]
+    public var connectionTestMessage: String? = nil
+    public var isTestingConnection: Bool = false
+
     private var remoteChangeObserver: NSObjectProtocol?
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
     private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
@@ -466,6 +475,131 @@ public final class CurriculumStore {
             _ = importCurriculumPack(pack)
         } catch {
             expansionStatusMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Gemini Socratic Seminar & Grounded Feedback
+
+    public func seminarTurns(for dayNumber: Int) -> [SeminarDialogueTurn] {
+        seminarHistoryByDay[dayNumber] ?? []
+    }
+
+    public func clearSeminarHistory(dayNumber: Int) {
+        seminarHistoryByDay[dayNumber] = []
+        tutorErrorByDay[dayNumber] = nil
+        reflectionCritiqueByDay[dayNumber] = nil
+    }
+
+    public func sendSeminarMessage(dayNumber: Int, message: String) async {
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let entry = readings.first(where: { $0.dayNumber == dayNumber }) else {
+            return
+        }
+
+        let priorHistory = seminarHistoryByDay[dayNumber] ?? []
+        let userTurn = SeminarDialogueTurn(role: .user, text: trimmed)
+        seminarHistoryByDay[dayNumber] = priorHistory + [userTurn]
+        tutorErrorByDay[dayNumber] = nil
+        isTutorThinkingByDay[dayNumber] = true
+        defer { isTutorThinkingByDay[dayNumber] = false }
+
+        do {
+            let response = try await GeminiSeminarEngine.converse(
+                config: aiConfiguration,
+                entry: entry,
+                craftNotes: craftNotes,
+                recentReadings: readings,
+                history: priorHistory,
+                userMessage: trimmed
+            )
+            let assistantTurn = SeminarDialogueTurn(
+                role: .assistant,
+                text: response.text,
+                citations: response.citations,
+                searchQueries: response.searchQueries,
+                modelUsed: response.modelUsed
+            )
+            var current = seminarHistoryByDay[dayNumber] ?? []
+            current.append(assistantTurn)
+            seminarHistoryByDay[dayNumber] = current
+        } catch {
+            tutorErrorByDay[dayNumber] = error.localizedDescription
+        }
+    }
+
+    public func requestReflectionCritique(dayNumber: Int, reflectionText: String) async {
+        let trimmed = reflectionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let entry = readings.first(where: { $0.dayNumber == dayNumber }) else {
+            return
+        }
+
+        savePersonalReflection(dayNumber: dayNumber, reflection: trimmed)
+        tutorErrorByDay[dayNumber] = nil
+        isCritiquingReflectionByDay[dayNumber] = true
+        defer { isCritiquingReflectionByDay[dayNumber] = false }
+
+        do {
+            let response = try await GeminiSeminarEngine.critiqueReflection(
+                config: aiConfiguration,
+                entry: entry,
+                craftNotes: craftNotes,
+                recentReadings: readings,
+                reflectionText: trimmed
+            )
+            reflectionCritiqueByDay[dayNumber] = response
+        } catch {
+            tutorErrorByDay[dayNumber] = error.localizedDescription
+        }
+    }
+
+    public func requestQuizDeepDive(dayNumber: Int, question: MCQQuestion, chosenKey: String?) async {
+        guard let entry = readings.first(where: { $0.dayNumber == dayNumber }) else {
+            return
+        }
+
+        let priorHistory = seminarHistoryByDay[dayNumber] ?? []
+        let userPromptSummary = "Break down Quiz Question: \"\(question.prompt)\""
+        seminarHistoryByDay[dayNumber] = priorHistory + [SeminarDialogueTurn(role: .user, text: userPromptSummary)]
+        tutorErrorByDay[dayNumber] = nil
+        isTutorThinkingByDay[dayNumber] = true
+        defer { isTutorThinkingByDay[dayNumber] = false }
+
+        do {
+            let response = try await GeminiSeminarEngine.deepDiveQuizQuestion(
+                config: aiConfiguration,
+                entry: entry,
+                question: question,
+                chosenKey: chosenKey
+            )
+            let assistantTurn = SeminarDialogueTurn(
+                role: .assistant,
+                text: response.text,
+                citations: response.citations,
+                searchQueries: response.searchQueries,
+                modelUsed: response.modelUsed
+            )
+            var current = seminarHistoryByDay[dayNumber] ?? []
+            current.append(assistantTurn)
+            seminarHistoryByDay[dayNumber] = current
+        } catch {
+            tutorErrorByDay[dayNumber] = error.localizedDescription
+        }
+    }
+
+    public func testGeminiConnection() async {
+        isTestingConnection = true
+        connectionTestMessage = nil
+        defer { isTestingConnection = false }
+        do {
+            let result = try await GeminiClient.testLiveConnection(config: aiConfiguration)
+            let searchSuffix = result.searchQueries.isEmpty
+                ? ""
+                : " · Search grounded (\(result.searchQueries.joined(separator: ", ")))"
+            connectionTestMessage = "Connected [\(result.modelUsed)\(searchSuffix)]: \(result.text)"
+        } catch {
+            connectionTestMessage = "Connection check failed: \(error.localizedDescription)"
         }
     }
 

@@ -150,13 +150,36 @@ public struct OpenQuestionReflectionCardView: View {
                         .background(palette.subtleSurface.opacity(0.75))
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                    HStack {
+                    HStack(spacing: 8) {
                         if savedConfirmation {
                             Label("Reflection archived", systemImage: "checkmark")
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(palette.success)
                         }
                         Spacer()
+                        Button {
+                            Task {
+                                await store.requestReflectionCritique(
+                                    dayNumber: entry.dayNumber,
+                                    reflectionText: draftReflection
+                                )
+                            }
+                        } label: {
+                            if store.isCritiquingReflectionByDay[entry.dayNumber] == true {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Label("Ask Gemini Feedback", systemImage: "sparkles")
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(
+                            draftReflection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            (store.isCritiquingReflectionByDay[entry.dayNumber] ?? false)
+                        )
+                        .accessibilityIdentifier("ask_gemini_reflection_button")
+
                         Button("Save Note") {
                             store.savePersonalReflection(dayNumber: entry.dayNumber, reflection: draftReflection)
                             savedConfirmation = true
@@ -164,6 +187,46 @@ public struct OpenQuestionReflectionCardView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(palette.accent)
                         .controlSize(.small)
+                    }
+
+                    if let critique = store.reflectionCritiqueByDay[entry.dayNumber] {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Label("Gemini Seminar Critique", systemImage: "sparkles")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(palette.accent)
+                                Spacer()
+                                Text(critique.modelUsed)
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.mutedInk)
+                            }
+                            Text(.init(critique.text))
+                                .font(.caption)
+                                .foregroundStyle(palette.primaryInk)
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            if !critique.citations.isEmpty {
+                                ForEach(critique.citations.prefix(3)) { source in
+                                    if let url = URL(string: source.uri) {
+                                        Link(destination: url) {
+                                            Label(source.title, systemImage: "link")
+                                                .font(.caption2)
+                                                .lineLimit(1)
+                                        }
+                                        .foregroundStyle(palette.accent)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(palette.subtleSurface.opacity(0.65))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    } else if let error = store.tutorErrorByDay[entry.dayNumber], !error.isEmpty {
+                        Text(error)
+                            .font(.caption)
+                            .foregroundStyle(palette.warning)
                     }
                 }
                 .padding(.top, 8)

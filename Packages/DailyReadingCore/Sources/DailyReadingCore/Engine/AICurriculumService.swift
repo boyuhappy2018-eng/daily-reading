@@ -3,22 +3,85 @@ import Foundation
 import FoundationNetworking
 #endif
 
+public enum AIProviderKind: String, Codable, Hashable, CaseIterable, Sendable {
+    case googleGemini = "google_gemini"
+    case openAICompatible = "openai_compatible"
+
+    public var displayName: String {
+        switch self {
+        case .googleGemini: return "Google Gemini (Native + Search)"
+        case .openAICompatible: return "OpenAI-Compatible"
+        }
+    }
+}
+
 public struct AICompanionConfiguration: Codable, Hashable, Sendable {
+    public var provider: AIProviderKind
     public var endpointURL: String
     public var modelName: String
     public var apiKey: String
+    public var enableGoogleSearchGrounding: Bool
     public var remoteFeedURL: String
 
+    public static let defaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
+    public static let defaultGeminiModel = "gemini-2.5-pro"
+    public static let recommendedGeminiModels: [String] = [
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "gemini-3.1-pro-preview"
+    ]
+
     public init(
-        endpointURL: String = "https://api.openai.com/v1/chat/completions",
-        modelName: String = "gpt-4o-mini",
+        provider: AIProviderKind = .googleGemini,
+        endpointURL: String = AICompanionConfiguration.defaultGeminiBaseURL,
+        modelName: String = AICompanionConfiguration.defaultGeminiModel,
         apiKey: String = "",
+        enableGoogleSearchGrounding: Bool = true,
         remoteFeedURL: String = ""
     ) {
+        self.provider = provider
         self.endpointURL = endpointURL
         self.modelName = modelName
         self.apiKey = apiKey
+        self.enableGoogleSearchGrounding = enableGoogleSearchGrounding
         self.remoteFeedURL = remoteFeedURL
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case provider
+        case endpointURL
+        case modelName
+        case apiKey
+        case enableGoogleSearchGrounding
+        case remoteFeedURL
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedKey = try container.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
+        let decodedEndpoint = try container.decodeIfPresent(String.self, forKey: .endpointURL) ?? ""
+        let decodedModel = try container.decodeIfPresent(String.self, forKey: .modelName) ?? ""
+        let decodedFeed = try container.decodeIfPresent(String.self, forKey: .remoteFeedURL) ?? ""
+        let decodedSearch = try container.decodeIfPresent(Bool.self, forKey: .enableGoogleSearchGrounding) ?? true
+
+        if let explicitProvider = try container.decodeIfPresent(AIProviderKind.self, forKey: .provider) {
+            self.provider = explicitProvider
+            self.endpointURL = decodedEndpoint.isEmpty ? Self.defaultGeminiBaseURL : decodedEndpoint
+            self.modelName = decodedModel.isEmpty ? Self.defaultGeminiModel : decodedModel
+        } else if !decodedKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  decodedEndpoint.localizedCaseInsensitiveContains("openai") || decodedModel.localizedCaseInsensitiveContains("gpt") {
+            self.provider = .openAICompatible
+            self.endpointURL = decodedEndpoint
+            self.modelName = decodedModel
+        } else {
+            self.provider = .googleGemini
+            self.endpointURL = Self.defaultGeminiBaseURL
+            self.modelName = Self.defaultGeminiModel
+        }
+
+        self.apiKey = decodedKey
+        self.enableGoogleSearchGrounding = decodedSearch
+        self.remoteFeedURL = decodedFeed
     }
 }
 
@@ -36,7 +99,7 @@ public enum CurriculumExpansionError: Error, LocalizedError, Sendable {
             let summary = issues.prefix(3).map { "\($0.scope): \($0.message)" }.joined(separator: " | ")
             return "Pack failed Daily Reading quality checks: \(summary)"
         case .missingEndpointOrKey:
-            return "Enter an OpenAI-compatible API endpoint and key first, or copy the prompt to generate JSON externally."
+            return "Enter your Google Gemini API key in Settings -> Sustainable Library & Gemini AI first."
         case .networkFailure(let detail):
             return "Network request failed: \(detail)"
         }
@@ -48,7 +111,8 @@ public enum AICurriculumService {
     /// (so both incremental Unit Packs and full Google-Sheet backups can be imported seamlessly).
     public static func decodeAndValidatePack(from jsonData: Data) throws -> SupplementalCurriculumPackDTO {
         let rawText = String(decoding: jsonData, as: UTF8.self)
-        let cleanedData = Data(stripMarkdownCodeFence(rawText).utf8)
+        let stripped = extractOutermostJSONObject(stripMarkdownCodeFence(rawText))
+        let cleanedData = Data(stripped.utf8)
         let decoder = JSONDecoder()
         let pack: SupplementalCurriculumPackDTO
         if let supplemental = try? decoder.decode(SupplementalCurriculumPackDTO.self, from: cleanedData) {
@@ -135,17 +199,16 @@ public enum AICurriculumService {
         }
     }
 
-    /// Calls any OpenAI-compatible Chat Completions endpoint (OpenAI, DeepSeek, Gemini OpenAI endpoint,
-    /// OpenRouter, or Ollama) to generate, decode, and validate the next 7-day Unit Pack.
+    /// Calls native Google Gemini (with live Google Search grounding) by default, or any OpenAI-compatible
+    /// endpoint as fallback, to generate, decode, and validate the next 7-day Unit Pack.
     public static func generateNextUnitWithAI(
         config: AICompanionConfiguration,
         existingReadings: [ReadingEntryDTO],
         existingCraftNotes: [CraftNoteDTO],
         timezoneIdentifier: String = "Asia/Shanghai"
     ) async throws -> SupplementalCurriculumPackDTO {
-        let cleanEndpoint = config.endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanEndpoint.isEmpty, !cleanKey.isEmpty, let url = URL(string: cleanEndpoint) else {
+        guard !cleanKey.isEmpty else {
             throw CurriculumExpansionError.missingEndpointOrKey
         }
 
@@ -155,37 +218,23 @@ public enum AICurriculumService {
             timezoneIdentifier: timezoneIdentifier
         )
 
-        let bodyDict: [String: Any] = [
-            "model": config.modelName.isEmpty ? "gpt-4o-mini" : config.modelName,
-            "temperature": 0.25,
-            "response_format": ["type": "json_object"],
-            "messages": [
-                ["role": "system", "content": "You output strictly valid JSON conforming to the Daily Reading schema in 100% English."],
-                ["role": "user", "content": prompt]
-            ]
-        ]
+        let systemText = """
+        You are an uncompromising classical humanities & rhetoric curriculum architect.
+        Verify every public-domain text title, author, publication year, and biographical fact carefully (use live Search if enabled) so nothing is misattributed or hallucinated.
+        Output strictly valid raw JSON conforming to the Daily Reading schema in 100% crisp English with zero surrounding commentary.
+        """
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(cleanKey)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try JSONSerialization.data(withJSONObject: bodyDict)
+        let response = try await GeminiClient.generateContent(
+            config: config,
+            systemInstruction: systemText,
+            turns: [SeminarDialogueTurn(role: .user, text: prompt)],
+            useGoogleSearch: config.enableGoogleSearchGrounding,
+            temperature: 0.25,
+            responseMimeType: config.enableGoogleSearchGrounding ? nil : "application/json"
+        )
 
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                let errText = String(decoding: data, as: UTF8.self)
-                throw CurriculumExpansionError.networkFailure("API HTTP \(http.statusCode): \(errText.prefix(220))")
-            }
-
-            let rawJSONText = try extractMessageContent(fromOpenAIResponse: data)
-            let cleanedJSON = stripMarkdownCodeFence(rawJSONText)
-            return try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
-        } catch let err as CurriculumExpansionError {
-            throw err
-        } catch {
-            throw CurriculumExpansionError.networkFailure(error.localizedDescription)
-        }
+        let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
+        return try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
     }
 
     public static func extractMessageContent(fromOpenAIResponse data: Data) throws -> String {
@@ -209,6 +258,22 @@ public enum AICurriculumService {
                 : droppedFirst
             return droppedLast.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         }
+        if let fenceStart = trimmed.range(of: "```json") ?? trimmed.range(of: "```") {
+            let afterHeader = trimmed[fenceStart.upperBound...]
+            if let fenceEnd = afterHeader.range(of: "```") {
+                return String(afterHeader[..<fenceEnd.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
         return trimmed
+    }
+
+    public static func extractOutermostJSONObject(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let firstBrace = trimmed.firstIndex(of: "{"),
+              let lastBrace = trimmed.lastIndex(of: "}"),
+              firstBrace <= lastBrace else {
+            return trimmed
+        }
+        return String(trimmed[firstBrace...lastBrace])
     }
 }

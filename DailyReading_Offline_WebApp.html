@@ -605,6 +605,140 @@
       a.click();
     }
 
+    const GEMINI_STATE = {
+      key: (typeof localStorage !== 'undefined' && localStorage.getItem('dr_gemini_key')) || '',
+      model: (typeof localStorage !== 'undefined' && localStorage.getItem('dr_gemini_model')) || 'gemini-2.5-pro',
+      search: (typeof localStorage !== 'undefined' ? localStorage.getItem('dr_gemini_search') !== 'false' : true),
+      historyByDay: {},
+      thinkingDay: null,
+      errorByDay: {},
+      testStatus: ''
+    };
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function saveGeminiConfig(key, model, search) {
+      GEMINI_STATE.key = (key || '').trim();
+      GEMINI_STATE.model = (model || 'gemini-2.5-pro').trim();
+      GEMINI_STATE.search = !!search;
+      try {
+        localStorage.setItem('dr_gemini_key', GEMINI_STATE.key);
+        localStorage.setItem('dr_gemini_model', GEMINI_STATE.model);
+        localStorage.setItem('dr_gemini_search', String(GEMINI_STATE.search));
+      } catch (_) {}
+      render();
+    }
+
+    async function callGeminiAPI(systemText, turns, temperature = 0.5) {
+      if (!GEMINI_STATE.key) throw new Error('Enter your free Google Gemini API key first.');
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_STATE.model)}:generateContent`;
+      const body = {
+        contents: turns.map(t => ({ role: t.role === 'user' ? 'user' : 'model', parts: [{ text: t.text }] })),
+        generationConfig: { temperature }
+      };
+      if (systemText) body.systemInstruction = { parts: [{ text: systemText }] };
+      if (GEMINI_STATE.search) body.tools = [{ google_search: {} }];
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_STATE.key },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error((data && data.error && data.error.message) || `Gemini HTTP ${res.status}`);
+      const cand = (data.candidates || [])[0];
+      const text = (((cand || {}).content || {}).parts || []).map(p => p.text || '').join('\n').trim();
+      const gm = (cand && cand.groundingMetadata) || {};
+      const queries = gm.webSearchQueries || [];
+      const citations = [];
+      const seen = new Set();
+      (gm.groundingChunks || []).forEach(c => {
+        if (c.web && c.web.uri && !seen.has(c.web.uri)) {
+          seen.add(c.web.uri);
+          citations.push({ title: c.web.title || c.web.uri, uri: c.web.uri });
+        }
+      });
+      return { text, queries, citations };
+    }
+
+    async function sendGeminiTutor(dayNum, overridePrompt) {
+      const entry = STATE.readings.find(r => r.dayNumber === dayNum);
+      if (!entry || GEMINI_STATE.thinkingDay === dayNum) return;
+      const inputEl = document.getElementById('gemini-input-' + dayNum);
+      const userMsg = (overridePrompt || (inputEl ? inputEl.value : '')).trim();
+      if (!userMsg) return;
+      if (!overridePrompt && inputEl) inputEl.value = '';
+      const prior = GEMINI_STATE.historyByDay[dayNum] || [];
+      GEMINI_STATE.historyByDay[dayNum] = [...prior, { role: 'user', text: userMsg }];
+      GEMINI_STATE.errorByDay[dayNum] = '';
+      GEMINI_STATE.thinkingDay = dayNum;
+      render();
+      try {
+        const passage = entry.textBlocks.map(b => b.lines.join('\n')).join('\n\n');
+        const system = `You are an Oxford-style Socratic Humanities Seminar Companion.\nWork: ${entry.workTitle} by ${entry.author} (${entry.year}). Open Question: ${entry.openQuestion}.\nExact Text:\n${passage}\nQuote lines cleanly and use Google Search grounding for historical/biographical context.`;
+        const reply = await callGeminiAPI(system, GEMINI_STATE.historyByDay[dayNum], 0.55);
+        GEMINI_STATE.historyByDay[dayNum].push({ role: 'assistant', text: reply.text, queries: reply.queries, citations: reply.citations });
+      } catch (err) {
+        GEMINI_STATE.errorByDay[dayNum] = err.message || String(err);
+      } finally {
+        GEMINI_STATE.thinkingDay = null;
+        render();
+      }
+    }
+
+    async function testGeminiLiveFromSettings() {
+      GEMINI_STATE.testStatus = 'Testing Gemini live connection...';
+      render();
+      try {
+        const r = await callGeminiAPI('You are a concise literary seminar assistant.', [{ role: 'user', text: 'Verify you are online in 1 crisp sentence.' }], 0.2);
+        GEMINI_STATE.testStatus = `✓ Connected (${GEMINI_STATE.model}${r.queries.length ? ' · Search grounded' : ''}): ${r.text}`;
+      } catch (e) {
+        GEMINI_STATE.testStatus = '✗ ' + (e.message || String(e));
+      }
+      render();
+    }
+
+    function renderGeminiTutorHTML(entry) {
+      const turns = GEMINI_STATE.historyByDay[entry.dayNumber] || [];
+      const thinking = GEMINI_STATE.thinkingDay === entry.dayNumber;
+      const err = GEMINI_STATE.errorByDay[entry.dayNumber];
+      const starters = [
+        ['Deconstruct Tension', 'Walk me through the central rhetorical tension in today\'s reading, quoting specific lines.'],
+        ['Historical Context', 'Using live web context, what historical conflict was the author responding to?'],
+        ['Challenge Me', 'Give me one sharp Socratic counter-argument to test whether I grasped the passage.']
+      ];
+      return `<div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold">Gemini Socratic Seminar</h3>
+          <span class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background:var(--r-accent-soft);color:var(--r-accent)">${escapeHTML(GEMINI_STATE.model)}${GEMINI_STATE.search ? ' · 🌐 Search' : ''}</span>
+        </div>
+        ${!GEMINI_STATE.key ? `
+          <div class="p-3 rounded-xl text-xs space-y-2" style="background:var(--r-subtle)">
+            <div style="color:var(--r-sec)">Paste your <a href="https://aistudio.google.com/apikey" target="_blank" class="underline font-semibold" style="color:var(--r-accent)">Google Gemini API Key</a> once for live Socratic seminar & Search citations:</div>
+            <div class="flex gap-1.5">
+              <input id="quick-gk-${entry.dayNumber}" type="password" placeholder="AIza..." class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs bg-transparent" style="border-color:var(--r-border)">
+              <button onclick="saveGeminiConfig(document.getElementById('quick-gk-${entry.dayNumber}').value, GEMINI_STATE.model, GEMINI_STATE.search)" class="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style="background:var(--r-accent)">Save</button>
+            </div>
+          </div>` : ''}
+        <div class="flex flex-wrap gap-1.5">
+          ${starters.map(([lbl, prm]) => `<button onclick="sendGeminiTutor(${entry.dayNumber}, '${prm.replace(/'/g,"\\'")}')" ${thinking?'disabled':''} class="text-xs px-2.5 py-1 rounded-full font-medium border" style="background:var(--r-subtle);border-color:var(--r-border)">${lbl}</button>`).join('')}
+        </div>
+        <div class="space-y-2 max-h-72 overflow-y-auto">
+          ${turns.map(t => t.role === 'user'
+            ? `<div class="ml-6 p-2.5 rounded-xl text-xs text-white" style="background:var(--r-accent)">${escapeHTML(t.text)}</div>`
+            : `<div class="p-3 rounded-xl text-xs space-y-1.5 whitespace-pre-wrap" style="background:var(--r-subtle)"><div>${escapeHTML(t.text)}</div>${(t.citations||[]).slice(0,3).map(c=>`<div><a href="${escapeHTML(c.uri)}" target="_blank" class="underline" style="color:var(--r-accent)">🔗 ${escapeHTML(c.title)}</a></div>`).join('')}</div>`
+          ).join('')}
+          ${thinking ? `<div class="text-xs italic" style="color:var(--r-muted)">Gemini is close-reading with live Search...</div>` : ''}
+          ${err ? `<div class="text-xs text-red-500">${escapeHTML(err)}</div>` : ''}
+        </div>
+        <div class="flex gap-1.5">
+          <input id="gemini-input-${entry.dayNumber}" type="text" placeholder="Ask Gemini about this reading..." onkeydown="if(event.key==='Enter')sendGeminiTutor(${entry.dayNumber})" class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs bg-transparent" style="border-color:var(--r-border)">
+          <button onclick="sendGeminiTutor(${entry.dayNumber})" ${thinking?'disabled':''} class="px-3 py-1.5 rounded-xl text-xs font-bold text-white" style="background:var(--r-accent)">Ask</button>
+        </div>
+      </div>`;
+    }
+
     function renderPassageHTML(entry) {
       let runningVerseLine = 0;
       const blocksHTML = entry.textBlocks.map((b, bIdx) => {
@@ -853,16 +987,28 @@
 
         <div class="rounded-2xl p-5 border space-y-3" style="background:var(--r-card); border-color:var(--r-border)">
           <div class="flex items-center justify-between">
-            <h2 class="text-base font-bold">3-Year Curriculum Horizon & Long-Term Sustainability</h2>
+            <h2 class="text-base font-bold">Google Gemini Native AI & 3-Year Horizon</h2>
             <span class="text-xs px-2.5 py-0.5 rounded-full font-bold" style="background:var(--r-accent-soft);color:var(--r-accent)">${STATE.readings.length} / 1,095 Days</span>
           </div>
           <p class="text-xs leading-relaxed" style="color:var(--r-sec)">
-            Month 1 (Days 1–28 · Units 1–4) is pre-loaded. Next up: <strong>Unit 5 (Days 29–35): Language, Illusion & Reality</strong> (Zhuangzi, Cervantes, Descartes, Borges, Calvino). Use the button below to copy a schema-validated AI prompt for ChatGPT/Claude, then paste the JSON reply to unlock infinite future units.
+            Native <strong>Google Gemini (${escapeHTML(GEMINI_STATE.model)}) + Live Google Search Grounding</strong> powers Socratic seminar dialogue and future unit generation beyond Month 1 (Unit 5: Language, Illusion & Reality).
           </p>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="const p='Generate Unit '+(Math.floor(STATE.readings.length/7)+1)+' (Days '+(STATE.readings.length+1)+'-'+(STATE.readings.length+7)+') Daily Reading JSON in 100% English with public-domain texts, 5 vocab words, 3 MCQs, and 6 Craft Notes.'; navigator.clipboard&&navigator.clipboard.writeText(p); showToast('Copied Next Unit Prompt','Ready for ChatGPT / Claude / DeepSeek',p);"
-              class="px-3.5 py-2 rounded-xl text-xs font-bold text-white" style="background:var(--r-accent)">Copy Next-Unit AI Prompt</button>
+          <div class="grid sm:grid-cols-2 gap-2">
+            <select id="settings-gm-model" onchange="saveGeminiConfig(document.getElementById('settings-gm-key').value, this.value, document.getElementById('settings-gm-search').checked)" class="px-2.5 py-1.5 rounded-xl border text-xs bg-transparent" style="border-color:var(--r-border)">
+              ${['gemini-2.5-pro','gemini-2.5-flash','gemini-3.1-pro-preview'].map(m=>`<option value="${m}" ${GEMINI_STATE.model===m?'selected':''}>${m}</option>`).join('')}
+            </select>
+            <input id="settings-gm-key" type="password" value="${escapeHTML(GEMINI_STATE.key)}" placeholder="Gemini API Key (AIza...)" onchange="saveGeminiConfig(this.value, document.getElementById('settings-gm-model').value, document.getElementById('settings-gm-search').checked)" class="px-2.5 py-1.5 rounded-xl border text-xs bg-transparent" style="border-color:var(--r-border)">
           </div>
+          <label class="flex items-center gap-2 text-xs font-medium">
+            <input id="settings-gm-search" type="checkbox" ${GEMINI_STATE.search?'checked':''} onchange="saveGeminiConfig(document.getElementById('settings-gm-key').value, document.getElementById('settings-gm-model').value, this.checked)">
+            Enable Live Google Search Grounding (Citations & Fact-Checking)
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveGeminiConfig(document.getElementById('settings-gm-key').value, document.getElementById('settings-gm-model').value, document.getElementById('settings-gm-search').checked); testGeminiLiveFromSettings();"
+              class="px-3.5 py-2 rounded-xl text-xs font-bold text-white" style="background:var(--r-accent)">Save & Test Gemini</button>
+            <a href="https://aistudio.google.com/apikey" target="_blank" class="px-3.5 py-2 rounded-xl text-xs font-semibold border" style="border-color:var(--r-border)">Get Free Gemini Key ↗</a>
+          </div>
+          ${GEMINI_STATE.testStatus ? `<div class="text-xs font-medium" style="color:var(--r-accent)">${escapeHTML(GEMINI_STATE.testStatus)}</div>` : ''}
         </div>
 
         <div class="rounded-2xl p-5 border flex flex-wrap items-center justify-between gap-3" style="background:var(--r-card); border-color:var(--r-border)">
@@ -997,6 +1143,7 @@
         ? `<div class="max-w-2xl mx-auto mt-6 space-y-5">
             <div class="rounded-2xl p-5 border" style="background:var(--r-card); border-color:var(--r-border)">${renderVocabCardHTML(activeEntry)}</div>
             <div class="rounded-2xl p-5 border" style="background:var(--r-card); border-color:var(--r-border)">${renderQuizHTML(activeEntry)}</div>
+            <div class="rounded-2xl p-5 border" style="background:var(--r-card); border-color:var(--r-border)">${renderGeminiTutorHTML(activeEntry)}</div>
           </div>`
         : '';
       return renderPassageHTML(activeEntry) + inlineStudy;
@@ -1025,7 +1172,7 @@
               <span class="font-bold text-sm font-${STATE.font}">Daily Reading</span>
               <div class="flex items-center gap-2">
                 <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:var(--r-accent-soft);color:var(--r-accent)">🔥 ${stats.streak}d</span>
-                <button onclick="STATE.navSection='settings';render()" class="text-xs px-2 py-1 rounded border" style="border-color:var(--r-border)">Owl Lab</button>
+                <button onclick="STATE.navSection='settings';render()" class="text-xs px-2 py-1 rounded border" style="border-color:var(--r-border)">Settings</button>
               </div>
             </div>
             <div class="p-4 flex-1 overflow-y-auto">${renderCenterContent()}</div>
@@ -1047,7 +1194,7 @@
         { id: 'quizzes', label: 'Quizzes & Exams' },
         { id: 'vocab', label: 'Vocabulary Bank' },
         { id: 'stats', label: 'Progress & Streaks' },
-        { id: 'settings', label: 'Settings & Owl Lab' }
+        { id: 'settings', label: 'Settings & Gemini AI' }
       ];
 
       const sidebarHTML = `
@@ -1086,13 +1233,15 @@
       const showRightInspector = (STATE.device === 'mac' && STATE.navSection === 'reader' && STATE.showInspector);
       const inspectorHTML = showRightInspector ? `
         <aside class="w-80 shrink-0 border-l p-4 space-y-4" style="background:var(--r-card); border-color:var(--r-border)">
-          <div class="grid grid-cols-3 gap-1 p-1 rounded-xl text-xs font-semibold" style="background:var(--r-subtle)">
+          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl text-xs font-semibold" style="background:var(--r-subtle)">
             <button onclick="STATE.inspectorTab='quiz';render()" class="py-1 rounded-lg" style="background:${STATE.inspectorTab==='quiz'?'var(--r-card)':'transparent'}">Quiz</button>
-            <button onclick="STATE.inspectorTab='vocab';render()" class="py-1 rounded-lg" style="background:${STATE.inspectorTab==='vocab'?'var(--r-card)':'transparent'}">5 Words</button>
+            <button onclick="STATE.inspectorTab='vocab';render()" class="py-1 rounded-lg" style="background:${STATE.inspectorTab==='vocab'?'var(--r-card)':'transparent'}">Words</button>
+            <button onclick="STATE.inspectorTab='tutor';render()" class="py-1 rounded-lg" style="background:${STATE.inspectorTab==='tutor'?'var(--r-card)':'transparent'}">Gemini</button>
             <button onclick="STATE.inspectorTab='context';render()" class="py-1 rounded-lg" style="background:${STATE.inspectorTab==='context'?'var(--r-card)':'transparent'}">Context</button>
           </div>
           ${STATE.inspectorTab === 'quiz' ? renderQuizHTML(activeEntry) : ''}
           ${STATE.inspectorTab === 'vocab' ? renderVocabCardHTML(activeEntry) : ''}
+          ${STATE.inspectorTab === 'tutor' ? renderGeminiTutorHTML(activeEntry) : ''}
           ${STATE.inspectorTab === 'context' ? `<div class="space-y-3"><h3 class="text-sm font-bold">Author & Seminar Context</h3>${activeEntry.authorBackground.map(b=>`<div class="p-3 rounded-xl text-xs space-y-1" style="background:var(--r-subtle)"><div class="font-bold" style="color:var(--r-accent)">${b.heading}</div><div style="color:var(--r-sec)">${b.body}</div></div>`).join('')}</div>` : ''}
         </aside>
       ` : '';

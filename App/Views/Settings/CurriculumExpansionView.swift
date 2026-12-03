@@ -80,27 +80,111 @@ public struct CurriculumExpansionView: View {
 
             Divider()
 
-            // Pillar 2: In-App AI Unit Generator
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Generate Next 7-Day Unit (Days \(horizon.nextUnitBlueprint.dayRange.lowerBound)–\(horizon.nextUnitBlueprint.dayRange.upperBound)) via AI")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.primaryInk)
+            // Pillar 2: Native Google Gemini AI + Live Search Grounding
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Google Gemini Native AI & Live Search Grounding")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.primaryInk)
+                    Spacer()
+                    if let studioURL = URL(string: "https://aistudio.google.com/apikey") {
+                        Link(destination: studioURL) {
+                            Label("Get Free Gemini Key", systemImage: "arrow.up.right.square")
+                                .font(.caption2.weight(.semibold))
+                        }
+                    }
+                }
 
-                TextField("API Endpoint (OpenAI-compatible / DeepSeek / Ollama)", text: $bindableStore.aiConfiguration.endpointURL)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.caption)
+                Picker("AI Provider", selection: $bindableStore.aiConfiguration.provider) {
+                    ForEach(AIProviderKind.allCases, id: \.self) { provider in
+                        Text(provider.displayName).tag(provider)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: store.aiConfiguration.provider) { _, newProvider in
+                    if newProvider == .googleGemini {
+                        if store.aiConfiguration.endpointURL.isEmpty ||
+                            store.aiConfiguration.endpointURL.localizedCaseInsensitiveContains("openai") {
+                            store.aiConfiguration.endpointURL = AICompanionConfiguration.defaultGeminiBaseURL
+                        }
+                        if store.aiConfiguration.modelName.isEmpty ||
+                            store.aiConfiguration.modelName.localizedCaseInsensitiveContains("gpt") {
+                            store.aiConfiguration.modelName = AICompanionConfiguration.defaultGeminiModel
+                        }
+                    }
+                }
 
-                HStack(spacing: 8) {
-                    TextField("Model (e.g. gpt-4o-mini)", text: $bindableStore.aiConfiguration.modelName)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.caption)
+                if store.aiConfiguration.provider == .googleGemini {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(AICompanionConfiguration.recommendedGeminiModels, id: \.self) { preset in
+                                Button {
+                                    store.aiConfiguration.modelName = preset
+                                } label: {
+                                    Text(preset)
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            store.aiConfiguration.modelName == preset
+                                                ? palette.accent
+                                                : palette.subtleSurface
+                                        )
+                                        .foregroundStyle(
+                                            store.aiConfiguration.modelName == preset
+                                                ? .white
+                                                : palette.primaryInk
+                                        )
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
 
-                    SecureField("API Key (Stored locally on device)", text: $bindableStore.aiConfiguration.apiKey)
+                    Toggle(isOn: $bindableStore.aiConfiguration.enableGoogleSearchGrounding) {
+                        Label("Live Google Search Grounding (Citations & Fact-Checking)", systemImage: "globe")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(palette.primaryInk)
+                    }
+                } else {
+                    TextField("OpenAI-Compatible Endpoint URL", text: $bindableStore.aiConfiguration.endpointURL)
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
                 }
 
+                HStack(spacing: 8) {
+                    TextField("Model (e.g. gemini-2.5-pro)", text: $bindableStore.aiConfiguration.modelName)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.caption)
+
+                    SecureField(
+                        store.aiConfiguration.provider == .googleGemini
+                            ? "Gemini API Key (AIza..., stored locally)"
+                            : "API Key (Stored locally on device)",
+                        text: $bindableStore.aiConfiguration.apiKey
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.caption)
+                }
+
                 HStack(spacing: 10) {
+                    Button {
+                        Task {
+                            await store.testGeminiConnection()
+                        }
+                    } label: {
+                        if store.isTestingConnection {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Label("Test Gemini Connection", systemImage: "antenna.radiowaves.left.and.right")
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(store.isTestingConnection)
+
                     Button {
                         Task {
                             await store.generateNextUnitWithAI()
@@ -118,12 +202,19 @@ public struct CurriculumExpansionView: View {
                     .tint(palette.accent)
                     .disabled(store.isExpandingCurriculum)
 
-                    Button("Copy Zero-Key Prompt (ChatGPT / Claude)") {
+                    Button("Copy Zero-Key Prompt (Gemini Web)") {
                         ClipboardHelper.copyText(store.nextUnitPromptPreview)
-                        localMessage = "Copied Unit \(horizon.nextUnitBlueprint.unitNumber) prompt! Paste it into any AI chat, then import the JSON reply below."
+                        localMessage = "Copied Unit \(horizon.nextUnitBlueprint.unitNumber) prompt! Paste it into Gemini Web, then import the JSON reply below."
                     }
                     .font(.caption.weight(.semibold))
                     .buttonStyle(.bordered)
+                }
+
+                if let testMsg = store.connectionTestMessage {
+                    Text(testMsg)
+                        .font(.caption)
+                        .foregroundStyle(testMsg.hasPrefix("Connected") ? palette.success : palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

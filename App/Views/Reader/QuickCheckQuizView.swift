@@ -4,14 +4,20 @@ import DailyReadingCore
 public struct QuickCheckQuizView: View {
     public let entry: ReadingEntryDTO
     public let store: CurriculumStore
+    public let onOpenGeminiTutor: (() -> Void)?
 
     @State private var selections: [String: String] = [:]
     @State private var latestSubmission: QuizSubmissionResult? = nil
     @State private var isRetaking: Bool = false
 
-    public init(entry: ReadingEntryDTO, store: CurriculumStore) {
+    public init(
+        entry: ReadingEntryDTO,
+        store: CurriculumStore,
+        onOpenGeminiTutor: (() -> Void)? = nil
+    ) {
         self.entry = entry
         self.store = store
+        self.onOpenGeminiTutor = onOpenGeminiTutor
     }
 
     private var palette: ThemePalette {
@@ -188,14 +194,35 @@ public struct QuickCheckQuizView: View {
             }
 
             if let qEval {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "lightbulb.fill")
-                        .font(.caption)
-                        .foregroundStyle(palette.accent)
-                    Text(qEval.explanation)
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "lightbulb.fill")
+                            .font(.caption)
+                            .foregroundStyle(palette.accent)
+                        Text(qEval.explanation)
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    HStack {
+                        Spacer()
+                        Button {
+                            onOpenGeminiTutor?()
+                            Task {
+                                await store.requestQuizDeepDive(
+                                    dayNumber: entry.dayNumber,
+                                    question: question,
+                                    chosenKey: qEval.selectedKey
+                                )
+                            }
+                        } label: {
+                            Label("Ask Gemini Why", systemImage: "sparkles")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
