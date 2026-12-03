@@ -167,10 +167,16 @@ public struct ReadingDetailView: View {
         }
 
         if allowRightInspector {
+            let scale = store.preferences.globalFontScale
+            let widthFactor = max(0.95, scale)
             contentScroll
                 .inspector(isPresented: $showInspector) {
                     inspectorColumn(for: entry)
-                        .inspectorColumnWidth(min: 310, ideal: 360, max: 430)
+                        .inspectorColumnWidth(
+                            min: LiteraryTypography.scaled(320, by: widthFactor),
+                            ideal: LiteraryTypography.scaled(380, by: widthFactor),
+                            max: LiteraryTypography.scaled(520, by: widthFactor)
+                        )
                 }
         } else {
             contentScroll
@@ -256,19 +262,40 @@ public struct ReadingDetailView: View {
     }
 
     private func inspectorColumn(for entry: ReadingEntryDTO) -> some View {
-        VStack(spacing: 0) {
-            Picker("Study Module", selection: $inspectorTab) {
+        let scale = store.preferences.globalFontScale
+        return VStack(spacing: 0) {
+            HStack(spacing: LiteraryTypography.scaled(4, by: scale)) {
                 ForEach(InspectorStudyTab.allCases) { tab in
-                    Text(tab.rawValue).tag(tab)
+                    let isSelected = (inspectorTab == tab)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            inspectorTab = tab
+                        }
+                    } label: {
+                        Text(tab.rawValue)
+                            .font(LiteraryTypography.uiFont(12.5, weight: isSelected ? .semibold : .medium, scale: scale))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, LiteraryTypography.scaled(7, by: scale))
+                            .padding(.horizontal, LiteraryTypography.scaled(6, by: scale))
+                            .background(isSelected ? palette.elevatedCard : Color.clear)
+                            .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .shadow(color: isSelected ? Color.black.opacity(0.06) : .clear, radius: 2, y: 1)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .pickerStyle(.segmented)
-            .padding(14)
+            .padding(LiteraryTypography.scaled(4, by: scale))
+            .background(palette.subtleSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(LiteraryTypography.scaled(12, by: scale))
 
             Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: LiteraryTypography.scaled(18, by: scale)) {
                     switch inspectorTab {
                     case .quiz:
                         QuickCheckQuizView(entry: entry, store: store) {
@@ -283,7 +310,7 @@ public struct ReadingDetailView: View {
                         OpenQuestionReflectionCardView(entry: entry, store: store)
                     }
                 }
-                .padding(14)
+                .padding(LiteraryTypography.scaled(14, by: scale))
             }
         }
         .background(palette.canvasBackground)

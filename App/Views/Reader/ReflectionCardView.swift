@@ -14,31 +14,35 @@ public struct VocabularyFiveCardView: View {
         ThemePalette.resolve(for: store.preferences.theme)
     }
 
+    private var scale: Double {
+        store.preferences.globalFontScale
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(14, by: scale)) {
             HStack {
                 Label("5 Words to Keep", systemImage: "character.book.closed.fill")
-                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                    .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
                 Spacer()
                 Text("\(entry.vocabulary.filter { $0.mastered == true }.count)/5 Mastered")
-                    .font(.caption.weight(.medium))
+                    .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
                     .foregroundStyle(palette.mutedInk)
             }
 
             ForEach(entry.vocabulary) { item in
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: LiteraryTypography.scaled(12, by: scale)) {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(item.word)
-                                .font(.subheadline.weight(.bold))
+                                .font(LiteraryTypography.uiFont(14, weight: .bold, scale: scale))
                                 .foregroundStyle(palette.primaryInk)
                             Text(item.partOfSpeech)
-                                .font(.caption.italic())
+                                .font(LiteraryTypography.uiFont(11.5, scale: scale).italic())
                                 .foregroundStyle(palette.accent)
                         }
                         Text(item.definition)
-                            .font(.footnote)
+                            .font(LiteraryTypography.uiFont(12.5, scale: scale))
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -50,18 +54,18 @@ public struct VocabularyFiveCardView: View {
                         store.gradeVocabReview(dayNumber: entry.dayNumber, word: item.word, grade: nextGrade)
                     } label: {
                         Image(systemName: (item.mastered == true) ? "checkmark.circle.fill" : "circle")
-                            .font(.body)
+                            .font(LiteraryTypography.uiFont(15, scale: scale))
                             .foregroundStyle((item.mastered == true) ? palette.success : palette.mutedInk)
                     }
                     .buttonStyle(.plain)
                     .help((item.mastered == true) ? "Marked mastered in Vocabulary Bank" : "Mark as mastered")
                 }
-                .padding(12)
+                .padding(LiteraryTypography.scaled(12, by: scale))
                 .background(palette.subtleSurface.opacity(0.65))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
-        .padding(18)
+        .padding(LiteraryTypography.scaled(16, by: scale))
         .literaryCard(palette: palette)
         .accessibilityIdentifier("five_words_card")
     }
@@ -71,31 +75,33 @@ public struct AuthorBackgroundCardView: View {
     public let entry: ReadingEntryDTO
     public let palette: ThemePalette
 
+    @Environment(\.uiFontScale) private var scale
+
     public init(entry: ReadingEntryDTO, palette: ThemePalette) {
         self.entry = entry
         self.palette = palette
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(14, by: scale)) {
             Label("Author & Seminar Context", systemImage: "graduationcap.fill")
-                .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                 .foregroundStyle(palette.primaryInk)
 
             ForEach(entry.authorBackground) { section in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(section.heading)
-                        .font(.subheadline.weight(.semibold))
+                        .font(LiteraryTypography.uiFont(13.5, weight: .semibold, scale: scale))
                         .foregroundStyle(palette.accent)
                     Text(section.body)
-                        .font(.footnote)
+                        .font(LiteraryTypography.uiFont(12.5, scale: scale))
                         .foregroundStyle(palette.secondaryInk)
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(18)
+        .padding(LiteraryTypography.scaled(16, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
     }
@@ -118,15 +124,19 @@ public struct OpenQuestionReflectionCardView: View {
         ThemePalette.resolve(for: store.preferences.theme)
     }
 
+    private var scale: Double {
+        store.preferences.globalFontScale
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(12, by: scale)) {
             HStack {
                 Label("Open Question to Sit With", systemImage: "sparkles")
-                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                    .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
                 Spacer()
                 Text("No reply needed.")
-                    .font(.caption.italic())
+                    .font(LiteraryTypography.uiFont(11, scale: scale).italic())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(palette.subtleSurface)
@@ -135,7 +145,7 @@ public struct OpenQuestionReflectionCardView: View {
             }
 
             Text("“\(entry.openQuestion)”")
-                .font(LiteraryTypography.passageFont(family: store.preferences.fontFamily, size: 17, italic: true))
+                .font(LiteraryTypography.passageFont(family: store.preferences.fontFamily, size: 17 * scale, italic: true))
                 .foregroundStyle(palette.primaryInk)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 4)
@@ -143,8 +153,8 @@ public struct OpenQuestionReflectionCardView: View {
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 10) {
                     TextEditor(text: $draftReflection)
-                        .font(.footnote)
-                        .frame(minHeight: 84)
+                        .font(LiteraryTypography.uiFont(12.5, scale: scale))
+                        .frame(minHeight: LiteraryTypography.scaled(84, by: scale))
                         .padding(8)
                         .scrollContentBackground(.hidden)
                         .background(palette.subtleSurface.opacity(0.75))
@@ -153,7 +163,7 @@ public struct OpenQuestionReflectionCardView: View {
                     HStack(spacing: 8) {
                         if savedConfirmation {
                             Label("Reflection archived", systemImage: "checkmark")
-                                .font(.caption.weight(.medium))
+                                .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
                                 .foregroundStyle(palette.success)
                         }
                         Spacer()
@@ -170,6 +180,7 @@ public struct OpenQuestionReflectionCardView: View {
                                     .controlSize(.small)
                             } else {
                                 Label("Ask Gemini Feedback", systemImage: "sparkles")
+                                    .font(LiteraryTypography.uiFont(12, weight: .medium, scale: scale))
                             }
                         }
                         .buttonStyle(.bordered)
@@ -184,6 +195,7 @@ public struct OpenQuestionReflectionCardView: View {
                             store.savePersonalReflection(dayNumber: entry.dayNumber, reflection: draftReflection)
                             savedConfirmation = true
                         }
+                        .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                         .buttonStyle(.borderedProminent)
                         .tint(palette.accent)
                         .controlSize(.small)
@@ -193,11 +205,11 @@ public struct OpenQuestionReflectionCardView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
                                 Label("Gemini Seminar Critique", systemImage: "sparkles")
-                                    .font(.caption.weight(.bold))
+                                    .font(LiteraryTypography.uiFont(12, weight: .bold, scale: scale))
                                     .foregroundStyle(palette.accent)
                                 Spacer()
                                 Text(critique.modelUsed)
-                                    .font(.caption2)
+                                    .font(LiteraryTypography.uiFont(10.5, scale: scale))
                                     .foregroundStyle(palette.mutedInk)
                                 CopyMarkdownButton(text: critique.text, palette: palette)
                             }
@@ -212,7 +224,7 @@ public struct OpenQuestionReflectionCardView: View {
                                     if let url = URL(string: source.uri) {
                                         Link(destination: url) {
                                             Label(source.title, systemImage: "link")
-                                                .font(.caption2)
+                                                .font(LiteraryTypography.uiFont(11, scale: scale))
                                                 .lineLimit(1)
                                         }
                                         .foregroundStyle(palette.accent)
@@ -220,13 +232,13 @@ public struct OpenQuestionReflectionCardView: View {
                                 }
                             }
                         }
-                        .padding(12)
+                        .padding(LiteraryTypography.scaled(12, by: scale))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(palette.subtleSurface.opacity(0.65))
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     } else if let error = store.tutorErrorByDay[entry.dayNumber], !error.isEmpty {
                         Text(error)
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.warning)
                     }
                 }
@@ -237,11 +249,11 @@ public struct OpenQuestionReflectionCardView: View {
                         ? "View or Edit Private Margin Note"
                         : "Jot an Optional Private Thought (Never Required)"
                 )
-                .font(.caption.weight(.medium))
+                .font(LiteraryTypography.uiFont(12, weight: .medium, scale: scale))
                 .foregroundStyle(palette.accent)
             }
         }
-        .padding(18)
+        .padding(LiteraryTypography.scaled(16, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
         .onAppear {

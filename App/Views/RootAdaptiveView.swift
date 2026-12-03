@@ -96,6 +96,7 @@ public struct RootAdaptiveView: View {
             }
             .preferredColorScheme(palette.preferredColorScheme(for: store.preferences.theme))
             .dynamicTypeSize(resolvedDynamicTypeSize)
+            .environment(\.uiFontScale, store.preferences.globalFontScale)
             .font(.system(size: round(14.0 * store.preferences.globalFontScale)))
             .controlSize(resolvedControlSize)
             .tint(palette.accent)
@@ -122,44 +123,45 @@ public struct RootAdaptiveView: View {
     }
 
     private func inAppNotificationToast(_ banner: InAppNotificationBanner) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        let scale = store.preferences.globalFontScale
+        return HStack(alignment: .top, spacing: 12) {
             Image(systemName: banner.sfSymbol)
-                .font(.title3)
+                .font(LiteraryTypography.uiFont(17, weight: .semibold, scale: scale))
                 .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+                .frame(width: LiteraryTypography.scaled(34, by: scale), height: LiteraryTypography.scaled(34, by: scale))
                 .background(palette.accent)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text("DAILY READING")
-                        .font(.caption2.weight(.bold))
+                        .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale))
                         .foregroundStyle(palette.accent)
                     Spacer()
                     Button {
                         notificationManager.dismissInAppBanner()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.caption2.weight(.bold))
+                            .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale))
                             .foregroundStyle(palette.mutedInk)
                     }
                     .buttonStyle(.plain)
                 }
                 Text(banner.title)
-                    .font(.subheadline.weight(.bold))
+                    .font(LiteraryTypography.uiFont(13.5, weight: .bold, scale: scale))
                     .foregroundStyle(palette.primaryInk)
                 Text(banner.subtitle)
-                    .font(.caption.weight(.medium))
+                    .font(LiteraryTypography.uiFont(12, weight: .medium, scale: scale))
                     .foregroundStyle(palette.secondaryInk)
                 Text(banner.body)
-                    .font(.caption)
+                    .font(LiteraryTypography.uiFont(12, scale: scale))
                     .foregroundStyle(palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 1)
             }
         }
-        .padding(14)
-        .frame(maxWidth: 380, alignment: .leading)
+        .padding(LiteraryTypography.scaled(14, by: scale))
+        .frame(maxWidth: LiteraryTypography.scaled(380, by: max(1.0, scale)), alignment: .leading)
         .background(palette.elevatedCard)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
@@ -173,83 +175,109 @@ public struct RootAdaptiveView: View {
     // MARK: - macOS & iPadOS Adaptive Split View
 
     private func splitWorkspaceLayout(allowRightInspector: Bool) -> some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        let scale = store.preferences.globalFontScale
+        let widthFactor = max(0.92, scale)
+        return NavigationSplitView(columnVisibility: $columnVisibility) {
             List {
-                Section("Seminar Workspace") {
+                Section {
                     ForEach(SidebarDestination.allCases) { item in
+                        let isSelected = (selectedReadingDay == nil && selectedSidebar == item)
                         Button {
                             selectedReadingDay = nil
                             selectedSidebar = item
                         } label: {
-                            HStack {
-                                Label(item.rawValue, systemImage: item.sfSymbol)
-                                    .foregroundStyle(
-                                        (selectedReadingDay == nil && selectedSidebar == item)
-                                            ? palette.accent
-                                            : palette.primaryInk
-                                    )
-                                Spacer()
+                            HStack(spacing: LiteraryTypography.scaled(9, by: scale)) {
+                                Image(systemName: item.sfSymbol)
+                                    .font(LiteraryTypography.uiFont(13.5, weight: .medium, scale: scale))
+                                    .frame(width: LiteraryTypography.scaled(20, by: scale), alignment: .center)
+                                    .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
+
+                                Text(item.rawValue)
+                                    .font(LiteraryTypography.uiFont(13.5, weight: isSelected ? .semibold : .regular, scale: scale))
+                                    .foregroundStyle(isSelected ? palette.accent : palette.primaryInk)
+                                    .lineLimit(2)
+
+                                Spacer(minLength: 4)
+
                                 if item == .today && !store.preferences.minimalistMode {
                                     Text("\(store.summaryStats.currentStreakDays)d")
-                                        .font(.caption2.weight(.bold).monospacedDigit())
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 2)
+                                        .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale).monospacedDigit())
+                                        .padding(.horizontal, LiteraryTypography.scaled(7, by: scale))
+                                        .padding(.vertical, LiteraryTypography.scaled(2, by: scale))
                                         .background(palette.accentSoftFill)
                                         .foregroundStyle(palette.accent)
                                         .clipShape(Capsule())
                                 }
                             }
+                            .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar_\(item.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))")
                     }
+                } header: {
+                    Text("Seminar Workspace")
+                        .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
                 }
 
-                Section(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days") {
+                Section {
                     ForEach(store.visibleReadings) { entry in
+                        let isSelectedDay = (selectedReadingDay == entry.dayNumber)
                         Button {
                             selectedReadingDay = entry.dayNumber
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: LiteraryTypography.scaled(8, by: scale)) {
                                 Image(systemName: entry.completed ? "checkmark.circle.fill" : "book")
-                                    .font(.caption)
+                                    .font(LiteraryTypography.uiFont(12.5, scale: scale))
                                     .foregroundStyle(entry.completed ? palette.success : palette.secondaryInk)
-                                VStack(alignment: .leading, spacing: 1) {
+                                VStack(alignment: .leading, spacing: LiteraryTypography.scaled(2, by: scale)) {
                                     Text("Day \(entry.dayNumber) · \(entry.author)")
-                                        .font(.caption.weight(selectedReadingDay == entry.dayNumber ? .bold : .medium))
-                                        .foregroundStyle(palette.primaryInk)
+                                        .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
+                                        .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
+                                        .lineLimit(2)
                                     Text(entry.workTitle)
-                                        .font(.caption2)
+                                        .font(LiteraryTypography.uiFont(11, scale: scale))
                                         .foregroundStyle(palette.mutedInk)
+                                        .lineLimit(2)
                                 }
-                                Spacer()
+                                Spacer(minLength: 4)
                                 if let score = entry.score, entry.completed {
                                     Text("\(score)/3")
-                                        .font(.caption2.monospacedDigit())
+                                        .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale).monospacedDigit())
                                         .foregroundStyle(palette.success)
                                 }
                             }
+                            .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sidebar_day_\(entry.dayNumber)")
                     }
 
                     if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
-                        HStack(spacing: 6) {
+                        HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
                             Image(systemName: "lock.fill")
-                                .font(.caption2)
+                                .font(LiteraryTypography.uiFont(11, scale: scale))
                                 .foregroundStyle(palette.mutedInk)
                             Text("Next drop unlocks tomorrow \(String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute))")
-                                .font(.caption2)
+                                .font(LiteraryTypography.uiFont(11, scale: scale))
                                 .foregroundStyle(palette.mutedInk)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(.vertical, 2)
+                        .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
                     }
+                } header: {
+                    Text(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days")
+                        .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
                 }
             }
             .navigationTitle("Daily Reading")
             #if os(macOS)
-            .navigationSplitViewColumnWidth(min: 225, ideal: 255, max: 310)
+            .navigationSplitViewColumnWidth(
+                min: LiteraryTypography.scaled(225, by: widthFactor),
+                ideal: LiteraryTypography.scaled(260, by: widthFactor),
+                max: LiteraryTypography.scaled(360, by: widthFactor)
+            )
             #endif
         } detail: {
             NavigationStack {

@@ -36,8 +36,12 @@ public struct GeminiSeminarTutorView: View {
         return model.isEmpty ? AICompanionConfiguration.defaultGeminiModel : model
     }
 
+    private var scale: Double {
+        store.preferences.globalFontScale
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(14, by: scale)) {
             headerSection
 
             if !hasConfiguredKey {
@@ -59,7 +63,7 @@ public struct GeminiSeminarTutorView: View {
                     Text((store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
                          ? "Gemini is close-reading and grounding with Google Search..."
                          : "Seminar tutor is close-reading the passage...")
-                        .font(.caption)
+                        .font(LiteraryTypography.uiFont(12, scale: scale))
                         .foregroundStyle(palette.secondaryInk)
                 }
                 .padding(.vertical, 4)
@@ -69,10 +73,10 @@ public struct GeminiSeminarTutorView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.warning)
                         Text(errorMessage)
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.warning)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -85,7 +89,7 @@ public struct GeminiSeminarTutorView: View {
                                 sendMessage(retryText)
                             } label: {
                                 Label("Retry Message", systemImage: "arrow.clockwise")
-                                    .font(.caption2.weight(.semibold))
+                                    .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
@@ -93,7 +97,7 @@ public struct GeminiSeminarTutorView: View {
                         }
                     }
                 }
-                .padding(10)
+                .padding(LiteraryTypography.scaled(10, by: scale))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(palette.warning.opacity(0.1))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -101,7 +105,7 @@ public struct GeminiSeminarTutorView: View {
 
             composerBar
         }
-        .padding(18)
+        .padding(LiteraryTypography.scaled(16, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
         .sheet(isPresented: $showMemoryStudio) {
@@ -114,7 +118,7 @@ public struct GeminiSeminarTutorView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
                 Label("Gemini Socratic Seminar", systemImage: "sparkles.rectangle.stack.fill")
-                    .font(LiteraryTypography.sectionHeadingFont(size: 17))
+                    .font(LiteraryTypography.uiFont(16.5, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
 
                 Spacer()
@@ -123,7 +127,7 @@ public struct GeminiSeminarTutorView: View {
                     showMemoryStudio = true
                 } label: {
                     Label("Memory", systemImage: "brain.head.profile")
-                        .font(.caption2.weight(.semibold))
+                        .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
@@ -134,7 +138,7 @@ public struct GeminiSeminarTutorView: View {
                         store.clearSeminarHistory(dayNumber: entry.dayNumber)
                     } label: {
                         Image(systemName: "trash")
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.mutedInk)
                     }
                     .buttonStyle(.plain)
@@ -144,18 +148,18 @@ public struct GeminiSeminarTutorView: View {
 
             HStack(spacing: 6) {
                 Text(activeModelLabel)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
+                    .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
+                    .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
                     .background(palette.accent.opacity(0.14))
                     .foregroundStyle(palette.accent)
                     .clipShape(Capsule())
 
                 if store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding {
                     Label("Live Google Search", systemImage: "globe")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
+                        .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
+                        .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
                         .background(palette.success.opacity(0.14))
                         .foregroundStyle(palette.success)
                         .clipShape(Capsule())
@@ -167,7 +171,7 @@ public struct GeminiSeminarTutorView: View {
     private var setupCalloutCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Connect your free Google Gemini API key once to unlock live Google Search grounding, Oxford-style Socratic dialogue, and reflection critique.")
-                .font(.caption)
+                .font(LiteraryTypography.uiFont(12, scale: scale))
                 .foregroundStyle(palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -175,7 +179,7 @@ public struct GeminiSeminarTutorView: View {
                 if let studioURL = URL(string: "https://aistudio.google.com/apikey") {
                     Link(destination: studioURL) {
                         Label("Get Gemini API Key", systemImage: "arrow.up.right.square")
-                            .font(.caption.weight(.semibold))
+                            .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                     }
                     .buttonStyle(.bordered)
                 }
@@ -183,7 +187,7 @@ public struct GeminiSeminarTutorView: View {
                 Button(showQuickKeyEntry ? "Hide Key Box" : "Paste Key Here") {
                     showQuickKeyEntry.toggle()
                 }
-                .font(.caption.weight(.semibold))
+                .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                 .buttonStyle(.borderedProminent)
                 .tint(palette.accent)
             }
@@ -192,7 +196,7 @@ public struct GeminiSeminarTutorView: View {
                 HStack(spacing: 8) {
                     SecureField("AIza... (Saved locally)", text: $quickAPIKey)
                         .textFieldStyle(.roundedBorder)
-                        .font(.caption)
+                        .font(LiteraryTypography.uiFont(12, scale: scale))
 
                     Button("Save") {
                         let cleaned = quickAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,13 +213,13 @@ public struct GeminiSeminarTutorView: View {
                         quickAPIKey = ""
                         showQuickKeyEntry = false
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                     .buttonStyle(.borderedProminent)
                     .tint(palette.accent)
                 }
             }
         }
-        .padding(12)
+        .padding(LiteraryTypography.scaled(12, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.subtleSurface.opacity(0.7))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -223,15 +227,15 @@ public struct GeminiSeminarTutorView: View {
 
     private var starterChipsStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: LiteraryTypography.scaled(8, by: scale)) {
                 ForEach(GeminiSeminarEngine.starterPrompts, id: \.label) { item in
                     Button {
                         sendMessage(item.prompt)
                     } label: {
                         Text(item.label)
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .font(LiteraryTypography.uiFont(12, weight: .medium, scale: scale))
+                            .padding(.horizontal, LiteraryTypography.scaled(10, by: scale))
+                            .padding(.vertical, LiteraryTypography.scaled(6, by: scale))
                             .background(palette.subtleSurface)
                             .foregroundStyle(palette.primaryInk)
                             .clipShape(Capsule())
@@ -245,17 +249,17 @@ public struct GeminiSeminarTutorView: View {
 
     private var emptyConversationPlaceholder: some View {
         Text("Ask anything about \(entry.author)'s rhetoric, historical debates, phrasing nuances, or how Day \(entry.dayNumber) connects across earlier units.")
-            .font(.caption)
+            .font(LiteraryTypography.uiFont(12, scale: scale))
             .foregroundStyle(palette.mutedInk)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(10)
+            .padding(LiteraryTypography.scaled(10, by: scale))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.subtleSurface.opacity(0.4))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var conversationFeed: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(12, by: scale)) {
             ForEach(turns) { turn in
                 turnBubble(turn)
             }
@@ -268,11 +272,11 @@ public struct GeminiSeminarTutorView: View {
             HStack {
                 Spacer(minLength: 28)
                 Text(turn.text)
-                    .font(.footnote)
+                    .font(LiteraryTypography.uiFont(13, scale: scale))
                     .foregroundStyle(.white)
                     .textSelection(.enabled)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, LiteraryTypography.scaled(12, by: scale))
+                    .padding(.vertical, LiteraryTypography.scaled(9, by: scale))
                     .background(palette.accent)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .contextMenu {
@@ -284,7 +288,7 @@ public struct GeminiSeminarTutorView: View {
                     }
             }
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: LiteraryTypography.scaled(10, by: scale)) {
                 RichMarkdownView(
                     markdown: turn.text,
                     palette: palette,
@@ -295,11 +299,11 @@ public struct GeminiSeminarTutorView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
-                                .font(.caption2)
+                                .font(LiteraryTypography.uiFont(10.5, scale: scale))
                                 .foregroundStyle(palette.mutedInk)
                             ForEach(turn.searchQueries, id: \.self) { query in
                                 Text(query)
-                                    .font(.caption2)
+                                    .font(LiteraryTypography.uiFont(10.5, scale: scale))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2)
                                     .background(palette.elevatedCard)
@@ -313,7 +317,7 @@ public struct GeminiSeminarTutorView: View {
                 if !turn.citations.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Grounded Sources")
-                            .font(.caption2.weight(.bold))
+                            .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale))
                             .foregroundStyle(palette.mutedInk)
 
                         ForEach(turn.citations.prefix(4)) { source in
@@ -321,9 +325,9 @@ public struct GeminiSeminarTutorView: View {
                                 Link(destination: url) {
                                     HStack(spacing: 5) {
                                         Image(systemName: "link")
-                                            .font(.caption2)
+                                            .font(LiteraryTypography.uiFont(10.5, scale: scale))
                                         Text(source.title)
-                                            .font(.caption2)
+                                            .font(LiteraryTypography.uiFont(11, scale: scale))
                                             .lineLimit(1)
                                     }
                                     .foregroundStyle(palette.accent)
@@ -339,7 +343,7 @@ public struct GeminiSeminarTutorView: View {
 
                 HStack(spacing: 8) {
                     Text(turn.modelUsed)
-                        .font(.caption2)
+                        .font(LiteraryTypography.uiFont(10.5, scale: scale))
                         .foregroundStyle(palette.mutedInk)
                         .lineLimit(1)
 
@@ -348,7 +352,7 @@ public struct GeminiSeminarTutorView: View {
                     CopyMarkdownButton(text: turn.text, palette: palette)
                 }
             }
-            .padding(14)
+            .padding(LiteraryTypography.scaled(14, by: scale))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.subtleSurface.opacity(0.68))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -364,7 +368,7 @@ public struct GeminiSeminarTutorView: View {
             TextField("Ask Gemini about this reading...", text: $draftMessage, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
-                .font(.footnote)
+                .font(LiteraryTypography.uiFont(13, scale: scale))
                 .onSubmit {
                     sendMessage(draftMessage)
                 }
@@ -373,7 +377,7 @@ public struct GeminiSeminarTutorView: View {
                 sendMessage(draftMessage)
             } label: {
                 Image(systemName: "arrow.up.circle.fill")
-                    .font(.title2)
+                    .font(LiteraryTypography.uiFont(22, scale: scale))
                     .foregroundStyle(canSend ? palette.accent : palette.mutedInk.opacity(0.5))
             }
             .buttonStyle(.plain)

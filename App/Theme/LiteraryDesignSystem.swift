@@ -71,6 +71,17 @@ public struct ThemePalette: Sendable {
     }
 }
 
+private struct UIFontScaleEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Double = 1.0
+}
+
+public extension EnvironmentValues {
+    var uiFontScale: Double {
+        get { self[UIFontScaleEnvironmentKey.self] }
+        set { self[UIFontScaleEnvironmentKey.self] = newValue }
+    }
+}
+
 public enum LiteraryTypography {
     @MainActor public static var globalScale: Double = 1.0
 
@@ -87,6 +98,20 @@ public enum LiteraryTypography {
             base = .custom("Baskerville", size: size)
         }
         return italic ? base.italic() : base
+    }
+
+    public static func uiFont(
+        _ baseSize: Double,
+        weight: Font.Weight = .regular,
+        design: Font.Design = .default,
+        scale: Double
+    ) -> Font {
+        let resolved = max(9.0, (baseSize * scale * 2.0).rounded() / 2.0)
+        return .system(size: resolved, weight: weight, design: design)
+    }
+
+    public static func scaled(_ value: CGFloat, by scale: Double) -> CGFloat {
+        (value * CGFloat(scale)).rounded()
     }
 
     @MainActor

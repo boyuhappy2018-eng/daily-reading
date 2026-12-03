@@ -40,8 +40,12 @@ public struct QuickCheckQuizView: View {
         }
     }
 
+    private var scale: Double {
+        store.preferences.globalFontScale
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(16, by: scale)) {
             headerBanner
 
             if let eval = effectiveEvaluation {
@@ -54,7 +58,7 @@ public struct QuickCheckQuizView: View {
 
             actionFooter
         }
-        .padding(20)
+        .padding(LiteraryTypography.scaled(18, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
         .onAppear(perform: syncSelectionsFromEntry)
@@ -67,21 +71,23 @@ public struct QuickCheckQuizView: View {
     }
 
     private var headerBanner: some View {
-        HStack {
+        HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
                 Label("Quick Check · 3 Comprehension Questions", systemImage: "checklist.checked")
-                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                    .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Select A–D (or Skip) and submit for instant grading and streak credit.")
-                    .font(.caption)
+                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
                     .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 6)
             if let score = entry.score, entry.completed, !isRetaking {
                 Text("\(score)/\(entry.quiz.count)")
-                    .font(.headline.monospacedDigit())
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .font(LiteraryTypography.uiFont(14, weight: .bold, scale: scale).monospacedDigit())
+                    .padding(.horizontal, LiteraryTypography.scaled(11, by: scale))
+                    .padding(.vertical, LiteraryTypography.scaled(5, by: scale))
                     .background(palette.success.opacity(0.15))
                     .foregroundStyle(palette.success)
                     .clipShape(Capsule())
@@ -91,21 +97,23 @@ public struct QuickCheckQuizView: View {
     }
 
     private func resultBanner(_ eval: QuizSubmissionResult) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: LiteraryTypography.scaled(11, by: scale)) {
             Image(systemName: eval.isPerfect ? "laurel.leading" : "checkmark.seal.fill")
-                .font(.title3)
+                .font(LiteraryTypography.uiFont(17, weight: .semibold, scale: scale))
                 .foregroundStyle(palette.success)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(eval.feedbackSummary)
-                    .font(.subheadline.weight(.semibold))
+                    .font(LiteraryTypography.uiFont(13.5, weight: .semibold, scale: scale))
                     .foregroundStyle(palette.primaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Active Streak: \(store.summaryStats.currentStreakDays) days · Tonight's 22:00 guilt-trip automatically disarmed.")
-                    .font(.caption)
+                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
                     .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
+        .padding(LiteraryTypography.scaled(13, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.success.opacity(0.11))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -118,14 +126,15 @@ public struct QuickCheckQuizView: View {
     ) -> some View {
         let qEval = evaluation?.evaluations.first { $0.questionId == question.id }
         let chosenKey = qEval?.selectedKey ?? selections[question.id]
+        let badgeDim = LiteraryTypography.scaled(24, by: scale)
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+        return VStack(alignment: .leading, spacing: LiteraryTypography.scaled(10, by: scale)) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("Q\(index).")
-                    .font(.subheadline.weight(.bold))
+                    .font(LiteraryTypography.uiFont(13.5, weight: .bold, scale: scale))
                     .foregroundStyle(palette.accent)
                 Text(question.prompt)
-                    .font(.subheadline.weight(.semibold))
+                    .font(LiteraryTypography.uiFont(13.5, weight: .semibold, scale: scale))
                     .foregroundStyle(palette.primaryInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -138,16 +147,16 @@ public struct QuickCheckQuizView: View {
                     guard evaluation == nil else { return }
                     selections[question.id] = option.key
                 } label: {
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: LiteraryTypography.scaled(10, by: scale)) {
                         Text(option.key)
-                            .font(.caption.weight(.bold))
-                            .frame(width: 24, height: 24)
+                            .font(LiteraryTypography.uiFont(11.5, weight: .bold, scale: scale))
+                            .frame(width: badgeDim, height: badgeDim)
                             .background(badgeBackground(isSelected: isSelected, isCorrectOption: isCorrectOption, evaluated: qEval != nil))
                             .foregroundStyle(badgeForeground(isSelected: isSelected, isCorrectOption: isCorrectOption, evaluated: qEval != nil))
                             .clipShape(Circle())
 
                         Text(option.text)
-                            .font(.footnote)
+                            .font(LiteraryTypography.uiFont(12.5, scale: scale))
                             .foregroundStyle(palette.primaryInk)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -157,14 +166,16 @@ public struct QuickCheckQuizView: View {
                         if qEval != nil {
                             if isCorrectOption {
                                 Image(systemName: "checkmark.circle.fill")
+                                    .font(LiteraryTypography.uiFont(14, scale: scale))
                                     .foregroundStyle(palette.success)
                             } else if isSelected {
                                 Image(systemName: "xmark.circle.fill")
+                                    .font(LiteraryTypography.uiFont(14, scale: scale))
                                     .foregroundStyle(Color.red)
                             }
                         }
                     }
-                    .padding(10)
+                    .padding(LiteraryTypography.scaled(10, by: scale))
                     .background(rowBackground(isSelected: isSelected, isCorrectOption: isCorrectOption, evaluated: qEval != nil))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(
@@ -186,7 +197,7 @@ public struct QuickCheckQuizView: View {
                         selections[question.id] = AnswerChoice.skip.rawValue
                     } label: {
                         Text(chosenKey == "SKIP" ? "Skipped (Selected)" : "Skip Question")
-                            .font(.caption2.weight(.medium))
+                            .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
                             .foregroundStyle(chosenKey == "SKIP" ? palette.warning : palette.mutedInk)
                     }
                     .buttonStyle(.plain)
@@ -197,10 +208,10 @@ public struct QuickCheckQuizView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "lightbulb.fill")
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.accent)
                         Text(qEval.explanation)
-                            .font(.caption)
+                            .font(LiteraryTypography.uiFont(12, scale: scale))
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -218,19 +229,19 @@ public struct QuickCheckQuizView: View {
                             }
                         } label: {
                             Label("Ask Gemini Why", systemImage: "sparkles")
-                                .font(.caption2.weight(.semibold))
+                                .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.mini)
                     }
                 }
-                .padding(10)
+                .padding(LiteraryTypography.scaled(10, by: scale))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(palette.subtleSurface.opacity(0.7))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
         }
-        .padding(14)
+        .padding(LiteraryTypography.scaled(13, by: scale))
         .background(palette.subtleSurface.opacity(0.35))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
@@ -240,7 +251,7 @@ public struct QuickCheckQuizView: View {
         if effectiveEvaluation == nil {
             HStack {
                 Text("\(selections.count)/\(entry.quiz.count) selected")
-                    .font(.caption)
+                    .font(LiteraryTypography.uiFont(12, scale: scale))
                     .foregroundStyle(palette.mutedInk)
                 Spacer()
                 Button {
@@ -251,9 +262,9 @@ public struct QuickCheckQuizView: View {
                     isRetaking = false
                 } label: {
                     Label("Submit & Complete Reading", systemImage: "paperplane.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .font(LiteraryTypography.uiFont(13, weight: .semibold, scale: scale))
+                        .padding(.horizontal, LiteraryTypography.scaled(12, by: scale))
+                        .padding(.vertical, LiteraryTypography.scaled(7, by: scale))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(palette.accent)
@@ -263,15 +274,16 @@ public struct QuickCheckQuizView: View {
         } else {
             HStack {
                 Text("Logged permanently in Reading Archive & CSV Export.")
-                    .font(.caption)
+                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
                     .foregroundStyle(palette.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Re-Practice Questions") {
                     selections = [:]
                     latestSubmission = nil
                     isRetaking = true
                 }
-                .font(.caption.weight(.semibold))
+                .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                 .buttonStyle(.bordered)
             }
         }

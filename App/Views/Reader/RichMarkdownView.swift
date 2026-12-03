@@ -6,6 +6,8 @@ public struct RichMarkdownView: View {
     public let palette: ThemePalette
     public let baseFontSize: Double
 
+    @Environment(\.uiFontScale) private var uiFontScale
+
     public init(
         markdown: String,
         palette: ThemePalette,
@@ -21,11 +23,11 @@ public struct RichMarkdownView: View {
     }
 
     private var scaledBaseSize: CGFloat {
-        CGFloat(baseFontSize * LiteraryTypography.globalScale)
+        CGFloat(baseFontSize * uiFontScale)
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: LiteraryTypography.scaled(10, by: uiFontScale)) {
             ForEach(blocks) { block in
                 renderBlock(block)
             }
@@ -52,13 +54,13 @@ public struct RichMarkdownView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
         case .bulletList(_, let items):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: LiteraryTypography.scaled(6, by: uiFontScale)) {
                 ForEach(items) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(item.indent == 0 ? "•" : (item.indent == 1 ? "◦" : "▪"))
                             .font(.system(size: scaledBaseSize, weight: .bold))
                             .foregroundStyle(palette.accent)
-                            .frame(width: 12, alignment: .center)
+                            .frame(width: LiteraryTypography.scaled(12, by: uiFontScale), alignment: .center)
 
                         inlineMarkdownText(item.text)
                             .font(.system(size: scaledBaseSize, weight: .regular))
@@ -66,18 +68,18 @@ public struct RichMarkdownView: View {
                             .lineSpacing(3.5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.leading, CGFloat(item.indent) * 16)
+                    .padding(.leading, CGFloat(item.indent) * LiteraryTypography.scaled(16, by: uiFontScale))
                 }
             }
 
         case .orderedList(_, let items):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: LiteraryTypography.scaled(6, by: uiFontScale)) {
                 ForEach(items) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(item.marker)
                             .font(.system(size: scaledBaseSize * 0.94, weight: .semibold).monospacedDigit())
                             .foregroundStyle(palette.accent)
-                            .frame(minWidth: 20, alignment: .trailing)
+                            .frame(minWidth: LiteraryTypography.scaled(20, by: uiFontScale), alignment: .trailing)
 
                         inlineMarkdownText(item.text)
                             .font(.system(size: scaledBaseSize, weight: .regular))
@@ -85,7 +87,7 @@ public struct RichMarkdownView: View {
                             .lineSpacing(3.5)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.leading, CGFloat(item.indent) * 16)
+                    .padding(.leading, CGFloat(item.indent) * LiteraryTypography.scaled(16, by: uiFontScale))
                 }
             }
 
@@ -101,8 +103,8 @@ public struct RichMarkdownView: View {
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, LiteraryTypography.scaled(10, by: uiFontScale))
+            .padding(.vertical, LiteraryTypography.scaled(8, by: uiFontScale))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.accentSoftFill.opacity(0.65))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -130,7 +132,9 @@ public struct RichMarkdownView: View {
         alignments: [MarkdownTableAlignment],
         rows: [[String]]
     ) -> some View {
-        ScrollView(.horizontal, showsIndicators: true) {
+        let minCol = LiteraryTypography.scaled(96, by: max(1.0, uiFontScale))
+        let maxCol = LiteraryTypography.scaled(240, by: max(1.0, uiFontScale))
+        return ScrollView(.horizontal, showsIndicators: true) {
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     ForEach(Array(headers.enumerated()), id: \.offset) { colIndex, header in
@@ -139,9 +143,9 @@ public struct RichMarkdownView: View {
                             .font(.system(size: scaledBaseSize * 0.92, weight: .semibold))
                             .foregroundStyle(palette.primaryInk)
                             .multilineTextAlignment(textAlignment(for: colAlign))
-                            .frame(minWidth: 96, maxWidth: 240, alignment: frameAlignment(for: colAlign))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
+                            .frame(minWidth: minCol, maxWidth: maxCol, alignment: frameAlignment(for: colAlign))
+                            .padding(.horizontal, LiteraryTypography.scaled(10, by: uiFontScale))
+                            .padding(.vertical, LiteraryTypography.scaled(8, by: uiFontScale))
                             .background(palette.accentSoftFill)
                             .overlay(alignment: .trailing) {
                                 if colIndex < headers.count - 1 {
@@ -167,9 +171,9 @@ public struct RichMarkdownView: View {
                                 .foregroundStyle(palette.primaryInk)
                                 .multilineTextAlignment(textAlignment(for: colAlign))
                                 .lineSpacing(2.5)
-                                .frame(minWidth: 96, maxWidth: 240, alignment: frameAlignment(for: colAlign))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
+                                .frame(minWidth: minCol, maxWidth: maxCol, alignment: frameAlignment(for: colAlign))
+                                .padding(.horizontal, LiteraryTypography.scaled(10, by: uiFontScale))
+                                .padding(.vertical, LiteraryTypography.scaled(7, by: uiFontScale))
                                 .background(rowIndex.isMultiple(of: 2) ? palette.elevatedCard.opacity(0.65) : palette.subtleSurface.opacity(0.45))
                                 .overlay(alignment: .trailing) {
                                     if colIndex < row.count - 1 {
@@ -244,13 +248,14 @@ private struct MarkdownCodeBlockCard: View {
     let palette: ThemePalette
     let fontSize: CGFloat
 
+    @Environment(\.uiFontScale) private var uiFontScale
     @State private var copied: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text((language?.isEmpty == false ? language! : "Code").uppercased())
-                    .font(.caption2.weight(.semibold))
+                    .font(LiteraryTypography.uiFont(10.5, weight: .semibold, scale: uiFontScale))
                     .foregroundStyle(palette.mutedInk)
                 Spacer()
                 Button {
@@ -262,7 +267,7 @@ private struct MarkdownCodeBlockCard: View {
                     }
                 } label: {
                     Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.caption2.weight(.medium))
+                        .font(LiteraryTypography.uiFont(11, weight: .medium, scale: uiFontScale))
                         .foregroundStyle(copied ? palette.success : palette.secondaryInk)
                 }
                 .buttonStyle(.plain)
@@ -276,7 +281,7 @@ private struct MarkdownCodeBlockCard: View {
                     .fixedSize(horizontal: true, vertical: true)
             }
         }
-        .padding(10)
+        .padding(LiteraryTypography.scaled(10, by: uiFontScale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.elevatedCard)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -291,6 +296,7 @@ public struct CopyMarkdownButton: View {
     public let text: String
     public let palette: ThemePalette
 
+    @Environment(\.uiFontScale) private var uiFontScale
     @State private var copied: Bool = false
 
     public init(text: String, palette: ThemePalette) {
@@ -308,9 +314,9 @@ public struct CopyMarkdownButton: View {
             }
         } label: {
             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
+                .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: uiFontScale))
+                .padding(.horizontal, LiteraryTypography.scaled(8, by: uiFontScale))
+                .padding(.vertical, LiteraryTypography.scaled(3.5, by: uiFontScale))
                 .background(copied ? palette.success.opacity(0.14) : palette.elevatedCard)
                 .foregroundStyle(copied ? palette.success : palette.secondaryInk)
                 .clipShape(Capsule())
