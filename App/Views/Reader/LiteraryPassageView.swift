@@ -390,12 +390,12 @@ public struct LiteraryPassageView: View {
         }
     }
 
-    private func splitBlocksIntoBalancedSpread(_ blocks: [RenderedPassageBlock]) -> (left: [RenderedPassageBlock], right: [RenderedPassageBlock]) {
+    private func splitBlocksIntoBalancedSpread(_ blocks: [RenderedBlockDescriptor]) -> (left: [RenderedBlockDescriptor], right: [RenderedBlockDescriptor]) {
         let totalLines = blocks.reduce(0) { $0 + $1.lines.count }
         let targetHalf = max(1, (totalLines + 1) / 2)
 
-        var leftBlocks: [RenderedPassageBlock] = []
-        var rightBlocks: [RenderedPassageBlock] = []
+        var leftBlocks: [RenderedBlockDescriptor] = []
+        var rightBlocks: [RenderedBlockDescriptor] = []
         var runningCount = 0
 
         for block in blocks {
@@ -409,7 +409,7 @@ public struct LiteraryPassageView: View {
                     let leftLines = Array(block.lines.prefix(cut))
                     let rightLines = Array(block.lines.dropFirst(cut))
                     if !leftLines.isEmpty {
-                        leftBlocks.append(RenderedPassageBlock(
+                        leftBlocks.append(RenderedBlockDescriptor(
                             blockIndex: block.blockIndex,
                             type: block.type,
                             speaker: block.speaker,
@@ -419,7 +419,7 @@ public struct LiteraryPassageView: View {
                         ))
                     }
                     if !rightLines.isEmpty {
-                        rightBlocks.append(RenderedPassageBlock(
+                        rightBlocks.append(RenderedBlockDescriptor(
                             blockIndex: block.blockIndex + 1000,
                             type: block.type,
                             speaker: nil,
@@ -437,7 +437,7 @@ public struct LiteraryPassageView: View {
         return (leftBlocks, rightBlocks)
     }
 
-    private func singleColumnBlocksView(_ blocks: [RenderedPassageBlock]) -> some View {
+    private func singleColumnBlocksView(_ blocks: [RenderedBlockDescriptor]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(blocks) { block in
                 VStack(alignment: .leading, spacing: 0) {

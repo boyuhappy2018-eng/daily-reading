@@ -17,6 +17,22 @@ public struct RenderedBlockDescriptor: Hashable, Sendable, Identifiable {
     public let lines: [RenderedLineDescriptor]
     public let bottomStanzaSpacingPoints: Double
     public let showsVerseAccentBar: Bool
+
+    public init(
+        blockIndex: Int,
+        type: ReadingTextBlockType,
+        speaker: String?,
+        lines: [RenderedLineDescriptor],
+        bottomStanzaSpacingPoints: Double,
+        showsVerseAccentBar: Bool
+    ) {
+        self.blockIndex = blockIndex
+        self.type = type
+        self.speaker = speaker
+        self.lines = lines
+        self.bottomStanzaSpacingPoints = bottomStanzaSpacingPoints
+        self.showsVerseAccentBar = showsVerseAccentBar
+    }
 }
 
 public struct PassageRenderLayout: Hashable, Sendable {
