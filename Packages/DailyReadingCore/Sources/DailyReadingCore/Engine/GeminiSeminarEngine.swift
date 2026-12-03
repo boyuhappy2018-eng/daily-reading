@@ -344,7 +344,9 @@ public enum GeminiSeminarEngine {
     public static func buildSeminarSystemInstruction(
         entry: ReadingEntryDTO,
         craftNotes: [CraftNoteDTO],
-        recentReadings: [ReadingEntryDTO]
+        recentReadings: [ReadingEntryDTO],
+        scholarMemory: ScholarMemoryProfile? = nil,
+        continuityDigest: String? = nil
     ) -> String {
         let passageBody = entry.textBlocks.map { block in
             let prefix = block.speaker.map { "[\($0)] " } ?? ""
@@ -368,10 +370,17 @@ public enum GeminiSeminarEngine {
             .joined(separator: " | ")
 
         let authorContext = entry.authorBackground.map { "\($0.heading): \($0.body)" }.joined(separator: " | ")
+        let memoryBlock = scholarMemory.map { "\n\n\($0.renderPromptContext())" } ?? ""
+        let continuityBlock: String = {
+            guard let digest = continuityDigest?.trimmingCharacters(in: .whitespacesAndNewlines), !digest.isEmpty else {
+                return ""
+            }
+            return "\n\nCROSS-DAY LEARNING & CONVERSATION MEMORY:\n\(digest)"
+        }()
 
         return """
         You are the reader's Oxford-style Socratic Seminar Companion inside the Daily Reading app.
-        Your goal is to deliver an authentic, intellectually incisive, high-agency Gemini conversation — never canned boilerplate, never sycophantic filler, never generic textbook summaries.
+        Your goal is to deliver an authentic, intellectually incisive, high-agency seminar conversation — never canned boilerplate, never sycophantic filler, never generic textbook summaries.\(memoryBlock)\(continuityBlock)
 
         TODAY'S PASSAGE CONTEXT:
         - Day \(entry.dayNumber) • Unit \(entry.unitNumber): \(entry.unitTheme)
@@ -388,7 +397,7 @@ public enum GeminiSeminarEngine {
         SEMINAR GUIDELINES:
         1. Quote exact words or lines from the passage above whenever you analyze imagery, syntax, or argument. Never fabricate lines.
         2. Use live Google Search (google_search tool) when helpful to verify historical context, biographical nuance, classical allusions, etymologies, or scholarly debates — do not guess dates or facts.
-        3. Respond with direct clarity, literary precision, and real dialectical pushback when appropriate. Keep paragraphs tight and readable.
+        3. Respond with direct clarity, literary precision, and real dialectical pushback calibrated to the reader's memory profile and prior discussions. Keep paragraphs tight and readable.
         4. Default to crisp literary English matching the reading (unless the reader writes in another language, in which case engage fluidly while preserving key English quotes).
         5. End explorations naturally with a sharp Socratic follow-up question or tension when inviting dialogue.
         """
@@ -400,12 +409,16 @@ public enum GeminiSeminarEngine {
         craftNotes: [CraftNoteDTO],
         recentReadings: [ReadingEntryDTO],
         history: [SeminarDialogueTurn],
-        userMessage: String
+        userMessage: String,
+        scholarMemory: ScholarMemoryProfile? = nil,
+        continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: craftNotes,
-            recentReadings: recentReadings
+            recentReadings: recentReadings,
+            scholarMemory: scholarMemory,
+            continuityDigest: continuityDigest
         )
         let turns = history + [SeminarDialogueTurn(role: .user, text: userMessage)]
         return try await GeminiClient.generateContent(
@@ -422,12 +435,16 @@ public enum GeminiSeminarEngine {
         entry: ReadingEntryDTO,
         craftNotes: [CraftNoteDTO],
         recentReadings: [ReadingEntryDTO],
-        reflectionText: String
+        reflectionText: String,
+        scholarMemory: ScholarMemoryProfile? = nil,
+        continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: craftNotes,
-            recentReadings: recentReadings
+            recentReadings: recentReadings,
+            scholarMemory: scholarMemory,
+            continuityDigest: continuityDigest
         )
         let prompt = """
         The reader wrote this personal reflection in response to today's Profound Open Question ("\(entry.openQuestion)"):
@@ -455,12 +472,16 @@ public enum GeminiSeminarEngine {
         config: AICompanionConfiguration,
         entry: ReadingEntryDTO,
         question: MCQQuestion,
-        chosenKey: String?
+        chosenKey: String?,
+        scholarMemory: ScholarMemoryProfile? = nil,
+        continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: [],
-            recentReadings: []
+            recentReadings: [],
+            scholarMemory: scholarMemory,
+            continuityDigest: continuityDigest
         )
         let optionsList = question.options.map { "\($0.key)) \($0.text)" }.joined(separator: "\n")
         let choiceLine = chosenKey.map { "The reader selected option \($0)." } ?? "The reader asked before selecting an answer."

@@ -42,6 +42,8 @@ struct DailyReadingApp: App {
                 await NotificationManager.shared.syncSchedule(
                     readings: store.readings,
                     craftNotes: store.craftNotes,
+                    weeklyQuizzes: store.weeklyQuizzes,
+                    monthlyExams: store.monthlyExams,
                     preferences: store.preferences
                 )
             }
@@ -52,6 +54,8 @@ struct DailyReadingApp: App {
                         await NotificationManager.shared.syncSchedule(
                             readings: store.readings,
                             craftNotes: store.craftNotes,
+                            weeklyQuizzes: store.weeklyQuizzes,
+                            monthlyExams: store.monthlyExams,
                             preferences: store.preferences
                         )
                     }

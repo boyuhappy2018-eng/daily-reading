@@ -9,14 +9,18 @@ import DailyReadingCore
 /// 4. Zero-Cost Manual Prompt Copy + Local File / Pasted JSON Pack Importer
 public struct CurriculumExpansionView: View {
     public let store: CurriculumStore
+    public let onSelectReadingDay: ((Int) -> Void)?
 
     @State private var pastedJSONText: String = ""
     @State private var showJSONImporterSheet: Bool = false
     @State private var showFileImporter: Bool = false
+    @State private var showUnitCuratorSheet: Bool = false
+    @State private var showSpecialEditionSheet: Bool = false
     @State private var localMessage: String? = nil
 
-    public init(store: CurriculumStore) {
+    public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
+        self.onSelectReadingDay = onSelectReadingDay
     }
 
     private var palette: ThemePalette {
@@ -186,15 +190,13 @@ public struct CurriculumExpansionView: View {
                     .disabled(store.isTestingConnection)
 
                     Button {
-                        Task {
-                            await store.generateNextUnitWithAI()
-                        }
+                        showUnitCuratorSheet = true
                     } label: {
                         if store.isExpandingCurriculum {
                             ProgressView()
                                 .controlSize(.small)
                         } else {
-                            Label("Auto-Generate Unit \(horizon.nextUnitBlueprint.unitNumber)", systemImage: "sparkles")
+                            Label("Curate & Generate Unit \(horizon.nextUnitBlueprint.unitNumber)", systemImage: "sparkles")
                                 .font(.caption.weight(.semibold))
                         }
                     }
@@ -202,7 +204,16 @@ public struct CurriculumExpansionView: View {
                     .tint(palette.accent)
                     .disabled(store.isExpandingCurriculum)
 
-                    Button("Copy Zero-Key Prompt (Gemini Web)") {
+                    Button {
+                        showSpecialEditionSheet = true
+                    } label: {
+                        Label("Commission Special Reading", systemImage: "wand.and.stars")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(store.isCommissioningSpecialEdition)
+
+                    Button("Copy Zero-Key Prompt") {
                         ClipboardHelper.copyText(store.nextUnitPromptPreview)
                         localMessage = "Copied Unit \(horizon.nextUnitBlueprint.unitNumber) prompt! Paste it into Gemini Web, then import the JSON reply below."
                     }
@@ -327,6 +338,14 @@ public struct CurriculumExpansionView: View {
             }
             .padding(20)
             .frame(minWidth: 420, minHeight: 360)
+        }
+        .sheet(isPresented: $showUnitCuratorSheet) {
+            NextUnitCuratorSheet(store: store)
+        }
+        .sheet(isPresented: $showSpecialEditionSheet) {
+            SpecialEditionCommissionSheet(store: store) { newDay in
+                onSelectReadingDay?(newDay)
+            }
         }
     }
 }

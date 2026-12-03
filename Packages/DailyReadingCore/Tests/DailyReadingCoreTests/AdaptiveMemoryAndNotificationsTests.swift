@@ -1,0 +1,132 @@
+import Foundation
+import Testing
+@testable import DailyReadingCore
+
+@Suite("Scholar Memory, Mistake Notebook, Adaptive Unit Choices & Smart Notifications")
+struct AdaptiveMemoryAndNotificationsTests {
+    @Test("ScholarMemoryProfile renders provider-agnostic memory context and survives Codable round-trip")
+    func verifyScholarMemoryAndPromptIntegration() throws {
+        let profile = ScholarMemoryProfile(
+            readerBioAndGoals: "Exploring moral tragedy and classical rhetoric.",
+            favoriteThemesAndAuthors: "Shakespeare, Stoicism, Tang poetry",
+            critiqueTone: .oxbridgeSharp,
+            preferredDifficulty: .universityDeep,
+            pinnedMemories: ["Prefers sharp counter-arguments over soft praise", "Interested in comparative East-West ethics"],
+            longFormPreferenceNotes: "Always highlight subtle irony and rhythm shifts."
+        )
+        let encoded = try JSONEncoder().encode(profile)
+        let decoded = try JSONDecoder().decode(ScholarMemoryProfile.self, from: encoded)
+        #expect(decoded == profile)
+
+        let rendered = decoded.renderPromptContext()
+        #expect(rendered.contains("Oxbridge Rigorous"))
+        #expect(rendered.contains("Prefers sharp counter-arguments"))
+
+        let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
+        let choices = UnitGenerationChoices(
+            selectedThemeOption: "Unit 5: Solitude, Conscience & Inner Freedom",
+            difficulty: .universityDeep,
+            focusPriority: .reinforceWeakSpots,
+            customAuthorOrTopicNote: "Include Montaigne and Seneca",
+            incorporatePastPerformanceAndChat: true
+        )
+        let prompt = AICurriculumService.buildNextUnitPrompt(
+            existingReadings: curriculum.readings,
+            existingCraftNotes: curriculum.craftNotes,
+            choices: choices,
+            scholarMemory: profile,
+            adaptiveDigest: "- Missed Quiz Weak Spots: irony vs paradox"
+        )
+        #expect(prompt.contains("Unit 5: Solitude, Conscience & Inner Freedom"))
+        #expect(prompt.contains("Include Montaigne and Seneca"))
+        #expect(prompt.contains("irony vs paradox"))
+        #expect(prompt.contains("Oxbridge Rigorous"))
+    }
+
+    @Test("LearningAdaptiveContextBuilder extracts Mistake Notebook items and Genre accuracy cleanly")
+    func verifyMistakeNotebookExtraction() throws {
+        var curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-03")
+        // Simulate Day 3 completed with 1 missed MCQ (Q1 wrong) and 1 skipped MCQ (Q2 SKIP)
+        if let idx = curriculum.readings.firstIndex(where: { $0.dayNumber == 3 }) {
+            let q1 = curriculum.readings[idx].quiz[0]
+            let q2 = curriculum.readings[idx].quiz[1]
+            let q3 = curriculum.readings[idx].quiz[2]
+            let wrongKey = q1.correctKey == "A" ? "B" : "A"
+            curriculum.readings[idx].completed = true
+            curriculum.readings[idx].score = 1
+            curriculum.readings[idx].userAnswers = [
+                q1.id: wrongKey,
+                q2.id: "SKIP",
+                q3.id: q3.correctKey
+            ]
+        }
+
+        let mistakes = LearningAdaptiveContextBuilder.extractMistakeBook(
+            readings: curriculum.readings,
+            weeklyQuizzes: curriculum.weeklyCraftQuizzes,
+            monthlyExams: curriculum.monthlyExams
+        )
+        #expect(mistakes.count == 2)
+        #expect(mistakes.contains { !$0.wasSkipped })
+        #expect(mistakes.contains { $0.wasSkipped })
+
+        let genreStats = LearningAdaptiveContextBuilder.computeGenreAccuracy(readings: curriculum.readings)
+        #expect(!genreStats.isEmpty)
+    }
+
+    @Test("Smart contextual notifications fire upcoming Weekly Quiz and Monthly Exam countdown reminders")
+    func verifyExamCountdownAndMistakeClinicNotifications() throws {
+        var curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-06")
+        let prefs = ReaderPreferences(
+            enableExamCountdownAlerts: true,
+            enableMistakeReviewAlerts: true,
+            enableAfternoonSparkAlert: true
+        )
+
+        // Day 6 -> 1 day before Week 1 Craft Quiz (Day 7)
+        let day6Date = try #require(BJTScheduler.parseDateBJT("2026-12-06", hour: 10, minute: 0))
+        let day6Extras = BJTScheduler.buildSmartContextualNotifications(
+            now: day6Date,
+            readings: curriculum.readings,
+            craftNotes: curriculum.craftNotes,
+            preferences: prefs
+        )
+        #expect(day6Extras.contains { $0.slot == .examCountdown && $0.title.contains("Week 1 Craft Quiz Tomorrow") })
+        #expect(day6Extras.contains { $0.slot == .afternoonReadingSpark })
+
+        // Day 27 -> 1 day before Monthly Milestone Exam #1 (Day 28)
+        let day27Date = try #require(BJTScheduler.parseDateBJT("2026-12-27", hour: 10, minute: 0))
+        let day27Extras = BJTScheduler.buildSmartContextualNotifications(
+            now: day27Date,
+            readings: curriculum.readings,
+            craftNotes: curriculum.craftNotes,
+            preferences: prefs
+        )
+        #expect(day27Extras.contains { $0.slot == .examCountdown && $0.title.contains("Monthly Milestone Exam #1") })
+
+        // Legacy ReaderPreferences JSON decodes cleanly with new defaults
+        let legacyPrefsJSON = """
+        {
+          "theme": "Sepia",
+          "fontFamily": "Palatino",
+          "fontSizePoints": 20,
+          "lineSpacingPoints": 8,
+          "showLineNumbersForVerse": false,
+          "timezoneIdentifier": "Asia/Shanghai",
+          "morningDropHour": 6,
+          "morningDropMinute": 30,
+          "nightlyCheckInHour": 22,
+          "nightlyCheckInMinute": 0,
+          "eveningCraftHour": 22,
+          "eveningCraftMinute": 30,
+          "notificationsEnabled": true
+        }
+        """
+        let decodedPrefs = try JSONDecoder().decode(ReaderPreferences.self, from: Data(legacyPrefsJSON.utf8))
+        #expect(decodedPrefs.theme == .sepia)
+        #expect(decodedPrefs.globalFontScale == 1.0)
+        #expect(decodedPrefs.minimalistMode == false)
+        #expect(decodedPrefs.readingColumnWidth == .standard)
+        #expect(decodedPrefs.enableExamCountdownAlerts == true)
+    }
+}

@@ -4,10 +4,12 @@ import DailyReadingCore
 public struct LiteraryPassageView: View {
     public let entry: ReadingEntryDTO
     public let store: CurriculumStore
+    public var isFocusMode: Bool
 
-    public init(entry: ReadingEntryDTO, store: CurriculumStore) {
+    public init(entry: ReadingEntryDTO, store: CurriculumStore, isFocusMode: Bool = false) {
         self.entry = entry
         self.store = store
+        self.isFocusMode = isFocusMode
     }
 
     private var palette: ThemePalette {
@@ -18,10 +20,24 @@ public struct LiteraryPassageView: View {
         PassageLayoutEngine.buildLayout(for: entry, preferences: store.preferences)
     }
 
+    private var maxColumnWidth: CGFloat {
+        let base = isFocusMode
+            ? store.preferences.readingColumnWidth.focusMaxWidth
+            : store.preferences.readingColumnWidth.normalMaxWidth
+        return CGFloat(base)
+    }
+
+    private var effectivePassageFontSize: Double {
+        let focusBonus = isFocusMode ? 2.0 : 0.0
+        return (store.preferences.fontSizePoints + focusBonus) * store.preferences.globalFontScale
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: isFocusMode ? 28 : 24) {
             metadataHeader
-            readerTypographyToolbar
+            if !store.preferences.minimalistMode && !isFocusMode {
+                readerTypographyToolbar
+            }
 
             // Strict Section 3 Rule 5: Show ONLY when `isExcerpt == true`; omit completely when `false`
             if layout.shouldShowExcerptContext, let contextText = layout.excerptContextText {
@@ -31,11 +47,11 @@ public struct LiteraryPassageView: View {
 
             verbatimPassageCard
 
-            if let surrounding = entry.surroundingSummary, !surrounding.isEmpty {
+            if !isFocusMode, let surrounding = entry.surroundingSummary, !surrounding.isEmpty {
                 surroundingSummaryCard(surrounding)
             }
         }
-        .frame(maxWidth: 680, alignment: .leading)
+        .frame(maxWidth: maxColumnWidth, alignment: .leading)
     }
 
     private var metadataHeader: some View {
@@ -244,7 +260,7 @@ public struct LiteraryPassageView: View {
                                     .font(
                                         LiteraryTypography.passageFont(
                                             family: store.preferences.fontFamily,
-                                            size: store.preferences.fontSizePoints
+                                            size: effectivePassageFontSize
                                         )
                                     )
                                     .foregroundStyle(palette.primaryInk)

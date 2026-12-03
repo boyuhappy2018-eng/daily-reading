@@ -44,10 +44,22 @@ public final class CurriculumStore {
     /// `nil` uses real wall-clock `Asia/Shanghai` date, defaulting to `"2026-12-02"` when anchored to seed.
     public var simulatedDateOverrideBJT: String? = nil
     public var isExpandingCurriculum: Bool = false
+    public var isCommissioningSpecialEdition: Bool = false
     public var expansionStatusMessage: String? = nil
 
-    // Gemini Socratic Seminar & Reflection Critique State
-    public var seminarHistoryByDay: [Int: [SeminarDialogueTurn]] = [:]
+    // Provider-Independent Long-Term Reader Memory & Continuous Seminar History
+    public var scholarMemory: ScholarMemoryProfile {
+        didSet {
+            saveScholarMemory()
+        }
+    }
+
+    public var seminarHistoryByDay: [Int: [SeminarDialogueTurn]] = [:] {
+        didSet {
+            saveSeminarHistory()
+        }
+    }
+
     public var isTutorThinkingByDay: [Int: Bool] = [:]
     public var tutorErrorByDay: [Int: String] = [:]
     public var reflectionCritiqueByDay: [Int: GeminiClientResponse] = [:]
@@ -58,12 +70,16 @@ public final class CurriculumStore {
     private var remoteChangeObserver: NSObjectProtocol?
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
     private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
+    private let scholarMemoryDefaultsKey = "DailyReading.scholarMemory.v1"
+    private let seminarHistoryDefaultsKey = "DailyReading.seminarHistoryByDay.v1"
 
     public init(containerOutcome: ContainerCreationOutcome) {
         self.modelContainer = containerOutcome.container
         self.syncMode = containerOutcome.syncMode
         self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
         self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
+        self.scholarMemory = Self.loadSavedScholarMemory(key: scholarMemoryDefaultsKey)
+        self.seminarHistoryByDay = Self.loadSavedSeminarHistory(key: seminarHistoryDefaultsKey)
 
         bootstrapIfNeeded()
         reloadFromSwiftData()
@@ -462,7 +478,59 @@ public final class CurriculumStore {
         }
     }
 
-    public func generateNextUnitWithAI() async {
+    public var mistakeBook: [MistakeBookItem] {
+        LearningAdaptiveContextBuilder.extractMistakeBook(
+            readings: readings,
+            weeklyQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams
+        )
+    }
+
+    public var genreAccuracyStats: [GenreAccuracyStat] {
+        LearningAdaptiveContextBuilder.computeGenreAccuracy(readings: readings)
+    }
+
+    public var adaptivePerformanceDigest: String {
+        LearningAdaptiveContextBuilder.buildAdaptivePerformanceDigest(
+            readings: readings,
+            weeklyQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams,
+            seminarHistoryByDay: seminarHistoryByDay
+        )
+    }
+
+    public var smartContextualNotifications: [ScheduledNotificationSpec] {
+        let referenceDate = BJTScheduler.parseDateBJT(
+            effectiveDateBJT,
+            hour: 10,
+            minute: 0,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        ) ?? Date()
+        return BJTScheduler.buildSmartContextualNotifications(
+            now: referenceDate,
+            readings: readings,
+            craftNotes: craftNotes,
+            weeklyQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams,
+            preferences: preferences
+        )
+    }
+
+    public func addPinnedMemory(_ note: String) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if !scholarMemory.pinnedMemories.contains(trimmed) {
+            scholarMemory.pinnedMemories.insert(trimmed, at: 0)
+            scholarMemory.updatedAt = Date()
+        }
+    }
+
+    public func removePinnedMemory(_ note: String) {
+        scholarMemory.pinnedMemories.removeAll { $0 == note }
+        scholarMemory.updatedAt = Date()
+    }
+
+    public func generateNextUnitWithAI(choices: UnitGenerationChoices? = nil) async {
         isExpandingCurriculum = true
         defer { isExpandingCurriculum = false }
         do {
@@ -470,11 +538,37 @@ public final class CurriculumStore {
                 config: aiConfiguration,
                 existingReadings: readings,
                 existingCraftNotes: craftNotes,
-                timezoneIdentifier: preferences.timezoneIdentifier
+                timezoneIdentifier: preferences.timezoneIdentifier,
+                choices: choices,
+                scholarMemory: scholarMemory,
+                adaptiveDigest: adaptivePerformanceDigest
             )
             _ = importCurriculumPack(pack)
         } catch {
             expansionStatusMessage = error.localizedDescription
+        }
+    }
+
+    public func commissionSpecialEdition(request: SpecialEditionRequest) async -> ReadingEntryDTO? {
+        isCommissioningSpecialEdition = true
+        expansionStatusMessage = nil
+        defer { isCommissioningSpecialEdition = false }
+        do {
+            let entry = try await AICurriculumService.generateSpecialEditionReading(
+                config: aiConfiguration,
+                request: request,
+                existingReadings: readings,
+                scholarMemory: scholarMemory,
+                adaptiveDigest: adaptivePerformanceDigest,
+                timezoneIdentifier: preferences.timezoneIdentifier
+            )
+            persistReadingDTO(entry)
+            reloadFromSwiftData()
+            expansionStatusMessage = "Commissioned Special Edition Day \(entry.dayNumber): \(entry.author) — \(entry.workTitle)."
+            return entry
+        } catch {
+            expansionStatusMessage = error.localizedDescription
+            return nil
         }
     }
 
@@ -511,7 +605,9 @@ public final class CurriculumStore {
                 craftNotes: craftNotes,
                 recentReadings: readings,
                 history: priorHistory,
-                userMessage: trimmed
+                userMessage: trimmed,
+                scholarMemory: scholarMemory,
+                continuityDigest: adaptivePerformanceDigest
             )
             let assistantTurn = SeminarDialogueTurn(
                 role: .assistant,
@@ -546,7 +642,9 @@ public final class CurriculumStore {
                 entry: entry,
                 craftNotes: craftNotes,
                 recentReadings: readings,
-                reflectionText: trimmed
+                reflectionText: trimmed,
+                scholarMemory: scholarMemory,
+                continuityDigest: adaptivePerformanceDigest
             )
             reflectionCritiqueByDay[dayNumber] = response
         } catch {
@@ -571,7 +669,9 @@ public final class CurriculumStore {
                 config: aiConfiguration,
                 entry: entry,
                 question: question,
-                chosenKey: chosenKey
+                chosenKey: chosenKey,
+                scholarMemory: scholarMemory,
+                continuityDigest: adaptivePerformanceDigest
             )
             let assistantTurn = SeminarDialogueTurn(
                 role: .assistant,
@@ -629,6 +729,8 @@ public final class CurriculumStore {
                 await NotificationManager.shared.syncSchedule(
                     readings: self.readings,
                     craftNotes: self.craftNotes,
+                    weeklyQuizzes: self.weeklyQuizzes,
+                    monthlyExams: self.monthlyExams,
                     preferences: self.preferences
                 )
             }
@@ -647,6 +749,19 @@ public final class CurriculumStore {
         }
     }
 
+    private func saveScholarMemory() {
+        if let data = try? JSONEncoder().encode(scholarMemory) {
+            UserDefaults.standard.set(data, forKey: scholarMemoryDefaultsKey)
+        }
+    }
+
+    private func saveSeminarHistory() {
+        let stringKeyed = Dictionary(uniqueKeysWithValues: seminarHistoryByDay.map { (String($0.key), $0.value) })
+        if let data = try? JSONEncoder().encode(stringKeyed) {
+            UserDefaults.standard.set(data, forKey: seminarHistoryDefaultsKey)
+        }
+    }
+
     private static func loadSavedPreferences(key: String) -> ReaderPreferences {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode(ReaderPreferences.self, from: data) else {
@@ -661,5 +776,27 @@ public final class CurriculumStore {
             return AICompanionConfiguration()
         }
         return decoded
+    }
+
+    private static func loadSavedScholarMemory(key: String) -> ScholarMemoryProfile {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(ScholarMemoryProfile.self, from: data) else {
+            return ScholarMemoryProfile()
+        }
+        return decoded
+    }
+
+    private static func loadSavedSeminarHistory(key: String) -> [Int: [SeminarDialogueTurn]] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([String: [SeminarDialogueTurn]].self, from: data) else {
+            return [:]
+        }
+        var result: [Int: [SeminarDialogueTurn]] = [:]
+        for (k, v) in decoded {
+            if let day = Int(k) {
+                result[day] = v
+            }
+        }
+        return result
     }
 }

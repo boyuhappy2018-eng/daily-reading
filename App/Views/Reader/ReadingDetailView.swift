@@ -14,14 +14,22 @@ public struct ReadingDetailView: View {
     public let dayNumber: Int
     public let store: CurriculumStore
     public var allowRightInspector: Bool
+    @Binding public var isFocusMode: Bool
 
     @State private var showInspector: Bool = true
     @State private var inspectorTab: InspectorStudyTab = .quiz
+    @State private var savedInspectorBeforeFocus: Bool = true
 
-    public init(dayNumber: Int, store: CurriculumStore, allowRightInspector: Bool = false) {
+    public init(
+        dayNumber: Int,
+        store: CurriculumStore,
+        allowRightInspector: Bool = false,
+        isFocusMode: Binding<Bool> = .constant(false)
+    ) {
         self.dayNumber = dayNumber
         self.store = store
         self.allowRightInspector = allowRightInspector
+        self._isFocusMode = isFocusMode
     }
 
     private var palette: ThemePalette {
@@ -30,6 +38,13 @@ public struct ReadingDetailView: View {
 
     private var resolvedEntry: ReadingEntryDTO? {
         store.readings.first { $0.dayNumber == dayNumber } ?? store.primaryTodayReading
+    }
+
+    private var activeColumnMaxWidth: CGFloat {
+        let base = isFocusMode
+            ? store.preferences.readingColumnWidth.focusMaxWidth
+            : store.preferences.readingColumnWidth.normalMaxWidth
+        return CGFloat(base)
     }
 
     public var body: some View {
@@ -45,26 +60,70 @@ public struct ReadingDetailView: View {
             }
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        .onChange(of: isFocusMode) { _, nowFocused in
+            if nowFocused {
+                savedInspectorBeforeFocus = showInspector
+                showInspector = false
+            } else {
+                showInspector = savedInspectorBeforeFocus
+            }
+        }
     }
 
     @ViewBuilder
     private func readerBody(for entry: ReadingEntryDTO) -> some View {
         let contentScroll = ScrollView {
-            VStack(alignment: .center, spacing: 26) {
-                LiteraryPassageView(entry: entry, store: store)
+            VStack(alignment: .center, spacing: isFocusMode ? 30 : 26) {
+                if isFocusMode {
+                    HStack {
+                        Label("Immersive Focus Reader", systemImage: "viewfinder")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(palette.accent)
+                        Spacer()
+                        HStack(spacing: 6) {
+                            Button("A-") {
+                                store.preferences.fontSizePoints = max(14, store.preferences.fontSizePoints - 1)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            Button("A+") {
+                                store.preferences.fontSizePoints = min(28, store.preferences.fontSizePoints + 1)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    isFocusMode = false
+                                }
+                            } label: {
+                                Label("Exit Focus", systemImage: "arrow.down.right.and.arrow.up.left")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(palette.accent)
+                            .controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: activeColumnMaxWidth)
+                }
 
-                if let synthesis = entry.unitSynthesis {
+                LiteraryPassageView(entry: entry, store: store, isFocusMode: isFocusMode)
+
+                if !isFocusMode, let synthesis = entry.unitSynthesis {
                     UnitSynthesisCardView(
                         synthesis: synthesis,
                         stats: store.summaryStats,
                         palette: palette
                     )
-                    .frame(maxWidth: 680)
+                    .frame(maxWidth: activeColumnMaxWidth)
                 }
 
-                // When not using the macOS/wide-screen right inspector (or when inspector is hidden),
-                // render all study modules cleanly beneath the passage so nothing is ever hidden.
-                if !allowRightInspector || !showInspector {
+                // When Focus Mode is active, keep only the pure reading passage & optional reflection card
+                // so the reader enjoys a full-screen distraction-free book experience.
+                if isFocusMode {
+                    OpenQuestionReflectionCardView(entry: entry, store: store)
+                        .frame(maxWidth: activeColumnMaxWidth)
+                } else if !allowRightInspector || !showInspector {
                     VStack(alignment: .leading, spacing: 22) {
                         VocabularyFiveCardView(entry: entry, store: store)
                         AuthorBackgroundCardView(entry: entry, palette: palette)
@@ -72,21 +131,36 @@ public struct ReadingDetailView: View {
                         QuickCheckQuizView(entry: entry, store: store)
                         GeminiSeminarTutorView(entry: entry, store: store)
                     }
-                    .frame(maxWidth: 680)
+                    .frame(maxWidth: activeColumnMaxWidth)
                 } else {
                     OpenQuestionReflectionCardView(entry: entry, store: store)
-                        .frame(maxWidth: 680)
+                        .frame(maxWidth: activeColumnMaxWidth)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 24)
+            .padding(.horizontal, isFocusMode ? 36 : 20)
+            .padding(.vertical, isFocusMode ? 28 : 24)
         }
         .navigationTitle("Day \(entry.dayNumber) · \(entry.author)")
         .inlineNavigationBarIfIOS()
         .toolbar {
-            if allowRightInspector {
-                ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isFocusMode.toggle()
+                    }
+                } label: {
+                    Label(
+                        isFocusMode ? "Exit Focus" : "Focus Mode",
+                        systemImage: isFocusMode
+                            ? "arrow.down.right.and.arrow.up.left"
+                            : "arrow.up.left.and.arrow.down.right"
+                    )
+                }
+                .help("Immersive Focus Reader (Cmd+Shift+F) — Hides both sidebars and expands the passage")
+                .accessibilityIdentifier("toggle_focus_mode_button")
+
+                if allowRightInspector && !isFocusMode {
                     Button {
                         showInspector.toggle()
                     } label: {

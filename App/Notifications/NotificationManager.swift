@@ -47,22 +47,33 @@ public final class NotificationManager: ObservableObject {
         #endif
     }
 
-    /// Reconciles local `UNUserNotificationCenter` triggers (`06:30`, `22:00`, `22:30` BJT)
-    /// against current completion state across synced devices.
+    /// Reconciles local `UNUserNotificationCenter` triggers (`06:30`, `22:00`, `22:30` BJT plus smart
+    /// exam countdown, mistake clinic, and afternoon reading spark triggers) against synced state.
     public func syncSchedule(
         readings: [ReadingEntryDTO],
         craftNotes: [CraftNoteDTO],
+        weeklyQuizzes: [WeeklyCraftQuizDTO] = [],
+        monthlyExams: [MonthlyExamDTO] = [],
         preferences: ReaderPreferences,
         now: Date = Date()
     ) async {
-        let specs = BJTScheduler.buildDailySchedule(
+        let coreSpecs = BJTScheduler.buildDailySchedule(
             now: now,
             readings: readings,
             craftNotes: craftNotes,
             preferences: preferences,
             suppressCelebratoryNightlyIfCompleted: false
         )
-        self.scheduledSpecs = specs
+        let smartSpecs = BJTScheduler.buildSmartContextualNotifications(
+            now: now,
+            readings: readings,
+            craftNotes: craftNotes,
+            weeklyQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams,
+            preferences: preferences
+        )
+        let allSpecs = coreSpecs + smartSpecs
+        self.scheduledSpecs = allSpecs
 
         let center = UNUserNotificationCenter.current()
         // Remove previous Daily Reading scheduled slots before installing refreshed BJT triggers
@@ -79,7 +90,7 @@ public final class NotificationManager: ObservableObject {
         guard authorizationStatus == .authorized || authorizationStatus == .provisional else { return }
 
         let targetTZ = BJTScheduler.resolvedTimeZone(preferences.timezoneIdentifier)
-        for spec in specs where !spec.isSuppressedDueToCrossDeviceCompletion {
+        for spec in allSpecs where !spec.isSuppressedDueToCrossDeviceCompletion {
             let content = UNMutableNotificationContent()
             content.title = spec.title
             content.subtitle = spec.subtitle
@@ -91,7 +102,8 @@ public final class NotificationManager: ObservableObject {
             dateMatching.hour = spec.hour
             dateMatching.minute = spec.minute
 
-            let trigger = UNCalendarNotificationTrigger(dateMatching: dateMatching, repeats: true)
+            let isCoreDaily = (spec.slot == .morningReadingDrop || spec.slot == .nightlyOwlCheckIn || spec.slot == .eveningCraftModule)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: dateMatching, repeats: isCoreDaily)
             let request = UNNotificationRequest(
                 identifier: spec.slot.rawValue,
                 content: content,
@@ -109,8 +121,14 @@ public final class NotificationManager: ObservableObject {
         preferences: ReaderPreferences
     ) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [DailyNotificationSlot.nightlyOwlCheckIn.rawValue])
-        center.removeDeliveredNotifications(withIdentifiers: [DailyNotificationSlot.nightlyOwlCheckIn.rawValue])
+        center.removePendingNotificationRequests(withIdentifiers: [
+            DailyNotificationSlot.nightlyOwlCheckIn.rawValue,
+            DailyNotificationSlot.afternoonReadingSpark.rawValue
+        ])
+        center.removeDeliveredNotifications(withIdentifiers: [
+            DailyNotificationSlot.nightlyOwlCheckIn.rawValue,
+            DailyNotificationSlot.afternoonReadingSpark.rawValue
+        ])
         await syncSchedule(readings: readings, craftNotes: craftNotes, preferences: preferences)
     }
 
@@ -129,5 +147,21 @@ public final class NotificationManager: ObservableObject {
         let request = UNNotificationRequest(identifier: reqId, content: content, trigger: trigger)
         try? await UNUserNotificationCenter.current().add(request)
         self.lastDebugBannerSummary = "Queued '\(evaluation.state.rawValue)' banner: \(evaluation.headline)"
+    }
+
+    /// Fires an immediate 1-second preview of any smart contextual notification (exam countdown, mistake clinic, etc.).
+    public func fireImmediateSpecPreview(_ spec: ScheduledNotificationSpec) async {
+        _ = await requestAuthorizationIfNeeded()
+        let content = UNMutableNotificationContent()
+        content.title = spec.title
+        content.subtitle = spec.subtitle
+        content.body = spec.body
+        content.sound = .default
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1.0, repeats: false)
+        let reqId = "daily_reading_debug_spec_\(spec.slot.rawValue)"
+        let request = UNNotificationRequest(identifier: reqId, content: content, trigger: trigger)
+        try? await UNUserNotificationCenter.current().add(request)
+        self.lastDebugBannerSummary = "Queued smart notification: \(spec.title)"
     }
 }

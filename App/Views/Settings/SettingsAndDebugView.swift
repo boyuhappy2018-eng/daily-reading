@@ -3,13 +3,16 @@ import DailyReadingCore
 
 public struct SettingsAndDebugView: View {
     public let store: CurriculumStore
+    public let onSelectReadingDay: ((Int) -> Void)?
     @ObservedObject private var notificationManager = NotificationManager.shared
 
     @State private var copiedStatusMessage: String? = nil
     @State private var cloudKitToggle: Bool = UserDefaults.standard.bool(forKey: "DailyReading.enableCloudKitSync")
+    @State private var showScholarMemoryStudio: Bool = false
 
-    public init(store: CurriculumStore) {
+    public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
+        self.onSelectReadingDay = onSelectReadingDay
     }
 
     private var palette: ThemePalette {
@@ -32,10 +35,11 @@ public struct SettingsAndDebugView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 readerAppearanceCard
+                scholarMemoryCard
                 bjtScheduleAndSyncCard
                 owlEscalationPreviewLabCard
                 cadenceSimulatorCard
-                CurriculumExpansionView(store: store)
+                CurriculumExpansionView(store: store, onSelectReadingDay: onSelectReadingDay)
                 AppUpdateCardView(store: store)
                 googleSheetsExportCard
             }
@@ -45,11 +49,16 @@ public struct SettingsAndDebugView: View {
         }
         .background(palette.canvasBackground.ignoresSafeArea())
         .navigationTitle("Settings, Sync & Owl Lab")
+        .sheet(isPresented: $showScholarMemoryStudio) {
+            ScholarMemoryStudioView(store: store)
+        }
         .task {
             await notificationManager.refreshAuthorizationStatus()
             await notificationManager.syncSchedule(
                 readings: store.readings,
                 craftNotes: store.craftNotes,
+                weeklyQuizzes: store.weeklyQuizzes,
+                monthlyExams: store.monthlyExams,
                 preferences: store.preferences
             )
         }
@@ -58,7 +67,7 @@ public struct SettingsAndDebugView: View {
     private var readerAppearanceCard: some View {
         @Bindable var bindableStore = store
         return VStack(alignment: .leading, spacing: 14) {
-            Label("Book Typography & Theme", systemImage: "textformat.alt")
+            Label("Typography, Global Scaling & Clean Mode", systemImage: "textformat.alt")
                 .font(LiteraryTypography.sectionHeadingFont(size: 18))
                 .foregroundStyle(palette.primaryInk)
 
@@ -75,14 +84,55 @@ public struct SettingsAndDebugView: View {
                 }
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Global App Font Scale")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(palette.primaryInk)
+                    Spacer()
+                    Text("\(Int(round(store.preferences.globalFontScale * 100)))%")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(palette.accent)
+                }
+                Slider(value: $bindableStore.preferences.globalFontScale, in: 0.85...1.40, step: 0.05)
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("global_font_scale_slider")
+            }
+
             HStack {
-                Text("Passage Font Size: \(Int(store.preferences.fontSizePoints)) pt")
+                Text("Passage Base Size: \(Int(store.preferences.fontSizePoints)) pt")
                     .font(.subheadline)
                     .foregroundStyle(palette.primaryInk)
                 Spacer()
-                Stepper("", value: $bindableStore.preferences.fontSizePoints, in: 14...26, step: 1)
+                Stepper("", value: $bindableStore.preferences.fontSizePoints, in: 14...28, step: 1)
                     .labelsHidden()
             }
+
+            HStack {
+                Text("Line Spacing: \(Int(store.preferences.lineSpacingPoints)) pt")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.primaryInk)
+                Spacer()
+                Stepper("", value: $bindableStore.preferences.lineSpacingPoints, in: 3...16, step: 1)
+                    .labelsHidden()
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Reading Column Width (Normal & Focus Mode)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.secondaryInk)
+                Picker("Reading Width", selection: $bindableStore.preferences.readingColumnWidth) {
+                    ForEach(ReadingColumnWidth.allCases) { width in
+                        Text(width.rawValue).tag(width)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Toggle("Clean / Minimalist Mode (Hide extra badges & dashboard clutter)", isOn: $bindableStore.preferences.minimalistMode)
+                .font(.subheadline)
+                .foregroundStyle(palette.primaryInk)
+                .accessibilityIdentifier("minimalist_mode_toggle")
 
             Toggle("Display Marginal Verse Line Numbers (1, 5, 10…)", isOn: $bindableStore.preferences.showLineNumbersForVerse)
                 .font(.subheadline)
@@ -92,12 +142,43 @@ public struct SettingsAndDebugView: View {
         .literaryCard(palette: palette, cornerRadius: 16)
     }
 
+    private var scholarMemoryCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("Continuous AI Memory & Reader Profile", systemImage: "brain.head.profile")
+                        .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                        .foregroundStyle(palette.primaryInk)
+                    Text("Provider-independent long-term memory (\(store.scholarMemory.pinnedMemories.count) pinned notes · \(store.scholarMemory.critiqueTone.rawValue)). Switching between Gemini, Groq, or OpenAI preserves all chat history and preferences.")
+                        .font(.caption)
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button {
+                    showScholarMemoryStudio = true
+                } label: {
+                    Label("Open Memory Studio", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(palette.accent)
+                .accessibilityIdentifier("open_scholar_memory_button")
+            }
+        }
+        .padding(18)
+        .literaryCard(palette: palette, cornerRadius: 16)
+    }
+
     private var bjtScheduleAndSyncCard: some View {
         @Bindable var bindableStore = store
         return VStack(alignment: .leading, spacing: 14) {
-            Label("Beijing Time (BJT) Cadence & iCloud Sync", systemImage: "icloud.and.arrow.up.fill")
+            Label("Smart Notifications, BJT Cadence & iCloud Sync", systemImage: "bell.badge.fill")
                 .font(LiteraryTypography.sectionHeadingFont(size: 18))
                 .foregroundStyle(palette.primaryInk)
+
+            Toggle("Enable Daily Reading System Notifications", isOn: $bindableStore.preferences.notificationsEnabled)
+                .font(.subheadline.weight(.medium))
 
             HStack {
                 Text("Active Timezone")
@@ -114,16 +195,91 @@ public struct SettingsAndDebugView: View {
                 .labelsHidden()
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Daily Scheduled Triggers (\(store.preferences.timezoneIdentifier)):")
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Core Daily Schedule (\(store.preferences.timezoneIdentifier)):")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(palette.secondaryInk)
-                Text("• 06:30 AM — Morning Canonical Reading Drop")
-                Text("• 10:00 PM — Duolingo-Style Literary Owl Check-In (Smart Cross-Device Auto-Cancel)")
-                Text("• 10:30 PM — Evening Craft Note (Days 1–6) / Weekly Quiz (Day 7) / Monthly Exam (Day 28)")
+
+                HStack {
+                    Text("Morning Reading Drop")
+                        .font(.caption)
+                    Spacer()
+                    Stepper(
+                        String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute),
+                        value: $bindableStore.preferences.morningDropHour,
+                        in: 5...11
+                    )
+                    .font(.caption.monospacedDigit())
+                }
+
+                HStack {
+                    Text("Duolingo Literary Owl Check-In")
+                        .font(.caption)
+                    Spacer()
+                    Stepper(
+                        String(format: "%02d:%02d", store.preferences.nightlyCheckInHour, store.preferences.nightlyCheckInMinute),
+                        value: $bindableStore.preferences.nightlyCheckInHour,
+                        in: 19...23
+                    )
+                    .font(.caption.monospacedDigit())
+                }
+
+                HStack {
+                    Text("Evening Craft / Quiz / Exam Drop")
+                        .font(.caption)
+                    Spacer()
+                    Stepper(
+                        String(format: "%02d:%02d", store.preferences.eveningCraftHour, store.preferences.eveningCraftMinute),
+                        value: $bindableStore.preferences.eveningCraftHour,
+                        in: 20...23
+                    )
+                    .font(.caption.monospacedDigit())
+                }
             }
-            .font(.caption)
-            .foregroundStyle(palette.secondaryInk)
+            .padding(12)
+            .background(palette.subtleSurface.opacity(0.6))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Smart Contextual Triggers")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(palette.secondaryInk)
+
+                Toggle("Upcoming Test Countdown (1 day before Weekly Quiz · 1–2 days before Monthly Exam)", isOn: $bindableStore.preferences.enableExamCountdownAlerts)
+                    .font(.caption)
+                Toggle("Mistake Clinic Refresher (Evening reminder when missed questions await review)", isOn: $bindableStore.preferences.enableMistakeReviewAlerts)
+                    .font(.caption)
+                Toggle("Afternoon Literary Whisper (16:00 quote teaser if today's reading is unfinished)", isOn: $bindableStore.preferences.enableAfternoonSparkAlert)
+                    .font(.caption)
+
+                if !store.smartContextualNotifications.isEmpty {
+                    ForEach(store.smartContextualNotifications) { spec in
+                        HStack(alignment: .top, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(spec.title) (\(String(format: "%02d:%02d", spec.hour, spec.minute)))")
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(palette.primaryInk)
+                                Text(spec.body)
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.secondaryInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Button("Preview") {
+                                Task {
+                                    await notificationManager.fireImmediateSpecPreview(spec)
+                                }
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                        .padding(8)
+                        .background(palette.subtleSurface.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+            }
 
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -135,12 +291,14 @@ public struct SettingsAndDebugView: View {
                         .foregroundStyle(palette.secondaryInk)
                 }
                 Spacer()
-                Button("Authorize Alerts") {
+                Button("Authorize & Refresh Alerts") {
                     Task {
                         _ = await notificationManager.requestAuthorizationIfNeeded()
                         await notificationManager.syncSchedule(
                             readings: store.readings,
                             craftNotes: store.craftNotes,
+                            weeklyQuizzes: store.weeklyQuizzes,
+                            monthlyExams: store.monthlyExams,
                             preferences: store.preferences
                         )
                     }

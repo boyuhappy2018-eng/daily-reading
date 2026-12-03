@@ -8,6 +8,7 @@ public struct GeminiSeminarTutorView: View {
     @State private var draftMessage: String = ""
     @State private var quickAPIKey: String = ""
     @State private var showQuickKeyEntry: Bool = false
+    @State private var showMemoryStudio: Bool = false
 
     public init(entry: ReadingEntryDTO, store: CurriculumStore) {
         self.entry = entry
@@ -85,6 +86,9 @@ public struct GeminiSeminarTutorView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
+        .sheet(isPresented: $showMemoryStudio) {
+            ScholarMemoryStudioView(store: store)
+        }
         .accessibilityIdentifier("gemini_seminar_tutor_card")
     }
 
@@ -96,6 +100,16 @@ public struct GeminiSeminarTutorView: View {
                     .foregroundStyle(palette.primaryInk)
 
                 Spacer()
+
+                Button {
+                    showMemoryStudio = true
+                } label: {
+                    Label("Memory", systemImage: "brain.head.profile")
+                        .font(.caption2.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("Open Long-Term Scholar Memory & Preferences (preserved across all API providers)")
 
                 if !turns.isEmpty {
                     Button {

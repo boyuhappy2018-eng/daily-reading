@@ -46,6 +46,7 @@ public struct RootAdaptiveView: View {
     @State private var selectedPhoneTab: CompactPhoneTab = .today
     @State private var showingPhoneSettingsSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var isFocusMode: Bool = false
 
     public init(
         store: CurriculumStore,
@@ -61,6 +62,17 @@ public struct RootAdaptiveView: View {
         ThemePalette.resolve(for: store.preferences.theme)
     }
 
+    private var resolvedDynamicTypeSize: DynamicTypeSize {
+        switch store.preferences.globalFontScale {
+        case ..<0.90: return .small
+        case ..<0.97: return .medium
+        case ..<1.06: return .large
+        case ..<1.16: return .xLarge
+        case ..<1.26: return .xxLarge
+        default: return .xxxLarge
+        }
+    }
+
     public var body: some View {
         Group {
             #if os(macOS)
@@ -74,7 +86,18 @@ public struct RootAdaptiveView: View {
             #endif
         }
         .preferredColorScheme(palette.preferredColorScheme(for: store.preferences.theme))
+        .dynamicTypeSize(resolvedDynamicTypeSize)
         .tint(palette.accent)
+        .onChange(of: isFocusMode) { _, focused in
+            withAnimation(.easeInOut(duration: 0.2)) {
+                columnVisibility = focused ? .detailOnly : .all
+            }
+        }
+        .onChange(of: selectedReadingDay) { _, newDay in
+            if newDay == nil && isFocusMode {
+                isFocusMode = false
+            }
+        }
     }
 
     // MARK: - macOS & iPadOS Adaptive Split View
@@ -96,7 +119,7 @@ public struct RootAdaptiveView: View {
                                             : palette.primaryInk
                                     )
                                 Spacer()
-                                if item == .today {
+                                if item == .today && !store.preferences.minimalistMode {
                                     Text("\(store.summaryStats.currentStreakDays)d")
                                         .font(.caption2.weight(.bold).monospacedDigit())
                                         .padding(.horizontal, 7)
@@ -152,7 +175,8 @@ public struct RootAdaptiveView: View {
                     ReadingDetailView(
                         dayNumber: activeDay,
                         store: store,
-                        allowRightInspector: allowRightInspector
+                        allowRightInspector: allowRightInspector,
+                        isFocusMode: $isFocusMode
                     )
                 } else {
                     switch selectedSidebar {
@@ -174,14 +198,18 @@ public struct RootAdaptiveView: View {
                     case .vocabularyBank:
                         VocabBankView(store: store)
                     case .progressAndStreaks:
-                        StatsAndAnalyticsView(store: store)
+                        StatsAndAnalyticsView(store: store) { day in
+                            selectedReadingDay = day
+                        }
                     case .settings:
-                        SettingsAndDebugView(store: store)
+                        SettingsAndDebugView(store: store) { day in
+                            selectedReadingDay = day
+                        }
                     }
                 }
             }
         }
-        // Keyboard shortcuts for iPadOS / macOS (`Cmd+1..5`)
+        // Keyboard shortcuts for iPadOS / macOS (`Cmd+1..5` + `Cmd+Shift+F` Focus Mode)
         .background {
             Group {
                 Button("") { selectedReadingDay = nil; selectedSidebar = .today }
@@ -194,6 +222,12 @@ public struct RootAdaptiveView: View {
                     .keyboardShortcut("4", modifiers: .command)
                 Button("") { selectedReadingDay = nil; selectedSidebar = .progressAndStreaks }
                     .keyboardShortcut("5", modifiers: .command)
+                Button("") {
+                    if selectedReadingDay != nil {
+                        isFocusMode.toggle()
+                    }
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
             }
             .opacity(0)
             .allowsHitTesting(false)

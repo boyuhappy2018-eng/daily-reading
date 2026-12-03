@@ -7,6 +7,7 @@ public struct TodayDashboardView: View {
     public var onOpenSettings: (() -> Void)?
 
     @State private var pushedDayNumber: Int? = nil
+    @State private var showingSpecialEditionSheet: Bool = false
 
     public init(
         store: CurriculumStore,
@@ -33,10 +34,14 @@ public struct TodayDashboardView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                streakHeroBanner
+                if !store.preferences.minimalistMode {
+                    streakHeroBanner
+                }
                 unitStripSelector
                 morningReadingCard
-                owlAccountabilityBanner
+                if !store.preferences.minimalistMode {
+                    owlAccountabilityBanner
+                }
                 eveningModuleSection
             }
             .frame(maxWidth: 780, alignment: .leading)
@@ -49,9 +54,26 @@ public struct TodayDashboardView: View {
         .navigationDestination(item: $pushedDayNumber) { dayNum in
             ReadingDetailView(dayNumber: dayNum, store: store, allowRightInspector: false)
         }
+        .sheet(isPresented: $showingSpecialEditionSheet) {
+            SpecialEditionCommissionSheet(store: store) { newDay in
+                if let onSelectReadingDay {
+                    onSelectReadingDay(newDay)
+                } else {
+                    pushedDayNumber = newDay
+                }
+            }
+        }
         .toolbar {
-            if let onOpenSettings {
-                ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showingSpecialEditionSheet = true
+                } label: {
+                    Label("Special Reading", systemImage: "wand.and.stars")
+                }
+                .help("Commission a custom AI bonus reading anytime")
+                .accessibilityIdentifier("commission_special_reading_button")
+
+                if let onOpenSettings {
                     Button(action: onOpenSettings) {
                         Label("Settings", systemImage: "gearshape")
                     }

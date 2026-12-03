@@ -74,11 +74,42 @@ public enum ReaderFontFamily: String, Codable, CaseIterable, Hashable, Sendable,
     }
 }
 
+public enum ReadingColumnWidth: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case compact = "Compact"
+    case standard = "Balanced"
+    case wide = "Wide"
+    case full = "Full Screen"
+
+    public var id: String { rawValue }
+
+    public var normalMaxWidth: Double {
+        switch self {
+        case .compact: return 580
+        case .standard: return 680
+        case .wide: return 840
+        case .full: return 1120
+        }
+    }
+
+    public var focusMaxWidth: Double {
+        switch self {
+        case .compact: return 740
+        case .standard: return 920
+        case .wide: return 1080
+        case .full: return 1320
+        }
+    }
+}
+
 public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var theme: ReaderTheme
     public var fontFamily: ReaderFontFamily
     public var fontSizePoints: Double
+    public var globalFontScale: Double
     public var lineSpacingPoints: Double
+    public var paragraphSpacingPoints: Double
+    public var readingColumnWidth: ReadingColumnWidth
+    public var minimalistMode: Bool
     public var showLineNumbersForVerse: Bool
     public var timezoneIdentifier: String
     public var morningDropHour: Int
@@ -88,12 +119,19 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var eveningCraftHour: Int
     public var eveningCraftMinute: Int
     public var notificationsEnabled: Bool
+    public var enableExamCountdownAlerts: Bool
+    public var enableMistakeReviewAlerts: Bool
+    public var enableAfternoonSparkAlert: Bool
 
     public init(
         theme: ReaderTheme = .paper,
         fontFamily: ReaderFontFamily = .georgia,
         fontSizePoints: Double = 18.0,
+        globalFontScale: Double = 1.0,
         lineSpacingPoints: Double = 7.0,
+        paragraphSpacingPoints: Double = 14.0,
+        readingColumnWidth: ReadingColumnWidth = .standard,
+        minimalistMode: Bool = false,
         showLineNumbersForVerse: Bool = true,
         timezoneIdentifier: String = "Asia/Shanghai",
         morningDropHour: Int = 6,
@@ -102,12 +140,19 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         nightlyCheckInMinute: Int = 0,
         eveningCraftHour: Int = 22,
         eveningCraftMinute: Int = 30,
-        notificationsEnabled: Bool = true
+        notificationsEnabled: Bool = true,
+        enableExamCountdownAlerts: Bool = true,
+        enableMistakeReviewAlerts: Bool = true,
+        enableAfternoonSparkAlert: Bool = false
     ) {
         self.theme = theme
         self.fontFamily = fontFamily
         self.fontSizePoints = fontSizePoints
+        self.globalFontScale = globalFontScale
         self.lineSpacingPoints = lineSpacingPoints
+        self.paragraphSpacingPoints = paragraphSpacingPoints
+        self.readingColumnWidth = readingColumnWidth
+        self.minimalistMode = minimalistMode
         self.showLineNumbersForVerse = showLineNumbersForVerse
         self.timezoneIdentifier = timezoneIdentifier
         self.morningDropHour = morningDropHour
@@ -117,5 +162,55 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.eveningCraftHour = eveningCraftHour
         self.eveningCraftMinute = eveningCraftMinute
         self.notificationsEnabled = notificationsEnabled
+        self.enableExamCountdownAlerts = enableExamCountdownAlerts
+        self.enableMistakeReviewAlerts = enableMistakeReviewAlerts
+        self.enableAfternoonSparkAlert = enableAfternoonSparkAlert
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case theme
+        case fontFamily
+        case fontSizePoints
+        case globalFontScale
+        case lineSpacingPoints
+        case paragraphSpacingPoints
+        case readingColumnWidth
+        case minimalistMode
+        case showLineNumbersForVerse
+        case timezoneIdentifier
+        case morningDropHour
+        case morningDropMinute
+        case nightlyCheckInHour
+        case nightlyCheckInMinute
+        case eveningCraftHour
+        case eveningCraftMinute
+        case notificationsEnabled
+        case enableExamCountdownAlerts
+        case enableMistakeReviewAlerts
+        case enableAfternoonSparkAlert
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.theme = try c.decodeIfPresent(ReaderTheme.self, forKey: .theme) ?? .paper
+        self.fontFamily = try c.decodeIfPresent(ReaderFontFamily.self, forKey: .fontFamily) ?? .georgia
+        self.fontSizePoints = try c.decodeIfPresent(Double.self, forKey: .fontSizePoints) ?? 18.0
+        self.globalFontScale = try c.decodeIfPresent(Double.self, forKey: .globalFontScale) ?? 1.0
+        self.lineSpacingPoints = try c.decodeIfPresent(Double.self, forKey: .lineSpacingPoints) ?? 7.0
+        self.paragraphSpacingPoints = try c.decodeIfPresent(Double.self, forKey: .paragraphSpacingPoints) ?? 14.0
+        self.readingColumnWidth = try c.decodeIfPresent(ReadingColumnWidth.self, forKey: .readingColumnWidth) ?? .standard
+        self.minimalistMode = try c.decodeIfPresent(Bool.self, forKey: .minimalistMode) ?? false
+        self.showLineNumbersForVerse = try c.decodeIfPresent(Bool.self, forKey: .showLineNumbersForVerse) ?? true
+        self.timezoneIdentifier = try c.decodeIfPresent(String.self, forKey: .timezoneIdentifier) ?? "Asia/Shanghai"
+        self.morningDropHour = try c.decodeIfPresent(Int.self, forKey: .morningDropHour) ?? 6
+        self.morningDropMinute = try c.decodeIfPresent(Int.self, forKey: .morningDropMinute) ?? 30
+        self.nightlyCheckInHour = try c.decodeIfPresent(Int.self, forKey: .nightlyCheckInHour) ?? 22
+        self.nightlyCheckInMinute = try c.decodeIfPresent(Int.self, forKey: .nightlyCheckInMinute) ?? 0
+        self.eveningCraftHour = try c.decodeIfPresent(Int.self, forKey: .eveningCraftHour) ?? 22
+        self.eveningCraftMinute = try c.decodeIfPresent(Int.self, forKey: .eveningCraftMinute) ?? 30
+        self.notificationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
+        self.enableExamCountdownAlerts = try c.decodeIfPresent(Bool.self, forKey: .enableExamCountdownAlerts) ?? true
+        self.enableMistakeReviewAlerts = try c.decodeIfPresent(Bool.self, forKey: .enableMistakeReviewAlerts) ?? true
+        self.enableAfternoonSparkAlert = try c.decodeIfPresent(Bool.self, forKey: .enableAfternoonSparkAlert) ?? false
     }
 }

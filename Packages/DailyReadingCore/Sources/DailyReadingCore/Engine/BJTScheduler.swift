@@ -4,6 +4,9 @@ public enum DailyNotificationSlot: String, CaseIterable, Codable, Hashable, Send
     case morningReadingDrop = "daily_reading_morning_0630"
     case nightlyOwlCheckIn = "daily_reading_owl_2200"
     case eveningCraftModule = "daily_reading_craft_2230"
+    case examCountdown = "daily_reading_exam_countdown_1830"
+    case mistakeReviewNudge = "daily_reading_mistake_clinic_1930"
+    case afternoonReadingSpark = "daily_reading_afternoon_spark_1600"
 
     public var id: String { rawValue }
 }
@@ -156,9 +159,16 @@ public enum BJTScheduler {
             minute: preferences.morningDropMinute,
             timezoneIdentifier: tz
         )
+        let openingLineSnippet: String = {
+            let raw = activeReading?.textBlocks.first?.lines.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !raw.isEmpty else { return "" }
+            let clipped = raw.count > 72 ? String(raw.prefix(69)) + "…" : raw
+            return " “\(clipped)”"
+        }()
+
         let morningTitle = "Day \(dayNumber) Reading Drop · \(activeReading?.author ?? "Canonical Voice")"
         let morningSubtitle = activeReading?.workTitle ?? "Daily Reading"
-        let morningBody = "Spend \(activeReading?.estimatedMinutes ?? "6-8 min") with \(activeReading?.author ?? "today's text") (\(activeReading?.excerptLabel ?? "Full Passage")) and lock in your \(streaks.current + 1)-day seminar streak."
+        let morningBody = "Spend \(activeReading?.estimatedMinutes ?? "6-8 min") with \(activeReading?.author ?? "today's text") (\(activeReading?.excerptLabel ?? "Full Passage")) to lock in your \(streaks.current + 1)-day streak.\(openingLineSnippet)"
 
         // 2. 22:00 PM BJT — Duolingo-Style Owl Check-In
         let owlEval = LiteraryOwlEngine.evaluate(
@@ -187,7 +197,7 @@ public enum BJTScheduler {
                 return (
                     "Evening Literary Craft Note #\(cadence.expectedCraftNoteNumber ?? 1)",
                     note?.title ?? "Close-Reading Reference Card",
-                    "2 minutes before lights-out: master \(note?.title ?? "tonight's literary device") and add it to your Craft Deck."
+                    "2 minutes before lights-out: master \(note?.title ?? "tonight's literary device") and sharpen your close-reading lens."
                 )
             case .weeklyCraftQuiz:
                 return (
@@ -242,5 +252,112 @@ public enum BJTScheduler {
                 isSuppressedDueToCrossDeviceCompletion: false
             )
         ]
+    }
+
+    /// Generates intelligent, context-aware supplementary notifications:
+    /// - Upcoming Weekly Craft Quiz (Day 6) & Monthly Milestone Exam (Day 26–27) countdown heads-ups
+    /// - Mistake Notebook review clinic nudge when unreviewed missed questions exist
+    /// - Optional 16:00 BJT literary teaser quote if today's reading is still unread
+    public static func buildSmartContextualNotifications(
+        now: Date = Date(),
+        readings: [ReadingEntryDTO],
+        craftNotes: [CraftNoteDTO],
+        weeklyQuizzes: [WeeklyCraftQuizDTO] = [],
+        monthlyExams: [MonthlyExamDTO] = [],
+        preferences: ReaderPreferences = ReaderPreferences()
+    ) -> [ScheduledNotificationSpec] {
+        let tz = preferences.timezoneIdentifier
+        let todayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
+        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        let activeReading = sorted.first(where: { $0.dateBJT == todayBJT })
+            ?? sorted.first(where: { !$0.completed })
+            ?? sorted.last
+        let dayNumber = activeReading?.dayNumber ?? 1
+        var extras: [ScheduledNotificationSpec] = []
+
+        // A. Upcoming Exam Countdown (1 day before Weekly Quiz or 1-2 days before Monthly Exam)
+        if preferences.enableExamCountdownAlerts {
+            let daysUntilMonthly = 28 - ((dayNumber - 1) % 28 + 1)
+            let daysUntilWeekly = 7 - ((dayNumber - 1) % 7 + 1)
+
+            if (1...2).contains(daysUntilMonthly) {
+                let examNum = ((dayNumber - 1) / 28) + 1
+                let fire = nextTriggerDate(after: now, hour: 18, minute: 30, timezoneIdentifier: tz)
+                extras.append(ScheduledNotificationSpec(
+                    identifier: "\(DailyNotificationSlot.examCountdown.rawValue)_\(todayBJT)",
+                    slot: .examCountdown,
+                    title: daysUntilMonthly == 1
+                        ? "Tomorrow: Monthly Milestone Exam #\(examNum)"
+                        : "48 Hours Until Monthly Milestone Exam #\(examNum)",
+                    subtitle: "28 Voices · 4 Thematic Units Converge",
+                    body: "Skim your Craft Deck and Mistake Notebook for 3 minutes tonight—tomorrow's milestone celebrates a full month of classical reading.",
+                    hour: 18,
+                    minute: 30,
+                    timezoneIdentifier: tz,
+                    nextFireDate: fire,
+                    isSuppressedDueToCrossDeviceCompletion: false
+                ))
+            } else if daysUntilWeekly == 1 {
+                let weekNum = ((dayNumber - 1) / 7) + 1
+                let fire = nextTriggerDate(after: now, hour: 18, minute: 30, timezoneIdentifier: tz)
+                extras.append(ScheduledNotificationSpec(
+                    identifier: "\(DailyNotificationSlot.examCountdown.rawValue)_\(todayBJT)",
+                    slot: .examCountdown,
+                    title: "Heads-Up: Week \(weekNum) Craft Quiz Tomorrow",
+                    subtitle: "6 Concepts from Unit \(weekNum) Ready for Curtain Call",
+                    body: "A quick glance at Craft Notes #\(max(1, (weekNum - 1) * 6 + 1))–#\(weekNum * 6) tonight makes tomorrow's 6-question check effortless.",
+                    hour: 18,
+                    minute: 30,
+                    timezoneIdentifier: tz,
+                    nextFireDate: fire,
+                    isSuppressedDueToCrossDeviceCompletion: false
+                ))
+            }
+        }
+
+        // B. Mistake Clinic Refresher (only when missed/skipped questions exist)
+        if preferences.enableMistakeReviewAlerts {
+            let mistakes = LearningAdaptiveContextBuilder.extractMistakeBook(
+                readings: sorted,
+                weeklyQuizzes: weeklyQuizzes,
+                monthlyExams: monthlyExams
+            )
+            if let latestMistake = mistakes.first {
+                let fire = nextTriggerDate(after: now, hour: 19, minute: 30, timezoneIdentifier: tz)
+                extras.append(ScheduledNotificationSpec(
+                    identifier: "\(DailyNotificationSlot.mistakeReviewNudge.rawValue)_\(todayBJT)",
+                    slot: .mistakeReviewNudge,
+                    title: "Mistake Clinic · \(mistakes.count) Question\(mistakes.count == 1 ? "" : "s") Worth Revisiting",
+                    subtitle: latestMistake.sourceTitle,
+                    body: "Turn a past stumble into permanent mastery—revisit \(latestMistake.sourceTitle) or ask your AI Tutor why option \(latestMistake.question.correctKey) wins.",
+                    hour: 19,
+                    minute: 30,
+                    timezoneIdentifier: tz,
+                    nextFireDate: fire,
+                    isSuppressedDueToCrossDeviceCompletion: false
+                ))
+            }
+        }
+
+        // C. Optional Afternoon Reading Whisper (suppressed once today's reading is completed)
+        if preferences.enableAfternoonSparkAlert, let entry = activeReading, !entry.completed {
+            let line = entry.textBlocks.first?.lines.first ?? entry.openQuestion
+            let clipped = line.count > 85 ? String(line.prefix(82)) + "…" : line
+            let fire = nextTriggerDate(after: now, hour: 16, minute: 0, timezoneIdentifier: tz)
+            extras.append(ScheduledNotificationSpec(
+                identifier: "\(DailyNotificationSlot.afternoonReadingSpark.rawValue)_\(todayBJT)",
+                slot: .afternoonReadingSpark,
+                title: "Afternoon Interlude · \(entry.author)",
+                subtitle: entry.workTitle,
+                body: "“\(clipped)” — Take \(entry.estimatedMinutes) with Day \(entry.dayNumber) when you catch a breather.",
+                hour: 16,
+                minute: 0,
+                timezoneIdentifier: tz,
+                nextFireDate: fire,
+                isSuppressedDueToCrossDeviceCompletion: false
+            ))
+        }
+
+        return extras
     }
 }

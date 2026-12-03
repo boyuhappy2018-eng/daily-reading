@@ -137,13 +137,26 @@ public enum AICurriculumService {
         return pack
     }
 
+    public static func suggestedThemeChoices(forUnit unitNumber: Int) -> [String] {
+        let blueprint = CurriculumHorizonPlanner.blueprint(forUnit: unitNumber)
+        return [
+            blueprint.title,
+            "Unit \(unitNumber): Solitude, Conscience & Inner Freedom",
+            "Unit \(unitNumber): Irony, Satire & Social Illusion",
+            "Unit \(unitNumber): Aesthetics, Beauty & the Art of Seeing"
+        ]
+    }
+
     /// Builds a self-contained prompt that produces a validated 7-day Unit Pack (Days N...N+6,
     /// 6 Craft Notes across the 5-domain rotation, Week Quiz, and Monthly Exam on every 28th day).
-    /// Can be executed via the in-app OpenAI-compatible client OR copied into any free LLM web chat.
+    /// Incorporates optional reader choices, persistent Scholar Memory, and adaptive quiz/chat telemetry.
     public static func buildNextUnitPrompt(
         existingReadings: [ReadingEntryDTO],
         existingCraftNotes: [CraftNoteDTO],
-        timezoneIdentifier: String = "Asia/Shanghai"
+        timezoneIdentifier: String = "Asia/Shanghai",
+        choices: UnitGenerationChoices? = nil,
+        scholarMemory: ScholarMemoryProfile? = nil,
+        adaptiveDigest: String? = nil
     ) -> String {
         let lastDay = existingReadings.map(\.dayNumber).max() ?? 0
         let startDay = lastDay + 1
@@ -160,14 +173,43 @@ public enum AICurriculumService {
         let firstDateBJT = BJTScheduler.addingDays(1, toDateBJT: lastDateBJT, timezoneIdentifier: timezoneIdentifier) ?? "2026-12-03"
         let priorAuthors = Array(Set(existingReadings.map(\.author))).sorted().joined(separator: ", ")
 
+        let chosenTheme = (choices?.selectedThemeOption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false)
+            ? choices!.selectedThemeOption
+            : blueprint.title
+
+        var personalizationBlocks: [String] = []
+        if let choices {
+            var lines = [
+                "READER PRE-GENERATION CHOICES FOR UNIT \(nextUnitNumber):",
+                "- Selected Theme Direction: \(chosenTheme)",
+                "- Target Rigor: \(choices.difficulty.rawValue)",
+                "- Pedagogical Focus Priority: \(choices.focusPriority.rawValue)"
+            ]
+            let customNote = choices.customAuthorOrTopicNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !customNote.isEmpty {
+                lines.append("- Specific Reader Request / Preferred Authors: \(customNote)")
+            }
+            personalizationBlocks.append(lines.joined(separator: "\n"))
+        }
+        if let scholarMemory {
+            personalizationBlocks.append(scholarMemory.renderPromptContext())
+        }
+        if choices?.incorporatePastPerformanceAndChat != false,
+           let digest = adaptiveDigest,
+           !digest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            personalizationBlocks.append("ADAPTIVE PERFORMANCE, REFLECTIONS & SEMINAR DIALOGUE TELEMETRY:\n\(digest)")
+        }
+        let personalizationSection = personalizationBlocks.isEmpty
+            ? ""
+            : "\n\n" + personalizationBlocks.joined(separator: "\n\n") + "\n"
+
         return """
         You are the Curriculum Editor for Daily Reading (100% English, IB Grade 10->12 Literature & Philosophy).
         Generate ONLY raw valid JSON (no markdown fences) matching `SupplementalCurriculumPackDTO` for:
-        - Unit \(blueprint.unitNumber): \(blueprint.title)
+        - Unit \(blueprint.unitNumber): \(chosenTheme)
         - Days \(startDay)–\(endDay) starting at dateBJT "\(firstDateBJT)" (increment +1 day each in Asia/Shanghai)
-        - Target Tier: \(blueprint.gradeLevelTier)
-        - Suggested Canonical Authors (cross-era spiral; avoid repeating recent authors: \(priorAuthors)): \(blueprint.suggestedAuthors.joined(separator: ", "))
-
+        - Target Tier: \(choices?.difficulty.rawValue ?? blueprint.gradeLevelTier)
+        - Suggested Canonical Authors (cross-era spiral; avoid repeating recent authors: \(priorAuthors)): \(blueprint.suggestedAuthors.joined(separator: ", "))\(personalizationSection)
         STRICT RULES:
         1. Every passage must be a verbatim, authoritative public-domain work/excerpt (or pre-1930 translation) with real sourceLabel + HTTPS sourceURL.
         2. Preserve stanza line breaks in `textBlocks` (`type`: "stanza" | "prose_paragraph" | "verse_quote" | "dialogue", `lines`: string[]). Never collapse stanzas.
@@ -207,7 +249,10 @@ public enum AICurriculumService {
         config: AICompanionConfiguration,
         existingReadings: [ReadingEntryDTO],
         existingCraftNotes: [CraftNoteDTO],
-        timezoneIdentifier: String = "Asia/Shanghai"
+        timezoneIdentifier: String = "Asia/Shanghai",
+        choices: UnitGenerationChoices? = nil,
+        scholarMemory: ScholarMemoryProfile? = nil,
+        adaptiveDigest: String? = nil
     ) async throws -> SupplementalCurriculumPackDTO {
         let cleanKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanKey.isEmpty else {
@@ -217,12 +262,16 @@ public enum AICurriculumService {
         let prompt = buildNextUnitPrompt(
             existingReadings: existingReadings,
             existingCraftNotes: existingCraftNotes,
-            timezoneIdentifier: timezoneIdentifier
+            timezoneIdentifier: timezoneIdentifier,
+            choices: choices,
+            scholarMemory: scholarMemory,
+            adaptiveDigest: adaptiveDigest
         )
 
         let systemText = """
         You are an uncompromising classical humanities & rhetoric curriculum architect.
         Verify every public-domain text title, author, publication year, and biographical fact carefully (use live Search if enabled) so nothing is misattributed or hallucinated.
+        Tailor thematic framing, open questions, and MCQ distractors to the reader's persistent memory, choices, and past quiz patterns.
         Output strictly valid raw JSON conforming to the Daily Reading schema in 100% crisp English with zero surrounding commentary.
         """
 
@@ -237,6 +286,97 @@ public enum AICurriculumService {
 
         let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
         return try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
+    }
+
+    /// Commissions a bespoke on-demand Special Edition Reading tailored to whatever mood, author,
+    /// genre, length, or intellectual curiosity the reader specifies right now.
+    public static func generateSpecialEditionReading(
+        config: AICompanionConfiguration,
+        request: SpecialEditionRequest,
+        existingReadings: [ReadingEntryDTO],
+        scholarMemory: ScholarMemoryProfile,
+        adaptiveDigest: String,
+        timezoneIdentifier: String = "Asia/Shanghai"
+    ) async throws -> ReadingEntryDTO {
+        let cleanKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanKey.isEmpty else {
+            throw CurriculumExpansionError.missingEndpointOrKey
+        }
+
+        let nextDayNumber = (existingReadings.map(\.dayNumber).max() ?? 0) + 1
+        let todayBJT = BJTScheduler.dateStringBJT(from: Date(), timezoneIdentifier: timezoneIdentifier)
+        let unitNumber = max(1, ((nextDayNumber - 1) / 7) + 1)
+        let prompt = """
+        Commission ONE bespoke Special Edition Reading for Daily Reading as a single raw JSON object matching `ReadingEntryDTO` (no markdown fences, 100% crisp English).
+
+        READER'S SPECIAL REQUEST:
+        - Mood / Topic / Prompt: \(request.topicOrPrompt)
+        - Preferred Author or Era: \(request.preferredAuthorOrEra.isEmpty ? "Curator's best match" : request.preferredAuthorOrEra)
+        - Preferred Genre: \(request.preferredGenre)
+        - Target Reading Length: \(request.targetLength.rawValue) (set `estimatedMinutes` to "\(request.targetLength.estimatedMinutesBadge)")
+        - Extra Custom Requirements: \(request.customConstraints.isEmpty ? "None" : request.customConstraints)
+
+        \(scholarMemory.renderPromptContext())
+
+        RECENT READING & CHAT CONTEXT:
+        \(adaptiveDigest)
+
+        REQUIRED JSON FIELDS FOR `ReadingEntryDTO`:
+        - "dayNumber": \(nextDayNumber)
+        - "dateBJT": "\(todayBJT)"
+        - "unitNumber": \(unitNumber)
+        - "unitTheme": "Special Edition · Reader Commission"
+        - "eraLabel": string, "genreLabel": string
+        - "author": string, "workTitle": string, "excerptLabel": string, "year": string, "translator": string or null
+        - "sourceLabel": authoritative public-domain source, "sourceURL": valid HTTPS link
+        - "estimatedMinutes": "\(request.targetLength.estimatedMinutesBadge)"
+        - "isExcerpt": boolean (if true, include crisp 1-sentence "excerptContext"; if false, omit "excerptContext")
+        - "textBlocks": array of {"type": "stanza"|"prose_paragraph"|"verse_quote"|"dialogue", "lines": [string]} preserving exact stanza breaks
+        - "authorBackground": 2-3 objects of {"heading": string, "body": string}
+        - "vocabulary": EXACTLY 5 objects of {"word": string, "partOfSpeech": string, "definition": string, "mastered": false, "dayNumber": \(nextDayNumber)}
+        - "openQuestion": 1 profound, provocative seminar question
+        - "quiz": EXACTLY 3 objects of {"id": "Q1".."Q3", "prompt": string, "options": [{"key":"A","text":...},...D], "correctKey": "A"|"B"|"C"|"D", "explanation": string, "sourceRef": string}
+        - "completed": false
+        """
+
+        let systemText = """
+        You are an elite literary curator commissioning a bespoke Special Edition reading for a thoughtful reader.
+        Select a genuine, authoritative public-domain literary or philosophical text (never invent fake quotes), preserve stanza/paragraph structure faithfully, and return ONLY valid raw JSON for `ReadingEntryDTO`.
+        """
+
+        let response = try await GeminiClient.generateContent(
+            config: config,
+            systemInstruction: systemText,
+            turns: [SeminarDialogueTurn(role: .user, text: prompt)],
+            useGoogleSearch: config.enableGoogleSearchGrounding,
+            temperature: 0.35,
+            responseMimeType: config.enableGoogleSearchGrounding ? nil : "application/json"
+        )
+
+        let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
+        let data = Data(cleanedJSON.utf8)
+        let entry: ReadingEntryDTO
+        if let direct = try? JSONDecoder().decode(ReadingEntryDTO.self, from: data) {
+            entry = direct
+        } else if let wrapped = try? JSONDecoder().decode(SupplementalCurriculumPackDTO.self, from: data),
+                  let first = wrapped.readings.first {
+            entry = first
+        } else {
+            throw CurriculumExpansionError.invalidJSON("AI response could not be decoded into a Special Edition ReadingEntryDTO.")
+        }
+
+        let issues = CurriculumValidator.validate(
+            pack: SupplementalCurriculumPackDTO(
+                readings: [entry],
+                craftNotes: [],
+                weeklyCraftQuizzes: [],
+                monthlyExams: []
+            )
+        )
+        if !issues.isEmpty {
+            throw CurriculumExpansionError.validationFailed(issues)
+        }
+        return entry
     }
 
     public static func extractMessageContent(fromOpenAIResponse data: Data) throws -> String {

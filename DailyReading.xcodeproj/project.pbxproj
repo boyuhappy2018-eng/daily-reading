@@ -26,6 +26,7 @@
 		165E56FF31350E0230E4FC5D /* RootAdaptiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */; };
 		3161DE7FD0788962A3B43DBE /* AppUpdateCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */; };
 		6886562042F5E415C25C6658 /* CurriculumExpansionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */; };
+		9D984576A9C6A01A0AF1D9B9 /* ScholarMemoryAndCommissionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E72EFC2C266D302E8D2F4C /* ScholarMemoryAndCommissionViews.swift */; };
 		68B5895600050257D79806F7 /* SettingsAndDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */; };
 		26E854FF5CB3F3FFF636C842 /* StatsAndAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */; };
 		FD6F2EDBD51163439820DAEC /* TodayDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */; };
@@ -77,6 +78,7 @@
 		23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootAdaptiveView.swift"; path = "App/Views/RootAdaptiveView.swift"; sourceTree = "<group>"; };
 		9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppUpdateCardView.swift"; path = "App/Views/Settings/AppUpdateCardView.swift"; sourceTree = "<group>"; };
 		80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CurriculumExpansionView.swift"; path = "App/Views/Settings/CurriculumExpansionView.swift"; sourceTree = "<group>"; };
+		E0E72EFC2C266D302E8D2F4C /* ScholarMemoryAndCommissionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScholarMemoryAndCommissionViews.swift"; path = "App/Views/Settings/ScholarMemoryAndCommissionViews.swift"; sourceTree = "<group>"; };
 		BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsAndDebugView.swift"; path = "App/Views/Settings/SettingsAndDebugView.swift"; sourceTree = "<group>"; };
 		292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StatsAndAnalyticsView.swift"; path = "App/Views/Stats/StatsAndAnalyticsView.swift"; sourceTree = "<group>"; };
 		BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TodayDashboardView.swift"; path = "App/Views/Today/TodayDashboardView.swift"; sourceTree = "<group>"; };
@@ -157,6 +159,7 @@
 				23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */,
 				9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */,
 				80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */,
+				E0E72EFC2C266D302E8D2F4C /* ScholarMemoryAndCommissionViews.swift */,
 				BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */,
 				292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */,
 				BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */,
@@ -333,6 +336,7 @@
 				165E56FF31350E0230E4FC5D,
 				3161DE7FD0788962A3B43DBE,
 				6886562042F5E415C25C6658,
+				9D984576A9C6A01A0AF1D9B9,
 				68B5895600050257D79806F7,
 				26E854FF5CB3F3FFF636C842,
 				FD6F2EDBD51163439820DAEC,

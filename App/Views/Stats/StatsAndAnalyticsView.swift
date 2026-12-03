@@ -3,9 +3,11 @@ import DailyReadingCore
 
 public struct StatsAndAnalyticsView: View {
     public let store: CurriculumStore
+    public let onSelectReadingDay: ((Int) -> Void)?
 
-    public init(store: CurriculumStore) {
+    public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
+        self.onSelectReadingDay = onSelectReadingDay
     }
 
     private var palette: ThemePalette {
@@ -19,7 +21,9 @@ public struct StatsAndAnalyticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 metricsGrid(stats: stats)
+                mistakeNotebookSection
                 heatmapSection
+                genreAccuracySection
                 unitProgressSection
                 assessmentsSummarySection
                 quarterlyRetrospectiveCard(retro)
@@ -76,6 +80,133 @@ public struct StatsAndAnalyticsView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette, cornerRadius: 14)
+    }
+
+    private var mistakeNotebookSection: some View {
+        let mistakes = store.mistakeBook
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Mistake Notebook", systemImage: "exclamationmark.bubble.fill")
+                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                    .foregroundStyle(palette.primaryInk)
+                Spacer()
+                Text(mistakes.isEmpty ? "Clean Slate · 0 Missed" : "\(mistakes.count) To Review")
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(mistakes.isEmpty ? palette.success.opacity(0.15) : palette.warning.opacity(0.16))
+                    .foregroundStyle(mistakes.isEmpty ? palette.success : palette.warning)
+                    .clipShape(Capsule())
+            }
+
+            if mistakes.isEmpty {
+                Text("Every completed question so far is spot-on. Any missed or skipped MCQ across Daily Readings, Weekly Craft Quizzes, or Monthly Exams will automatically collect here for rapid review and AI tutoring.")
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(mistakes.prefix(12)) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(item.sourceTitle)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(palette.accent)
+                            Text("· \(item.authorOrDomain)")
+                                .font(.caption2)
+                                .foregroundStyle(palette.mutedInk)
+                            Spacer()
+                            Text(item.wasSkipped ? "Skipped" : "Picked \(item.chosenKey) -> \(item.question.correctKey)")
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(palette.warning.opacity(0.18))
+                                .foregroundStyle(palette.warning)
+                                .clipShape(Capsule())
+                        }
+
+                        Text(item.question.prompt)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(palette.primaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text("Explanation: \(item.question.explanation)")
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if item.sourceKind == .dailyReading {
+                            HStack(spacing: 8) {
+                                Spacer()
+                                if let onSelectReadingDay {
+                                    Button("Revisit Day \(item.sourceNumber)") {
+                                        onSelectReadingDay(item.sourceNumber)
+                                    }
+                                    .font(.caption2.weight(.semibold))
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                }
+                                Button {
+                                    onSelectReadingDay?(item.sourceNumber)
+                                    Task {
+                                        await store.requestQuizDeepDive(
+                                            dayNumber: item.sourceNumber,
+                                            question: item.question,
+                                            chosenKey: item.chosenKey
+                                        )
+                                    }
+                                } label: {
+                                    Label("Ask AI Tutor Why", systemImage: "sparkles")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(palette.accent)
+                                .controlSize(.mini)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(palette.subtleSurface.opacity(0.6))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+        }
+        .padding(18)
+        .literaryCard(palette: palette, cornerRadius: 16)
+        .accessibilityIdentifier("mistake_notebook_card")
+    }
+
+    private var genreAccuracySection: some View {
+        let stats = store.genreAccuracyStats
+        return Group {
+            if !stats.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Accuracy by Literary Form", systemImage: "chart.bar.doc.horizontal.fill")
+                        .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                        .foregroundStyle(palette.primaryInk)
+
+                    ForEach(stats) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(item.label)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(palette.primaryInk)
+                                Spacer()
+                                Text("\(item.correctAnswers)/\(item.totalQuestions) (\(Int(item.accuracyFraction * 100))%) · \(item.readingsCompleted)d")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(palette.secondaryInk)
+                            }
+                            ProgressView(value: item.accuracyFraction)
+                                .tint(item.accuracyFraction >= 0.85 ? palette.success : palette.accent)
+                        }
+                        .padding(10)
+                        .background(palette.subtleSurface.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                .padding(18)
+                .literaryCard(palette: palette, cornerRadius: 16)
+            }
+        }
     }
 
     private var heatmapSection: some View {
