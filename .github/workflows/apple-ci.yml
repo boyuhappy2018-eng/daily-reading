@@ -1,0 +1,89 @@
+name: Universal Apple Platforms Build, Test & DMG Release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-package-dmg:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run DailyReadingCore Swift Package Test Suite
+        run: swift test --package-path Packages/DailyReadingCore
+
+      - name: Build & Test macOS 14+ Target
+        run: |
+          xcodebuild test \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build Release macOS App & Package DailyReading-macOS.dmg
+        run: |
+          xcodebuild build \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build_mac \
+            CODE_SIGNING_ALLOWED=NO
+
+          APP_PATH=$(find build_mac/Build/Products/Release -maxdepth 2 -name "DailyReading.app" | head -n 1)
+          test -n "$APP_PATH"
+          codesign --force --deep --sign - "$APP_PATH" || true
+
+          rm -rf dmg_staging
+          mkdir -p dmg_staging
+          cp -R "$APP_PATH" dmg_staging/
+          ln -s /Applications dmg_staging/Applications
+          hdiutil create \
+            -volname "Daily Reading" \
+            -srcfolder dmg_staging \
+            -ov -format UDZO \
+            DailyReading-macOS.dmg
+
+      - name: Upload Downloadable DailyReading-macOS.dmg Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DailyReading-macOS-DMG
+          path: DailyReading-macOS.dmg
+
+      - name: Publish Rolling GitHub Release with DailyReading-macOS.dmg
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-macos-dmg"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" DailyReading-macOS.dmg --clobber
+          else
+            gh release create "$TAG" DailyReading-macOS.dmg \
+              --title "Daily Reading for macOS (.dmg)" \
+              --notes "Automated cloud macOS build of Daily Reading (Full Month 1 + 3-Year Curriculum Sustainability). Drag DailyReading.app to Applications; if Gatekeeper warns about an unsigned build, right-click -> Open."
+          fi
+
+      - name: Build & Test iOS 17+ (iPhone Simulator)
+        run: |
+          IPHONE_SIM=$(xcrun simctl list devices available | grep -E "iPhone 16|iPhone 15" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          xcodebuild test \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -destination "platform=iOS Simulator,id=$IPHONE_SIM" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build iPadOS 17+ (iPad Simulator)
+        run: |
+          IPAD_SIM=$(xcrun simctl list devices available | grep -E "iPad Pro|iPad Air" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          xcodebuild build \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -destination "platform=iOS Simulator,id=$IPAD_SIM" \
+            CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,108 @@
+import SwiftUI
+import SwiftData
+import DailyReadingCore
+
+@main
+struct DailyReadingApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var store: CurriculumStore
+    @State private var selectedSidebar: SidebarDestination = .today
+    @State private var selectedReadingDay: Int? = nil
+
+    init() {
+        let isUITestInMemory = ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory")
+        let outcome: ContainerCreationOutcome
+        do {
+            outcome = try ModelContainerFactory.makeProductionContainer(
+                preferCloudKit: false,
+                inMemory: isUITestInMemory
+            )
+        } catch {
+            let fallback = try! ModelContainerFactory.makeProductionContainer(inMemory: true)
+            outcome = fallback
+        }
+
+        let createdStore = CurriculumStore(containerOutcome: outcome)
+        if ProcessInfo.processInfo.arguments.contains("--seed-date-2026-12-02") {
+            createdStore.simulatedDateOverrideBJT = "2026-12-02"
+        }
+        _store = State(initialValue: createdStore)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootAdaptiveView(
+                store: store,
+                selectedSidebar: $selectedSidebar,
+                selectedReadingDay: $selectedReadingDay
+            )
+            .modelContainer(store.modelContainer)
+            .task {
+                await NotificationManager.shared.syncSchedule(
+                    readings: store.readings,
+                    craftNotes: store.craftNotes,
+                    preferences: store.preferences
+                )
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    store.reloadFromSwiftData()
+                    Task {
+                        await NotificationManager.shared.syncSchedule(
+                            readings: store.readings,
+                            craftNotes: store.craftNotes,
+                            preferences: store.preferences
+                        )
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .defaultSize(width: 1220, height: 840)
+        #endif
+        .commands {
+            CommandMenu("Seminar") {
+                Button("Today's Reading Drop") {
+                    selectedReadingDay = nil
+                    selectedSidebar = .today
+                }
+                .keyboardShortcut("1", modifiers: .command)
+
+                Button("Reading Archive") {
+                    selectedReadingDay = nil
+                    selectedSidebar = .readingArchive
+                }
+                .keyboardShortcut("2", modifiers: .command)
+
+                Button("Literary Craft Deck") {
+                    selectedReadingDay = nil
+                    selectedSidebar = .craftDeck
+                }
+                .keyboardShortcut("3", modifiers: .command)
+
+                Button("Vocabulary Bank") {
+                    selectedReadingDay = nil
+                    selectedSidebar = .vocabularyBank
+                }
+                .keyboardShortcut("4", modifiers: .command)
+
+                Button("Progress & Streaks") {
+                    selectedReadingDay = nil
+                    selectedSidebar = .progressAndStreaks
+                }
+                .keyboardShortcut("5", modifiers: .command)
+
+                Divider()
+
+                Menu("Reader Theme") {
+                    ForEach(ReaderTheme.allCases) { theme in
+                        Button(theme.rawValue) {
+                            store.preferences.theme = theme
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

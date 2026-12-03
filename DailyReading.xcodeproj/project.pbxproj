@@ -1,0 +1,587 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		DCE4A8DE3283DC116A09983D /* DailyReadingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 411DD1378DB896F900B79733 /* DailyReadingApp.swift */; };
+		C7EB8F2F1A9E0D41017FEDCE /* NotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E015A9B2179B7866383FF77 /* NotificationManager.swift */; };
+		B22AA53518DAC166376DDD4D /* CurriculumStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6BD1818EFBD435DBA9AD82 /* CurriculumStore.swift */; };
+		4A58C2CD02FEFC0ECB3622B2 /* ModelContainerFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9DF80E68E959A29D2C44912 /* ModelContainerFactory.swift */; };
+		7F39FAAEC100338B55D4EB38 /* SwiftDataModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C5E4D3A04B44F3BA60E028 /* SwiftDataModels.swift */; };
+		B69D5A807B8A47E83BFFA27B /* LiteraryDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891CFA155D8F0BD7D83E6118 /* LiteraryDesignSystem.swift */; };
+		FDB9483950CBC84C530D86EC /* AssessmentsHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98850CC0D38EE52FFE544C95 /* AssessmentsHubView.swift */; };
+		33BA6D2B57FC8A7D47D43852 /* CraftDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF917A5009F64827A70E34A4 /* CraftDeckView.swift */; };
+		A3C895FDA4320CDAEE7FE977 /* VocabBankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF402810D3649814685B4A1 /* VocabBankView.swift */; };
+		DEDBCB90D9D076AEEFF0998D /* LibraryBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */; };
+		FB493AFA40A68B6F5E1CD662 /* LiteraryPassageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */; };
+		E2A97F760EF7F4BAFAA45410 /* QuickCheckQuizView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */; };
+		E427E32AD0643CFB08A1B6F5 /* ReadingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */; };
+		E9718DD41BCA26C3AD9158EA /* ReflectionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */; };
+		165E56FF31350E0230E4FC5D /* RootAdaptiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */; };
+		6886562042F5E415C25C6658 /* CurriculumExpansionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */; };
+		68B5895600050257D79806F7 /* SettingsAndDebugView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */; };
+		26E854FF5CB3F3FFF636C842 /* StatsAndAnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */; };
+		FD6F2EDBD51163439820DAEC /* TodayDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */; };
+		82698DCB8796C94DAA4714A4 /* UnitSynthesisCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A3F55DE077A278E311393C /* UnitSynthesisCardView.swift */; };
+		BC1A2CD8D17A9A9743F0B69B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC691DF4FDED64189D19C5DE /* Assets.xcassets */; };
+		306882B9D069BFDFB81945AB /* DailyReadingCore in Frameworks */ = {isa = PBXBuildFile; productRef = 975F0C113097E8510C321DD4 /* DailyReadingCore */; };
+		A98C313B7002837C7E7CBCCD /* SwiftDataIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 803A88BE88698C2D5B0AF777 /* SwiftDataIntegrationTests.swift */; };
+		585709BB790DC2BB5B7D6E12 /* DailyReadingCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8D4087565AE5726E53FAB82D /* DailyReadingCore */; };
+		5E9AF340497CF5EA10702BB8 /* DailyReadingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C87C15E65E26AC6DF6B9FF0 /* DailyReadingUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		753FAA6196C34B360FBF7FBE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDA2EC781FC59613CB910F23 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4036AAC5EB3D4A37F9E617D0;
+			remoteInfo = DailyReading;
+		};
+		6DD38388BEDD5E46F97A2647 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = FDA2EC781FC59613CB910F23 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4036AAC5EB3D4A37F9E617D0;
+			remoteInfo = DailyReading;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		95C50FF23E0288C7E7A1F247 /* DailyReading.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DailyReading.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		17946AD3BF73FF74782D6BB3 /* DailyReadingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DailyReadingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E7E8E3112462ADA618876989 /* DailyReadingUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DailyReadingUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		411DD1378DB896F900B79733 /* DailyReadingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DailyReadingApp.swift"; path = "App/DailyReadingApp.swift"; sourceTree = "<group>"; };
+		1E015A9B2179B7866383FF77 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NotificationManager.swift"; path = "App/Notifications/NotificationManager.swift"; sourceTree = "<group>"; };
+		7B6BD1818EFBD435DBA9AD82 /* CurriculumStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CurriculumStore.swift"; path = "App/Persistence/CurriculumStore.swift"; sourceTree = "<group>"; };
+		D9DF80E68E959A29D2C44912 /* ModelContainerFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ModelContainerFactory.swift"; path = "App/Persistence/ModelContainerFactory.swift"; sourceTree = "<group>"; };
+		B0C5E4D3A04B44F3BA60E028 /* SwiftDataModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SwiftDataModels.swift"; path = "App/Persistence/SwiftDataModels.swift"; sourceTree = "<group>"; };
+		891CFA155D8F0BD7D83E6118 /* LiteraryDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiteraryDesignSystem.swift"; path = "App/Theme/LiteraryDesignSystem.swift"; sourceTree = "<group>"; };
+		98850CC0D38EE52FFE544C95 /* AssessmentsHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AssessmentsHubView.swift"; path = "App/Views/Assessments/AssessmentsHubView.swift"; sourceTree = "<group>"; };
+		EF917A5009F64827A70E34A4 /* CraftDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CraftDeckView.swift"; path = "App/Views/CraftAndVocab/CraftDeckView.swift"; sourceTree = "<group>"; };
+		ADF402810D3649814685B4A1 /* VocabBankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "VocabBankView.swift"; path = "App/Views/CraftAndVocab/VocabBankView.swift"; sourceTree = "<group>"; };
+		8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LibraryBrowserView.swift"; path = "App/Views/Library/LibraryBrowserView.swift"; sourceTree = "<group>"; };
+		B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LiteraryPassageView.swift"; path = "App/Views/Reader/LiteraryPassageView.swift"; sourceTree = "<group>"; };
+		BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuickCheckQuizView.swift"; path = "App/Views/Reader/QuickCheckQuizView.swift"; sourceTree = "<group>"; };
+		95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReadingDetailView.swift"; path = "App/Views/Reader/ReadingDetailView.swift"; sourceTree = "<group>"; };
+		DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReflectionCardView.swift"; path = "App/Views/Reader/ReflectionCardView.swift"; sourceTree = "<group>"; };
+		23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootAdaptiveView.swift"; path = "App/Views/RootAdaptiveView.swift"; sourceTree = "<group>"; };
+		80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CurriculumExpansionView.swift"; path = "App/Views/Settings/CurriculumExpansionView.swift"; sourceTree = "<group>"; };
+		BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsAndDebugView.swift"; path = "App/Views/Settings/SettingsAndDebugView.swift"; sourceTree = "<group>"; };
+		292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StatsAndAnalyticsView.swift"; path = "App/Views/Stats/StatsAndAnalyticsView.swift"; sourceTree = "<group>"; };
+		BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "TodayDashboardView.swift"; path = "App/Views/Today/TodayDashboardView.swift"; sourceTree = "<group>"; };
+		D0A3F55DE077A278E311393C /* UnitSynthesisCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "UnitSynthesisCardView.swift"; path = "App/Views/Today/UnitSynthesisCardView.swift"; sourceTree = "<group>"; };
+		803A88BE88698C2D5B0AF777 /* SwiftDataIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SwiftDataIntegrationTests.swift"; path = "Tests/DailyReadingTests/SwiftDataIntegrationTests.swift"; sourceTree = "<group>"; };
+		6C87C15E65E26AC6DF6B9FF0 /* DailyReadingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "DailyReadingUITests.swift"; path = "Tests/DailyReadingUITests/DailyReadingUITests.swift"; sourceTree = "<group>"; };
+		CC691DF4FDED64189D19C5DE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Resources/Assets.xcassets; sourceTree = "<group>"; };
+		EB7E53082040AC8DC8D2DE10 /* DailyReading.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DailyReading.entitlements; path = App/Resources/DailyReading.entitlements; sourceTree = "<group>"; };
+		A132F3217C653400F3253EF3 /* DailyReading.CloudKit.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = DailyReading.CloudKit.entitlements; path = App/Resources/DailyReading.CloudKit.entitlements; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F8FD6A32D0BF0A5CDE501F6E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				306882B9D069BFDFB81945AB /* DailyReadingCore in Frameworks */, 
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F4BEEA263872A4ACA67D7084 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				585709BB790DC2BB5B7D6E12 /* DailyReadingCore in Frameworks */, 
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F3BCD1C322A0999F0C3C1E6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D24EA7721DEF6A89A62DAAF3 = {
+			isa = PBXGroup;
+			children = (
+				0FEE26EAE2A9A42873A8CA8E /* App */,
+				54A56B60E696EF6759D6E0AE /* DailyReadingTests */,
+				B02192D0A8E95FCD82F27CE9 /* DailyReadingUITests */,
+				1E57E58B95E7B4075BF2E8B3 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1E57E58B95E7B4075BF2E8B3 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				95C50FF23E0288C7E7A1F247 /* DailyReading.app */,
+				17946AD3BF73FF74782D6BB3 /* DailyReadingTests.xctest */,
+				E7E8E3112462ADA618876989 /* DailyReadingUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0FEE26EAE2A9A42873A8CA8E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				411DD1378DB896F900B79733 /* DailyReadingApp.swift */,
+				1E015A9B2179B7866383FF77 /* NotificationManager.swift */,
+				7B6BD1818EFBD435DBA9AD82 /* CurriculumStore.swift */,
+				D9DF80E68E959A29D2C44912 /* ModelContainerFactory.swift */,
+				B0C5E4D3A04B44F3BA60E028 /* SwiftDataModels.swift */,
+				891CFA155D8F0BD7D83E6118 /* LiteraryDesignSystem.swift */,
+				98850CC0D38EE52FFE544C95 /* AssessmentsHubView.swift */,
+				EF917A5009F64827A70E34A4 /* CraftDeckView.swift */,
+				ADF402810D3649814685B4A1 /* VocabBankView.swift */,
+				8B90C66F43EF3DCD4AD638C8 /* LibraryBrowserView.swift */,
+				B2356F416387ED2C31C127C0 /* LiteraryPassageView.swift */,
+				BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */,
+				95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */,
+				DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */,
+				23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */,
+				80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */,
+				BF6DC69340F80B5FFF38E847 /* SettingsAndDebugView.swift */,
+				292209B7B6F856A4693F82D3 /* StatsAndAnalyticsView.swift */,
+				BCBC2E7E2D7102CCE9A753C4 /* TodayDashboardView.swift */,
+				D0A3F55DE077A278E311393C /* UnitSynthesisCardView.swift */,
+				CC691DF4FDED64189D19C5DE /* Assets.xcassets */,
+				EB7E53082040AC8DC8D2DE10 /* DailyReading.entitlements */,
+				A132F3217C653400F3253EF3 /* DailyReading.CloudKit.entitlements */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		54A56B60E696EF6759D6E0AE /* DailyReadingTests */ = {
+			isa = PBXGroup;
+			children = (
+				803A88BE88698C2D5B0AF777 /* SwiftDataIntegrationTests.swift */,
+			);
+			name = DailyReadingTests;
+			sourceTree = "<group>";
+		};
+		B02192D0A8E95FCD82F27CE9 /* DailyReadingUITests */ = {
+			isa = PBXGroup;
+			children = (
+				6C87C15E65E26AC6DF6B9FF0 /* DailyReadingUITests.swift */,
+			);
+			name = DailyReadingUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4036AAC5EB3D4A37F9E617D0 /* DailyReading */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 64374D1E3C3085B497560FE5 /* Build configuration list for PBXNativeTarget "DailyReading" */;
+			buildPhases = (
+				10764F5E2DB52CBD558D3C1A /* Sources */,
+				F8FD6A32D0BF0A5CDE501F6E /* Frameworks */,
+				23BD177046094156601D7482 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DailyReading;
+			packageProductDependencies = (
+				975F0C113097E8510C321DD4 /* DailyReadingCore */,
+			);
+			productName = DailyReading;
+			productReference = 95C50FF23E0288C7E7A1F247 /* DailyReading.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EBC1EF19E17897A5E7EDB27F /* DailyReadingTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 532625D7C82FC36A99FCFBB3 /* Build configuration list for PBXNativeTarget "DailyReadingTests" */;
+			buildPhases = (
+				3059C94C59268C0AF2C15DE6 /* Sources */,
+				F4BEEA263872A4ACA67D7084 /* Frameworks */,
+				7AD4F0164F33BDACAF30EE8A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5DCC13AC802BF084974A05FB /* PBXTargetDependency */,
+			);
+			name = DailyReadingTests;
+			packageProductDependencies = (
+				8D4087565AE5726E53FAB82D /* DailyReadingCore */,
+			);
+			productName = DailyReadingTests;
+			productReference = 17946AD3BF73FF74782D6BB3 /* DailyReadingTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		746E988F3CB194048F5E3722 /* DailyReadingUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 26A482BBA89D1A2A28E45207 /* Build configuration list for PBXNativeTarget "DailyReadingUITests" */;
+			buildPhases = (
+				F56B6BE30307CB0F8DCE1994 /* Sources */,
+				9F3BCD1C322A0999F0C3C1E6 /* Frameworks */,
+				8390733F702BBCAB3FA6B574 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7CF58E92E3135BB04CFB4C1C /* PBXTargetDependency */,
+			);
+			name = DailyReadingUITests;
+			productName = DailyReadingUITests;
+			productReference = E7E8E3112462ADA618876989 /* DailyReadingUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FDA2EC781FC59613CB910F23 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4036AAC5EB3D4A37F9E617D0 = {CreatedOnToolsVersion = 15.0; };
+					EBC1EF19E17897A5E7EDB27F = {CreatedOnToolsVersion = 15.0; TestTargetID = 4036AAC5EB3D4A37F9E617D0; };
+					746E988F3CB194048F5E3722 = {CreatedOnToolsVersion = 15.0; TestTargetID = 4036AAC5EB3D4A37F9E617D0; };
+				};
+			};
+			buildConfigurationList = FA0821EAD878C6403424E0F0 /* Build configuration list for PBXProject "DailyReading" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D24EA7721DEF6A89A62DAAF3;
+			packageReferences = (
+				168E5EB1E2F7880252266D60 /* XCLocalSwiftPackageReference "Packages/DailyReadingCore" */,
+			);
+			productRefGroup = 1E57E58B95E7B4075BF2E8B3 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4036AAC5EB3D4A37F9E617D0 /* DailyReading */,
+				EBC1EF19E17897A5E7EDB27F /* DailyReadingTests */,
+				746E988F3CB194048F5E3722 /* DailyReadingUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		23BD177046094156601D7482 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BC1A2CD8D17A9A9743F0B69B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7AD4F0164F33BDACAF30EE8A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8390733F702BBCAB3FA6B574 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		10764F5E2DB52CBD558D3C1A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DCE4A8DE3283DC116A09983D,
+				C7EB8F2F1A9E0D41017FEDCE,
+				B22AA53518DAC166376DDD4D,
+				4A58C2CD02FEFC0ECB3622B2,
+				7F39FAAEC100338B55D4EB38,
+				B69D5A807B8A47E83BFFA27B,
+				FDB9483950CBC84C530D86EC,
+				33BA6D2B57FC8A7D47D43852,
+				A3C895FDA4320CDAEE7FE977,
+				DEDBCB90D9D076AEEFF0998D,
+				FB493AFA40A68B6F5E1CD662,
+				E2A97F760EF7F4BAFAA45410,
+				E427E32AD0643CFB08A1B6F5,
+				E9718DD41BCA26C3AD9158EA,
+				165E56FF31350E0230E4FC5D,
+				6886562042F5E415C25C6658,
+				68B5895600050257D79806F7,
+				26E854FF5CB3F3FFF636C842,
+				FD6F2EDBD51163439820DAEC,
+				82698DCB8796C94DAA4714A4,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3059C94C59268C0AF2C15DE6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A98C313B7002837C7E7CBCCD,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F56B6BE30307CB0F8DCE1994 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5E9AF340497CF5EA10702BB8,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5DCC13AC802BF084974A05FB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4036AAC5EB3D4A37F9E617D0 /* DailyReading */;
+			targetProxy = 753FAA6196C34B360FBF7FBE /* PBXContainerItemProxy */;
+		};
+		7CF58E92E3135BB04CFB4C1C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4036AAC5EB3D4A37F9E617D0 /* DailyReading */;
+			targetProxy = 6DD38388BEDD5E46F97A2647 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		FD7562F9894E72594631C38B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_VERSION = 5.0;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				ENABLE_TESTABILITY = YES;
+			};
+			name = Debug;
+		};
+		6AC1D8099EBE424B29948807 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = s;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0.0;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		A8AAABBBB555311A68349B60 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Resources/DailyReading.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Daily Reading";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F7BDA9CE6273ED75FB4A018A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Resources/DailyReading.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Daily Reading";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		B845A8CECDD587B55A50564C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DailyReading.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DailyReading";
+			};
+			name = Debug;
+		};
+		EC26EF00FCCEDD2AC1CBEC40 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DailyReading.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DailyReading";
+			};
+			name = Release;
+		};
+		1193C94E74A1A6622AA32F05 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = DailyReading;
+			};
+			name = Debug;
+		};
+		298D76962E23263BB07FF698 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dailyreading.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = DailyReading;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FA0821EAD878C6403424E0F0 /* Build configuration list for PBXProject "DailyReading" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FD7562F9894E72594631C38B /* Debug */,
+				6AC1D8099EBE424B29948807 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		64374D1E3C3085B497560FE5 /* Build configuration list for PBXNativeTarget "DailyReading" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A8AAABBBB555311A68349B60 /* Debug */,
+				F7BDA9CE6273ED75FB4A018A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		532625D7C82FC36A99FCFBB3 /* Build configuration list for PBXNativeTarget "DailyReadingTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B845A8CECDD587B55A50564C /* Debug */,
+				EC26EF00FCCEDD2AC1CBEC40 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		26A482BBA89D1A2A28E45207 /* Build configuration list for PBXNativeTarget "DailyReadingUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1193C94E74A1A6622AA32F05 /* Debug */,
+				298D76962E23263BB07FF698 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		168E5EB1E2F7880252266D60 /* XCLocalSwiftPackageReference "Packages/DailyReadingCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DailyReadingCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		975F0C113097E8510C321DD4 /* DailyReadingCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 168E5EB1E2F7880252266D60 /* XCLocalSwiftPackageReference "Packages/DailyReadingCore" */;
+			productName = DailyReadingCore;
+		};
+		8D4087565AE5726E53FAB82D /* DailyReadingCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 168E5EB1E2F7880252266D60 /* XCLocalSwiftPackageReference "Packages/DailyReadingCore" */;
+			productName = DailyReadingCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = FDA2EC781FC59613CB910F23 /* Project object */;
+}

@@ -1,0 +1,531 @@
+import Foundation
+import Observation
+import SwiftData
+import CoreData
+import DailyReadingCore
+
+@Observable
+@MainActor
+public final class CurriculumStore {
+    public private(set) var modelContainer: ModelContainer
+    public private(set) var syncMode: SyncBackendMode
+
+    public private(set) var readings: [ReadingEntryDTO] = []
+    public private(set) var craftNotes: [CraftNoteDTO] = []
+    public private(set) var weeklyQuizzes: [WeeklyCraftQuizDTO] = []
+    public private(set) var monthlyExams: [MonthlyExamDTO] = []
+    public private(set) var metadata: AppMetadataDTO = AppMetadataDTO(
+        lastSyncedDateBJT: "2026-12-02",
+        nextScheduledDay: 3,
+        nextScheduledCraftNote: 3,
+        googleSheetReferenceId: "1fj2EMqhUM6HJmiFXPStR5M7ROdthkyrgTCE9qlOuDgE"
+    )
+
+    public var preferences: ReaderPreferences {
+        didSet {
+            savePreferences()
+            Task {
+                await NotificationManager.shared.syncSchedule(
+                    readings: readings,
+                    craftNotes: craftNotes,
+                    preferences: preferences
+                )
+            }
+        }
+    }
+
+    public var aiConfiguration: AICompanionConfiguration {
+        didSet {
+            saveAIConfiguration()
+        }
+    }
+
+    /// Optional BJT simulation override in Settings for testing Day 7 / Day 28 / Owl states;
+    /// `nil` uses real wall-clock `Asia/Shanghai` date, defaulting to `"2026-12-02"` when anchored to seed.
+    public var simulatedDateOverrideBJT: String? = nil
+    public var isExpandingCurriculum: Bool = false
+    public var expansionStatusMessage: String? = nil
+
+    private var remoteChangeObserver: NSObjectProtocol?
+    private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
+    private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
+
+    public init(containerOutcome: ContainerCreationOutcome) {
+        self.modelContainer = containerOutcome.container
+        self.syncMode = containerOutcome.syncMode
+        self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
+        self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
+
+        bootstrapIfNeeded()
+        reloadFromSwiftData()
+        observeCloudKitRemoteChanges()
+    }
+
+    // MARK: - Derived Pedagogical State
+
+    public var effectiveDateBJT: String {
+        if let override = simulatedDateOverrideBJT, !override.isEmpty {
+            return override
+        }
+        return BJTScheduler.dateStringBJT(
+            from: Date(),
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+    }
+
+    public var summaryStats: SummaryStatsDTO {
+        StreakAndStatsEngine.computeSummaryStats(
+            readings: readings,
+            craftNotes: craftNotes,
+            asOfDateBJT: effectiveDateBJT
+        )
+    }
+
+    public var seedAnchoredStats: SummaryStatsDTO {
+        StreakAndStatsEngine.computeSummaryStats(
+            readings: readings,
+            craftNotes: craftNotes,
+            asOfDateBJT: metadata.lastSyncedDateBJT
+        )
+    }
+
+    public var primaryTodayReading: ReadingEntryDTO? {
+        if let exactToday = readings.first(where: { $0.dateBJT == effectiveDateBJT && !$0.completed }) {
+            return exactToday
+        }
+        if let nextUnfinished = readings.first(where: { !$0.completed }) {
+            return nextUnfinished
+        }
+        return readings.last
+    }
+
+    public var activeOwlEvaluation: OwlCheckInEvaluation {
+        LiteraryOwlEngine.evaluate(forDateBJT: effectiveDateBJT, readings: readings)
+    }
+
+    public var flattenedVocabulary: [EnrichedVocabItem] {
+        VocabReviewEngine.flattenVocabulary(from: readings)
+    }
+
+    public var unitProgressList: [UnitProgressSummary] {
+        StreakAndStatsEngine.buildUnitProgress(readings: readings)
+    }
+
+    public var streakHeatmap: [StreakHeatmapDay] {
+        StreakAndStatsEngine.buildHeatmap(readings: readings, asOfDateBJT: effectiveDateBJT, windowDays: 28)
+    }
+
+    public var horizonSnapshot: HorizonStatusSnapshot {
+        CurriculumHorizonPlanner.inspectHorizon(readings: readings)
+    }
+
+    public var nextUnitPromptPreview: String {
+        AICurriculumService.buildNextUnitPrompt(
+            existingReadings: readings,
+            existingCraftNotes: craftNotes,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+    }
+
+    // MARK: - First-Launch Seed & Unit 1 Bootstrap + CloudKit Deduplication
+
+    public func bootstrapIfNeeded() {
+        let context = modelContainer.mainContext
+        do {
+            let bootstrapped = try CurriculumBundleLoader.loadBootstrappedCurriculum()
+            self.metadata = bootstrapped.metadata
+
+            let existingReadings = try context.fetch(FetchDescriptor<ReadingEntry>())
+            var readingMap: [Int: ReadingEntry] = [:]
+
+            // Deduplicate any CloudKit-merged rows by `dayNumber`, keeping completed/newest state
+            for model in existingReadings {
+                if let prior = readingMap[model.dayNumber] {
+                    if model.completed && !prior.completed {
+                        context.delete(prior)
+                        readingMap[model.dayNumber] = model
+                    } else {
+                        context.delete(model)
+                    }
+                } else {
+                    readingMap[model.dayNumber] = model
+                }
+            }
+
+            for dto in bootstrapped.readings where readingMap[dto.dayNumber] == nil {
+                let entryModel = ReadingEntry(from: dto)
+                context.insert(entryModel)
+                var createdWords: [VocabWord] = []
+                for (idx, vocabDTO) in dto.vocabulary.enumerated() {
+                    let wordModel = VocabWord(from: vocabDTO, dayNumber: dto.dayNumber, sortIndex: idx, parent: entryModel)
+                    context.insert(wordModel)
+                    createdWords.append(wordModel)
+                }
+                entryModel.vocabItems = createdWords
+            }
+
+            let existingNotes = try context.fetch(FetchDescriptor<CraftNote>())
+            let existingNoteNums = Set(existingNotes.map(\.noteNumber))
+            for noteDTO in bootstrapped.craftNotes where !existingNoteNums.contains(noteDTO.noteNumber) {
+                context.insert(CraftNote(from: noteDTO))
+            }
+
+            let existingWeekly = try context.fetch(FetchDescriptor<WeeklyCraftQuiz>())
+            let existingWeeks = Set(existingWeekly.map(\.weekNumber))
+            for weekDTO in bootstrapped.weeklyCraftQuizzes where !existingWeeks.contains(weekDTO.weekNumber) {
+                context.insert(WeeklyCraftQuiz(from: weekDTO))
+            }
+
+            let existingMonthly = try context.fetch(FetchDescriptor<MonthlyExam>())
+            let existingExams = Set(existingMonthly.map(\.examNumber))
+            for examDTO in bootstrapped.monthlyExams where !existingExams.contains(examDTO.examNumber) {
+                context.insert(MonthlyExam(from: examDTO))
+            }
+
+            if context.hasChanges {
+                try context.save()
+            }
+        } catch {
+            // Keep store operational with in-memory fallback if disk write fails
+        }
+    }
+
+    public func reloadFromSwiftData() {
+        let context = modelContainer.mainContext
+        let fetchedReadings = (try? context.fetch(
+            FetchDescriptor<ReadingEntry>(sortBy: [SortDescriptor(\.dayNumber, order: .forward)])
+        )) ?? []
+        let allWords = (try? context.fetch(FetchDescriptor<VocabWord>())) ?? []
+        let wordsByDay = Dictionary(grouping: allWords, by: \.dayNumber)
+
+        self.readings = fetchedReadings.map { model in
+            model.toDTO(overridingVocab: wordsByDay[model.dayNumber])
+        }
+
+        let fetchedNotes = (try? context.fetch(
+            FetchDescriptor<CraftNote>(sortBy: [SortDescriptor(\.noteNumber, order: .forward)])
+        )) ?? []
+        self.craftNotes = fetchedNotes.map { $0.toDTO() }
+
+        let fetchedWeekly = (try? context.fetch(
+            FetchDescriptor<WeeklyCraftQuiz>(sortBy: [SortDescriptor(\.weekNumber, order: .forward)])
+        )) ?? []
+        self.weeklyQuizzes = fetchedWeekly.map { $0.toDTO() }
+
+        let fetchedMonthly = (try? context.fetch(
+            FetchDescriptor<MonthlyExam>(sortBy: [SortDescriptor(\.examNumber, order: .forward)])
+        )) ?? []
+        self.monthlyExams = fetchedMonthly.map { $0.toDTO() }
+    }
+
+    // MARK: - User Actions & Mutations
+
+    @discardableResult
+    public func submitDailyQuiz(
+        dayNumber: Int,
+        answers: [String: String],
+        completedAt: Date = Date()
+    ) -> QuizSubmissionResult? {
+        guard let index = readings.firstIndex(where: { $0.dayNumber == dayNumber }) else { return nil }
+        var updatedDTO = readings[index]
+        let result = QuizGradingEngine.applyDailySubmission(
+            to: &updatedDTO,
+            answers: answers,
+            completedAt: completedAt,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+
+        persistReadingDTO(updatedDTO)
+        reloadFromSwiftData()
+
+        Task {
+            await NotificationManager.shared.cancelNightlyGuiltTripForCompletedDay(
+                readings: readings,
+                craftNotes: craftNotes,
+                preferences: preferences
+            )
+        }
+        return result
+    }
+
+    public func savePersonalReflection(dayNumber: Int, reflection: String) {
+        guard var dto = readings.first(where: { $0.dayNumber == dayNumber }) else { return }
+        let trimmed = reflection.trimmingCharacters(in: .whitespacesAndNewlines)
+        dto.personalReflection = trimmed.isEmpty ? nil : trimmed
+        persistReadingDTO(dto)
+        reloadFromSwiftData()
+    }
+
+    public func toggleCraftNoteCompleted(noteNumber: Int) {
+        let context = modelContainer.mainContext
+        let targetNum = noteNumber
+        let descriptor = FetchDescriptor<CraftNote>(predicate: #Predicate { $0.noteNumber == targetNum })
+        if let model = (try? context.fetch(descriptor))?.first {
+            model.readCompleted.toggle()
+            model.updatedAt = Date()
+            try? context.save()
+            reloadFromSwiftData()
+        }
+    }
+
+    public func gradeVocabReview(dayNumber: Int, word: String, grade: VocabReviewGrade) {
+        let context = modelContainer.mainContext
+        let targetDay = dayNumber
+        let descriptor = FetchDescriptor<VocabWord>(predicate: #Predicate { $0.dayNumber == targetDay })
+        if let match = (try? context.fetch(descriptor))?.first(where: { $0.word.caseInsensitiveCompare(word) == .orderedSame }) {
+            var dto = match.toDTO()
+            VocabReviewEngine.scheduleNextReview(for: &dto, grade: grade, todayBJT: effectiveDateBJT)
+            match.mastered = dto.mastered ?? false
+            match.reviewCount = dto.reviewCount ?? 0
+            match.nextReviewDateBJT = dto.nextReviewDateBJT
+            try? context.save()
+            reloadFromSwiftData()
+        }
+    }
+
+    @discardableResult
+    public func submitWeeklyQuiz(
+        weekNumber: Int,
+        answers: [String: String],
+        notes: String? = nil
+    ) -> QuizSubmissionResult? {
+        guard var dto = weeklyQuizzes.first(where: { $0.weekNumber == weekNumber }) else { return nil }
+        let result = QuizGradingEngine.applyWeeklySubmission(to: &dto, answers: answers, notes: notes)
+
+        let context = modelContainer.mainContext
+        let targetWeek = weekNumber
+        let descriptor = FetchDescriptor<WeeklyCraftQuiz>(predicate: #Predicate { $0.weekNumber == targetWeek })
+        if let model = (try? context.fetch(descriptor))?.first {
+            model.apply(from: dto)
+            try? context.save()
+        }
+        reloadFromSwiftData()
+        return result
+    }
+
+    @discardableResult
+    public func submitMonthlyExam(
+        examNumber: Int,
+        answers: [String: String],
+        synthesisResponse: String? = nil
+    ) -> QuizSubmissionResult? {
+        guard var dto = monthlyExams.first(where: { $0.examNumber == examNumber }) else { return nil }
+        let result = QuizGradingEngine.applyMonthlySubmission(
+            to: &dto,
+            answers: answers,
+            synthesisReflection: synthesisResponse
+        )
+
+        let context = modelContainer.mainContext
+        let targetExam = examNumber
+        let descriptor = FetchDescriptor<MonthlyExam>(predicate: #Predicate { $0.examNumber == targetExam })
+        if let model = (try? context.fetch(descriptor))?.first {
+            model.apply(from: dto)
+            try? context.save()
+        }
+        reloadFromSwiftData()
+        return result
+    }
+
+    public func makeExportBundle() throws -> ExportBundle {
+        let nextDay = (readings.filter(\.completed).map(\.dayNumber).max() ?? 2) + 1
+        let nextNote = (craftNotes.filter(\.readCompleted).map(\.noteNumber).max() ?? 2) + 1
+        let currentMeta = AppMetadataDTO(
+            appName: metadata.appName,
+            timezone: preferences.timezoneIdentifier,
+            lastSyncedDateBJT: effectiveDateBJT,
+            nextScheduledDay: nextDay,
+            nextScheduledCraftNote: nextNote,
+            googleSheetReferenceId: metadata.googleSheetReferenceId
+        )
+        let payload = CurriculumPayloadDTO(
+            metadata: currentMeta,
+            summaryStats: summaryStats,
+            readings: readings,
+            craftNotes: craftNotes,
+            weeklyCraftQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams
+        )
+        return try GoogleSheetsExporter.generateExportBundle(
+            payload: payload,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+    }
+
+    public func resetToSeedAndUnit1Defaults() {
+        let context = modelContainer.mainContext
+        try? context.delete(model: VocabWord.self)
+        try? context.delete(model: ReadingEntry.self)
+        try? context.delete(model: CraftNote.self)
+        try? context.delete(model: WeeklyCraftQuiz.self)
+        try? context.delete(model: MonthlyExam.self)
+        try? context.save()
+
+        simulatedDateOverrideBJT = nil
+        bootstrapIfNeeded()
+        reloadFromSwiftData()
+    }
+
+    // MARK: - Long-Term Sustainability & Curriculum Expansion (Units 5+ through Day 1,095)
+
+    @discardableResult
+    public func importCurriculumPack(_ pack: SupplementalCurriculumPackDTO) -> String {
+        let context = modelContainer.mainContext
+        var addedDays = 0
+        var addedNotes = 0
+        var addedQuizzes = 0
+        var addedExams = 0
+
+        let existingReadings = (try? context.fetch(FetchDescriptor<ReadingEntry>())) ?? []
+        var existingByDay: [Int: ReadingEntry] = [:]
+        for entry in existingReadings {
+            existingByDay[entry.dayNumber] = entry
+        }
+
+        for dto in pack.readings.sorted(by: { $0.dayNumber < $1.dayNumber }) {
+            // Never overwrite a completed reading or erase existing user answers/reflections
+            if let prior = existingByDay[dto.dayNumber] {
+                if !prior.completed {
+                    prior.apply(from: dto)
+                }
+            } else {
+                let entryModel = ReadingEntry(from: dto)
+                context.insert(entryModel)
+                var createdWords: [VocabWord] = []
+                for (idx, vocabDTO) in dto.vocabulary.enumerated() {
+                    var normalized = vocabDTO
+                    if normalized.dayNumber == nil {
+                        normalized.dayNumber = dto.dayNumber
+                    }
+                    let wordModel = VocabWord(from: normalized, dayNumber: dto.dayNumber, sortIndex: idx, parent: entryModel)
+                    context.insert(wordModel)
+                    createdWords.append(wordModel)
+                }
+                entryModel.vocabItems = createdWords
+                addedDays += 1
+            }
+        }
+
+        let existingNotes = (try? context.fetch(FetchDescriptor<CraftNote>())) ?? []
+        let existingNoteNums = Set(existingNotes.map(\.noteNumber))
+        for noteDTO in pack.craftNotes where !existingNoteNums.contains(noteDTO.noteNumber) {
+            context.insert(CraftNote(from: noteDTO))
+            addedNotes += 1
+        }
+
+        let existingWeekly = (try? context.fetch(FetchDescriptor<WeeklyCraftQuiz>())) ?? []
+        let existingWeekNums = Set(existingWeekly.map(\.weekNumber))
+        for weekDTO in pack.weeklyCraftQuizzes where !existingWeekNums.contains(weekDTO.weekNumber) {
+            context.insert(WeeklyCraftQuiz(from: weekDTO))
+            addedQuizzes += 1
+        }
+
+        let existingMonthly = (try? context.fetch(FetchDescriptor<MonthlyExam>())) ?? []
+        let existingExamNums = Set(existingMonthly.map(\.examNumber))
+        for examDTO in pack.monthlyExams where !existingExamNums.contains(examDTO.examNumber) {
+            context.insert(MonthlyExam(from: examDTO))
+            addedExams += 1
+        }
+
+        try? context.save()
+        reloadFromSwiftData()
+
+        let summary = "Imported +\(addedDays) readings, +\(addedNotes) Craft Notes, +\(addedQuizzes) Weekly Quizzes, +\(addedExams) Monthly Exams (Total loaded: \(readings.count) days)."
+        expansionStatusMessage = summary
+        return summary
+    }
+
+    @discardableResult
+    public func importCurriculumJSONString(_ rawText: String) throws -> String {
+        let data = Data(rawText.utf8)
+        let pack = try AICurriculumService.decodeAndValidatePack(from: data)
+        return importCurriculumPack(pack)
+    }
+
+    public func syncRemoteFeed() async {
+        isExpandingCurriculum = true
+        defer { isExpandingCurriculum = false }
+        do {
+            let pack = try await AICurriculumService.fetchRemoteFeed(from: aiConfiguration.remoteFeedURL)
+            _ = importCurriculumPack(pack)
+        } catch {
+            expansionStatusMessage = error.localizedDescription
+        }
+    }
+
+    public func generateNextUnitWithAI() async {
+        isExpandingCurriculum = true
+        defer { isExpandingCurriculum = false }
+        do {
+            let pack = try await AICurriculumService.generateNextUnitWithAI(
+                config: aiConfiguration,
+                existingReadings: readings,
+                existingCraftNotes: craftNotes,
+                timezoneIdentifier: preferences.timezoneIdentifier
+            )
+            _ = importCurriculumPack(pack)
+        } catch {
+            expansionStatusMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private func persistReadingDTO(_ dto: ReadingEntryDTO) {
+        let context = modelContainer.mainContext
+        let targetDay = dto.dayNumber
+        let descriptor = FetchDescriptor<ReadingEntry>(predicate: #Predicate { $0.dayNumber == targetDay })
+        if let existing = (try? context.fetch(descriptor))?.first {
+            existing.apply(from: dto)
+        } else {
+            context.insert(ReadingEntry(from: dto))
+        }
+        try? context.save()
+    }
+
+    private func observeCloudKitRemoteChanges() {
+        remoteChangeObserver = NotificationCenter.default.addObserver(
+            forName: .NSPersistentStoreRemoteChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.reloadFromSwiftData()
+                await NotificationManager.shared.syncSchedule(
+                    readings: self.readings,
+                    craftNotes: self.craftNotes,
+                    preferences: self.preferences
+                )
+            }
+        }
+    }
+
+    private func savePreferences() {
+        if let data = try? JSONEncoder().encode(preferences) {
+            UserDefaults.standard.set(data, forKey: preferencesDefaultsKey)
+        }
+    }
+
+    private func saveAIConfiguration() {
+        if let data = try? JSONEncoder().encode(aiConfiguration) {
+            UserDefaults.standard.set(data, forKey: aiConfigDefaultsKey)
+        }
+    }
+
+    private static func loadSavedPreferences(key: String) -> ReaderPreferences {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(ReaderPreferences.self, from: data) else {
+            return ReaderPreferences()
+        }
+        return decoded
+    }
+
+    private static func loadSavedAIConfiguration(key: String) -> AICompanionConfiguration {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode(AICompanionConfiguration.self, from: data) else {
+            return AICompanionConfiguration()
+        }
+        return decoded
+    }
+}

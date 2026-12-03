@@ -1,0 +1,414 @@
+{
+  "metadata": {
+    "appName": "Daily Reading",
+    "timezone": "Asia/Shanghai",
+    "lastSyncedDateBJT": "2026-12-02",
+    "nextScheduledDay": 3,
+    "nextScheduledCraftNote": 3,
+    "googleSheetReferenceId": "1fj2EMqhUM6HJmiFXPStR5M7ROdthkyrgTCE9qlOuDgE"
+  },
+  "summaryStats": {
+    "totalDaysAssigned": 2,
+    "totalDaysCompleted": 2,
+    "completionRate": 1.0,
+    "currentStreakDays": 2,
+    "longestStreakDays": 2,
+    "averageQuizScore": 3.0,
+    "perfectScoresCount": 2,
+    "craftNotesCompleted": 2
+  },
+  "readings": [
+    {
+      "dayNumber": 1,
+      "dateBJT": "2026-12-01",
+      "unitNumber": 1,
+      "unitTheme": "Unit 1: Wrath, Pride & Power",
+      "author": "Homer",
+      "workTitle": "The Iliad",
+      "excerptLabel": "Book I, Lines 1-72 (tr. Alexander Pope)",
+      "year": "c. 8th century BCE",
+      "translator": "Alexander Pope (1715-1720)",
+      "sourceLabel": "Monadnock Valley Press",
+      "sourceURL": "https://monadnock.net/homer/iliad-1.html",
+      "estimatedMinutes": "6-8 min",
+      "isExcerpt": true,
+      "excerptContext": "In the ninth year of the Trojan War, a quarrel over honor erupts in the Greek camp after King Agamemnon insults a priest of Apollo.",
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "Achilles' wrath, to Greece the direful spring",
+            "Of woes unnumber'd, heavenly goddess, sing!",
+            "That wrath which hurl'd to Pluto's gloomy reign",
+            "The souls of mighty chiefs untimely slain;",
+            "Whose limbs unburied on the naked shore,",
+            "Devouring dogs and hungry vultures tore.",
+            "Since great Achilles and Atrides strove,",
+            "Such was the sovereign doom, and such the will of Jove!"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Declare, O Muse! in what ill-fated hour",
+            "Sprung the fierce strife, from what offended power",
+            "Latona's son a dire contagion spread,",
+            "And heap'd the camp with mountains of the dead;",
+            "The king of men his reverent priest defied,",
+            "And for the king's offence the people died."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "For Chryses sought with costly gifts to gain",
+            "His captive daughter from the victor's chain.",
+            "Suppliant the venerable father stands;",
+            "Apollo's awful ensigns grace his hands:",
+            "By these he begs; and lowly bending down,",
+            "Extends the sceptre and the laurel crown.",
+            "He sued to all, but chief implored for grace",
+            "The brother-kings, of Atreus' royal race",
+            "\"Ye kings and warriors! may your vows be crown'd,",
+            "And Troy's proud walls lie level with the ground.",
+            "May Jove restore you when your toils are o'er",
+            "Safe to the pleasures of your native shore.",
+            "But, oh! relieve a wretched parent's pain,",
+            "And give Chryseis to these arms again;",
+            "If mercy fail, yet let my presents move,",
+            "And dread avenging Phoebus, son of Jove.\""
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "The Greeks in shouts their joint assent declare,",
+            "The priest to reverence, and release the fair.",
+            "Not so Atrides; he, with kingly pride,",
+            "Repulsed the sacred sire, and thus replied:",
+            "\"Hence on thy life, and fly these hostile plains,",
+            "Nor ask, presumptuous, what the king detains:",
+            "Hence, with thy laurel crown, and golden rod,",
+            "Nor trust too far those ensigns of thy god.",
+            "Mine is thy daughter, priest, and shall remain;",
+            "And prayers, and tears, and bribes, shall plead in vain;",
+            "Till time shall rifle every youthful grace,",
+            "And age dismiss her from my cold embrace,",
+            "In daily labours of the loom employ'd,",
+            "Or doom'd to deck the bed she once enjoy'd.",
+            "Hence then; to Argos shall the maid retire,",
+            "Far from her native soil and weeping sire.\""
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "The trembling priest along the shore return'd,",
+            "And in the anguish of a father mourn'd.",
+            "Disconsolate, not daring to complain,",
+            "Silent he wander'd by the sounding main;",
+            "Till, safe at distance, to his god he prays,",
+            "The god who darts around the world his rays.",
+            "\"O Smintheus! sprung from fair Latona's line,",
+            "Thou guardian power of Cilla the divine,",
+            "Thou source of light! whom Tenedos adores,",
+            "And whose bright presence gilds thy Chrysa's shores.",
+            "If e'er with wreaths I hung thy sacred fane,",
+            "Or fed the flames with fat of oxen slain;",
+            "God of the silver bow! thy shafts employ,",
+            "Avenge thy servant, and the Greeks destroy.\""
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Thus Chryses pray'd.—the favouring power attends,",
+            "And from Olympus' lofty tops descends.",
+            "Bent was his bow, the Grecian hearts to wound;",
+            "Fierce as he moved, his silver shafts resound.",
+            "Breathing revenge, a sudden night he spread,",
+            "And gloomy darkness roll'd about his head.",
+            "The fleet in view, he twang'd his deadly bow,",
+            "And hissing fly the feather'd fates below.",
+            "On mules and dogs the infection first began;",
+            "And last, the vengeful arrows fix'd in man.",
+            "For nine long nights, through all the dusky air,",
+            "The pyres, thick-flaming, shot a dismal glare."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "The Poet & Tradition",
+          "body": "Almost nothing certain is known about Homer—scholars still debate whether he was one poet or the final voice of a centuries-old Greek oral tradition around the 8th century BCE. Yet The Iliad opens Western literature with a single, seismic Greek word: menis (wrath), a term normally reserved for the gods, here attached to a mortal warrior."
+        },
+        {
+          "heading": "The Translation",
+          "body": "Alexander Pope's 18th-century version uses heroic couplets (rhyming pairs of iambic pentameter) and neoclassical Roman names for the Greek gods—Jove (Zeus), Pluto (Hades), Latona (Leto), and Phoebus (Apollo)—while Atrides denotes Agamemnon, son of Atreus and Greek commander."
+        },
+        {
+          "heading": "Why It Matters",
+          "body": "Rather than recounting the entire Trojan War, Homer begins in medias res during its ninth year. In 72 lines, he sets up a question echoing across Unit 1: what happens when ego outgrows authority?"
+        }
+      ],
+      "vocabulary": [
+        { "word": "direful", "partOfSpeech": "adj.", "definition": "signaling or causing extreme dread or disaster." },
+        { "word": "suppliant", "partOfSpeech": "n. / adj.", "definition": "one who begs humbly and earnestly, especially of a ruler or god." },
+        { "word": "presumptuous", "partOfSpeech": "adj.", "definition": "overstepping proper limits out of arrogance or entitlement." },
+        { "word": "disconsolate", "partOfSpeech": "adj.", "definition": "deeply sorrowful and beyond comfort." },
+        { "word": "fane", "partOfSpeech": "n.", "definition": "a temple or sacred shrine (literary)." }
+      ],
+      "openQuestion": "When the powerful refuse to yield, why is it so often the innocent who pay the price?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "How do the Greek soldiers react when Chryses begs for his daughter's release?",
+          "options": [
+            { "key": "A", "text": "They mock him and drive him back to the ships." },
+            { "key": "B", "text": "They shout in agreement that he should be respected and his daughter freed." },
+            { "key": "C", "text": "They remain completely silent out of fear of Agamemnon." },
+            { "key": "D", "text": "They demand twice the ransom before releasing her." }
+          ],
+          "correctKey": "B",
+          "explanation": "The Greeks shout their joint assent to revere the priest and release Chryseis."
+        },
+        {
+          "id": "Q2",
+          "prompt": "Where does Agamemnon (Atrides) threaten to take Chryseis?",
+          "options": [
+            { "key": "A", "text": "Back to Troy as a hostage." },
+            { "key": "B", "text": "To Olympus as a servant to the gods." },
+            { "key": "C", "text": "To his own home in Argos, far from her father." },
+            { "key": "D", "text": "To Achilles' tent as a war prize." }
+          ],
+          "correctKey": "C",
+          "explanation": "Agamemnon declares she shall retire to Argos, far from her native soil and weeping sire."
+        },
+        {
+          "id": "Q3",
+          "prompt": "In what order does Apollo's plague strike the Greek camp?",
+          "options": [
+            { "key": "A", "text": "First the kings, then the common soldiers." },
+            { "key": "B", "text": "First the horses, then the ships." },
+            { "key": "C", "text": "First mules and dogs, and finally men." },
+            { "key": "D", "text": "First the priests, and finally the warriors." }
+          ],
+          "correctKey": "C",
+          "explanation": "The infection first struck mules and dogs before Apollo's vengeful arrows fixed in men."
+        }
+      ],
+      "completed": true,
+      "completedAtISO": "2026-12-01T12:06:31+08:00",
+      "userAnswers": { "Q1": "B", "Q2": "C", "Q3": "C" },
+      "score": 3
+    },
+    {
+      "dayNumber": 2,
+      "dateBJT": "2026-12-02",
+      "unitNumber": 1,
+      "unitTheme": "Unit 1: Wrath, Pride & Power",
+      "author": "Niccolò Machiavelli",
+      "workTitle": "The Prince",
+      "excerptLabel": "Chapter XVII: Concerning Cruelty and Clemency, and Whether It Is Better to Be Loved than Feared (tr. W. K. Marriott)",
+      "year": "written 1513; published 1532",
+      "translator": "W. K. Marriott (1908 / 1916 Macmillan Edition)",
+      "sourceLabel": "Lit2Go / Macmillan 1916",
+      "sourceURL": "https://etc.usf.edu/lit2go/217/the-prince/5597/chapter-17-concerning-cruelty-and-clemency-and-whether-it-is-better-to-be-loved-than-feared/",
+      "estimatedMinutes": "6-8 min",
+      "isExcerpt": true,
+      "excerptContext": "Having argued in Chapters XV-XVI that a ruler who always acts virtuously in a corrupt world will be ruined, Machiavelli turns in Chapter XVII to examine whether authority rests more securely on affection or calculated fear.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Upon this a question arises: whether it be better to be loved than feared or feared than loved? It may be answered that one should wish to be both, but, because it is difficult to unite them in one person, is much safer to be feared than loved, when, of the two, either must be dispensed with. Because this is to be asserted in general of men, that they are ungrateful, fickle, false, cowardly, covetous, and as long as you succeed they are yours entirely; they will offer you their blood, property, life and children, as is said above, when the need is far distant; but when it approaches they turn against you. And that prince who, relying entirely on their promises, has neglected other precautions, is ruined; because friendships that are obtained by payments, and not by greatness or nobility of mind, may indeed be earned, but they are not secured, and in time of need cannot be relied upon; and men have less scruple in offending one who is beloved than one who is feared, for love is preserved by the link of obligation which, owing to the baseness of men, is broken at every opportunity for their advantage; but fear preserves you by a dread of punishment which never fails."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Nevertheless a prince ought to inspire fear in such a way that, if he does not win love, he avoids hatred; because he can endure very well being feared whilst he is not hated, which will always be as long as he abstains from the property of his citizens and subjects and from their women. But when it is necessary for him to proceed against the life of someone, he must do it on proper justification and for manifest cause, but above all things he must keep his hands off the property of others, because men more quickly forget the death of their father than the loss of their patrimony."
+          ]
+        }
+      ],
+      "surroundingSummary": [
+        "Cruelty vs. Misused Mercy (Paragraphs 1-2): Contrasts Cesare Borgia's decisive severity (which unified the Romagna) with Florence's indulgent leniency (which let Pistoia be destroyed).",
+        "Hannibal vs. Scipio & Conclusion (Paragraph 5): Contrasts Hannibal's disciplined army with Scipio's mutinous troops; concludes a wise prince grounds survival on what he controls (fear), while strictly avoiding hatred."
+      ],
+      "authorBackground": [
+        {
+          "heading": "The Author & Exile",
+          "body": "Niccolò Machiavelli (1469-1527) served 14 years as a diplomat of the Florentine Republic before the Medici returned in 1512, imprisoned him, and exiled him to his farm, where he wrote The Prince in 1513."
+        },
+        {
+          "heading": "Breaking the Mirror-for-Princes Tradition",
+          "body": "Machiavelli broke from medieval humanist treatises by focusing on verita effettuale—the effectual truth of how human beings actually behave under pressure rather than idealized moral virtue."
+        },
+        {
+          "heading": "Connection to Day 1",
+          "body": "Agamemnon in The Iliad violated Machiavelli's cardinal rule: by seizing what belonged to his subjects, he crossed the fatal line from fear into hatred."
+        }
+      ],
+      "vocabulary": [
+        { "word": "clemency", "partOfSpeech": "n.", "definition": "mercy or leniency shown toward an offender or adversary." },
+        { "word": "imputation", "partOfSpeech": "n.", "definition": "an attribution or charge of a fault or crime; an accusation." },
+        { "word": "covetous", "partOfSpeech": "adj.", "definition": "having or showing an intense, grasping desire for wealth or others' possessions." },
+        { "word": "scruple", "partOfSpeech": "n.", "definition": "a moral hesitation or pang of conscience that restrains someone from acting." },
+        { "word": "patrimony", "partOfSpeech": "n.", "definition": "property or an estate inherited from one's father or ancestors." }
+      ],
+      "openQuestion": "Does political order depend on trusting human nature at its best, or designing institutions for human nature at its worst?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Machiavelli argue that it is safer for a ruler to rely on fear rather than love?",
+          "options": [
+            { "key": "A", "text": "Because subjects respect cruelty more than intelligence." },
+            { "key": "B", "text": "Because love is a bond of obligation broken for self-interest, whereas fear is maintained by a dread of punishment." },
+            { "key": "C", "text": "Because a beloved ruler is forbidden from commanding an army in wartime." },
+            { "key": "D", "text": "Because fear automatically makes citizens love their ruler over time." }
+          ],
+          "correctKey": "B",
+          "explanation": "Love is a bond of obligation easily broken for personal advantage, while fear is sustained by an ever-present dread of punishment."
+        },
+        {
+          "id": "Q2",
+          "prompt": "According to Machiavelli, what must a ruler do above all else to avoid turning fear into hatred?",
+          "options": [
+            { "key": "A", "text": "Never execute any citizen under any circumstance." },
+            { "key": "B", "text": "Distribute royal gold equally among the soldiers every month." },
+            { "key": "C", "text": "Abstain from seizing the property (patrimony) and women of his citizens and subjects." },
+            { "key": "D", "text": "Allow the Roman Senate to vote on all military punishments." }
+          ],
+          "correctKey": "C",
+          "explanation": "A ruler remains feared without being hated so long as he keeps his hands off citizens' property and women."
+        },
+        {
+          "id": "Q3",
+          "prompt": "Why does Machiavelli claim that men more quickly forget the death of their father than the loss of their patrimony?",
+          "options": [
+            { "key": "A", "text": "Because material inheritance is tied to ongoing self-interest, and someone who rules by robbery always finds new pretexts to seize property." },
+            { "key": "B", "text": "Because citizens in Renaissance Italy did not care about family lineage." },
+            { "key": "C", "text": "Because fathers in Florence rarely left any property to their children." },
+            { "key": "D", "text": "Because the law forbade mourning a father for more than three days." }
+          ],
+          "correctKey": "A",
+          "explanation": "Material dispossession creates perpetual grievance and pretexts for further robbery, whereas justified executions are rarer and lapse."
+        }
+      ],
+      "completed": true,
+      "completedAtISO": "2026-12-02T07:58:09+08:00",
+      "userAnswers": { "Q1": "B", "Q2": "C", "Q3": "A" },
+      "score": 3
+    }
+  ],
+  "craftNotes": [
+    {
+      "noteNumber": 1,
+      "dateBJT": "2026-12-01",
+      "category": "Poetics & Prosody",
+      "title": "Caesura, Enjambment & End-Stopped Lines",
+      "linkedReadingDay": 1,
+      "linkedReadingLabel": "Day 1 — Homer, The Iliad I (tr. Pope)",
+      "notationLegend": "|| = Caesura (internal pause) · -> = Enjambment (run-on line)",
+      "items": [
+        {
+          "term": "End-Stopped Line",
+          "definition": "A line of verse concluding with a natural grammatical pause (period, comma, semicolon, or exclamation mark).",
+          "effect": "Creates balance, rational control, and epigrammatic punch (hallmark of Neoclassicism).",
+          "examples": [
+            {
+              "citation": "Pope, Iliad I",
+              "quote": "The king of men his reverent priest defied,\nAnd for the king's offence the people died."
+            }
+          ]
+        },
+        {
+          "term": "Enjambment (Run-On Line)",
+          "definition": "A line breaking mid-phrase or mid-clause without punctuation, spilling syntax directly into the next line.",
+          "effect": "Generates urgency, breathlessness, emotional overflow, or double meaning across the break.",
+          "examples": [
+            {
+              "citation": "Homer / Pope, Iliad I.1-2",
+              "quote": "Achilles' wrath, to Greece the direful spring ->\nOf woes unnumber'd, heavenly goddess, sing!"
+            }
+          ]
+        },
+        {
+          "term": "Caesura (||)",
+          "definition": "A deliberate pause or breath inside a line of poetry (medial, initial, or terminal).",
+          "effect": "Medial caesura balances contrasting halves; initial/terminal caesura disrupts rhythm to spotlight emotion or command.",
+          "examples": [
+            {
+              "citation": "Pope, Iliad I (Medial)",
+              "quote": "Not so Atrides; || he, with kingly pride,"
+            },
+            {
+              "citation": "Pope, Iliad I (Initial)",
+              "quote": "Declare, O Muse! || in what ill-fated hour"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Form mirrors psychology: rational composure favors end-stopped lines and medial caesuras; grief, rage, or awe fractures into jagged caesuras and cascading enjambment.",
+        "Pause half a second at enjambed line-turns: poets often build one expectation at the end of Line A and subvert it on the first word of Line B."
+      ],
+      "readCompleted": true
+    },
+    {
+      "noteNumber": 2,
+      "dateBJT": "2026-12-02",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Rhetoric of Power: Antithesis, Chiasmus & Aphorism",
+      "linkedReadingDay": 2,
+      "linkedReadingLabel": "Day 2 — Machiavelli, The Prince XVII",
+      "notationLegend": "A / B = contrasting ideas · A -> B : B' -> A' = inverted mirror structure",
+      "items": [
+        {
+          "term": "Antithesis (A vs. B)",
+          "definition": "Placing two sharply contrasting ideas side by side in parallel grammatical structure to force a binary choice.",
+          "effect": "Cuts away ambiguity and makes an argument feel decisive, urgent, and logically exhaustive.",
+          "examples": [
+            {
+              "citation": "Machiavelli, The Prince XVII",
+              "quote": "...men loving according to their own will (A) and fearing according to that of the prince (B)..."
+            }
+          ]
+        },
+        {
+          "term": "Chiasmus (A -> B : B' -> A')",
+          "definition": "A two-part sentence where the second half reverses the grammatical or conceptual order of the first.",
+          "effect": "Creates unforgettable closure, reversal, or ironic entrapment.",
+          "examples": [
+            {
+              "citation": "Machiavelli, The Prince XVII",
+              "quote": "...whether it be better to be loved (A) than feared (B) or feared (B') than loved (A')?"
+            },
+            {
+              "citation": "Shakespeare, Macbeth I.i",
+              "quote": "Fair is foul, and foul is fair."
+            }
+          ]
+        },
+        {
+          "term": "Aphorism (Maxim)",
+          "definition": "A pithy, self-contained statement of a general principle, often powered by antithesis or paradox.",
+          "effect": "Shifts the burden of proof by framing a controversial claim as a universal human law.",
+          "examples": [
+            {
+              "citation": "Machiavelli, The Prince XVII",
+              "quote": "...men more quickly forget the death of their father than the loss of their patrimony."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Don't let symmetry hypnotize you: whenever an author uses crisp antithesis or aphorism, ask what third possibility the binary is hiding.",
+        "In philosophical prose treatises, a sudden chiasmus or aphorism almost always marks the thesis of the paragraph."
+      ],
+      "readCompleted": true
+    }
+  ],
+  "weeklyCraftQuizzes": [],
+  "monthlyExams": []
+}

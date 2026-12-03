@@ -1,0 +1,4728 @@
+{
+  "readings": [
+    {
+      "dayNumber": 8,
+      "dateBJT": "2026-12-08",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "Antiquity",
+      "genreLabel": "Lyric Poetry",
+      "author": "Sappho",
+      "workTitle": "To a Maiden (Fragment 31)",
+      "excerptLabel": "Complete Lyric Fragment (J. A. Symonds Translation)",
+      "year": "c. 600 BCE (tr. 1883)",
+      "translator": "John Addington Symonds",
+      "sourceLabel": "Wikisource — The Poems of Sappho",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Poems_of_Sappho/Chapter_3",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "Peer of gods he seemeth to me, the blissful",
+            "Man who sits and gazes at thee before him,",
+            "Close beside thee sits, and in silence hears thee",
+            "Silverly speaking,"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Laughing Love's low laughter. Oh this, this only",
+            "Stirs the troubled heart in my breast to tremble.",
+            "For should I but see thee a little moment,",
+            "Straight is my voice hushed;"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Yea, my tongue is broken, and through and through me",
+            "'Neath the flesh, impalpable fire runs tingling;",
+            "Nothing see mine eyes, and a noise of roaring",
+            "Waves in my ear sounds;"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Sweat runs down in rivers, a tremor seizes",
+            "All my limbs and paler than grass in autumn,",
+            "Caught by pains of menacing death I falter,",
+            "Lost in the love trance."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Archaic Lyric on Lesbos",
+          "body": "Writing in seventh-century BCE Lesbos, Sappho shifted Greek poetry from public heroic warfare toward intimate subjective perception."
+        },
+        {
+          "heading": "Physiology as Metaphor",
+          "body": "Preserved by Longinus as 'a congress of passions,' Fragment 31 catalogues passion through concrete bodily symptoms—silence, heat, blindness, ringing ears, and trembling."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Peer",
+          "partOfSpeech": "n.",
+          "definition": "An equal in status, stature, or fortune.",
+          "mastered": false,
+          "dayNumber": 8
+        },
+        {
+          "word": "Blissful",
+          "partOfSpeech": "adj.",
+          "definition": "Filled with supreme happiness or serene joy.",
+          "mastered": false,
+          "dayNumber": 8
+        },
+        {
+          "word": "Impalpable",
+          "partOfSpeech": "adj.",
+          "definition": "Incapable of being touched or physically grasped, yet intensely felt.",
+          "mastered": false,
+          "dayNumber": 8
+        },
+        {
+          "word": "Tremor",
+          "partOfSpeech": "n.",
+          "definition": "An involuntary quivering or trembling movement.",
+          "mastered": false,
+          "dayNumber": 8
+        },
+        {
+          "word": "Falter",
+          "partOfSpeech": "v.",
+          "definition": "To lose steadiness or momentum; to hesitate on the brink of collapse.",
+          "mastered": false,
+          "dayNumber": 8
+        }
+      ],
+      "openQuestion": "Why does Sappho describe overwhelming longing almost entirely through failing bodily senses rather than abstract declarations of devotion?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does the speaker call the man sitting opposite the beloved 'Peer of gods'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "He possesses royal wealth and military rank."
+            },
+            {
+              "key": "B",
+              "text": "He can calmly sit and listen near the beloved without losing speech and composure as the speaker does."
+            },
+            {
+              "key": "C",
+              "text": "He is an immortal deity disguised as a traveler."
+            },
+            {
+              "key": "D",
+              "text": "He ignores everyone else in the room out of pride."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "His godlike poise contrasts sharply with the speaker's immediate sensory overwhelm upon a brief glance.",
+          "sourceRef": "Stanzas 1-2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does Symonds mirror the breathless rush of the Greek Sapphic stanza across stanzas 1 and 2?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Through enjambment carrying 'Silverly speaking,' directly into 'Laughing Love's low laughter.'"
+            },
+            {
+              "key": "B",
+              "text": "By inserting stage directions between verses."
+            },
+            {
+              "key": "C",
+              "text": "By repeating the exact same final word in every line."
+            },
+            {
+              "key": "D",
+              "text": "By using footnotes in the middle of lines."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Enjambment bridges stanza boundaries so perception spills continuously from sight and sound into inward trembling.",
+          "sourceRef": "Prosody"
+        },
+        {
+          "id": "Q3",
+          "prompt": "In stanza 3, what paradox emerges from 'impalpable fire runs tingling'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "A sensation that cannot be weighed or touched nonetheless scorches the body."
+            },
+            {
+              "key": "B",
+              "text": "Sunlight warms only the outer garment."
+            },
+            {
+              "key": "C",
+              "text": "The speaker has caught a seasonal fever."
+            },
+            {
+              "key": "D",
+              "text": "Water extinguishes all emotion."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "'Impalpable' stresses that emotion lacks physical bulk yet exercises unmistakable physical force.",
+          "sourceRef": "Stanza 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 9,
+      "dateBJT": "2026-12-09",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "Late Antiquity",
+      "genreLabel": "Philosophical Autobiography",
+      "author": "St. Augustine of Hippo",
+      "workTitle": "Confessions",
+      "excerptLabel": "Book XI, Chapter XIV (On the Riddle of Time)",
+      "year": "c. 397 CE (tr. Albert C. Outler)",
+      "translator": "Albert C. Outler",
+      "sourceLabel": "Wikisource — Confessions (Outler)",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Confessions_of_Saint_Augustine_(Outler)/Book_XI",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Having meditated on creation out of nothing, Augustine pauses in Book XI to confront how an eternal Creator relates to fleeting human time—discovering that time dissolves the moment we try to pin it down.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "For what is time? Who can easily and briefly explain it? Who can even comprehend it in thought or put the answer into words? Yet is it not true that in conversation we refer to nothing more familiarly or knowingly than time? And surely we understand it when we speak of it; we understand it also when we hear another speak of it."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "What, then, is time? If no one asks me, I know what it is. If I wish to explain it to him who asks me, I do not know. Yet I say with confidence that I know that if nothing passed away, there would be no past time; and if nothing were still coming, there would be no future time; and if there were nothing at all, there would be no present time."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "But, then, how is it that there are the two times, past and future, when even the past is now no longer and the future is now not yet? But if the present were always present, and did not pass into past time, it obviously would not be time but eternity. If, then, time present—if it be time—comes into existence only because it passes into time past, how can we say that even this is, since the cause of its being is that it will cease to be? Thus, can we not truly say that time is only as it tends toward nonbeing?"
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Inward Philosophy of Time",
+          "body": "Written around 397 CE in Roman North Africa, Augustine's Confessions pioneered introspective autobiography, relocating time from celestial clocks into the soul's memory, attention, and expectation."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Comprehend",
+          "partOfSpeech": "v.",
+          "definition": "To grasp mentally in full scope or measure.",
+          "mastered": false,
+          "dayNumber": 9
+        },
+        {
+          "word": "Familiarly",
+          "partOfSpeech": "adv.",
+          "definition": "In a manner that feels effortless, habitual, and well known.",
+          "mastered": false,
+          "dayNumber": 9
+        },
+        {
+          "word": "Eternity",
+          "partOfSpeech": "n.",
+          "definition": "Timeless existence unbroken by past loss or future waiting.",
+          "mastered": false,
+          "dayNumber": 9
+        },
+        {
+          "word": "Cease",
+          "partOfSpeech": "v.",
+          "definition": "To come to an end; to stop existing or happening.",
+          "mastered": false,
+          "dayNumber": 9
+        },
+        {
+          "word": "Nonbeing",
+          "partOfSpeech": "n.",
+          "definition": "The absence of existence or substantial presence.",
+          "mastered": false,
+          "dayNumber": 9
+        }
+      ],
+      "openQuestion": "If the past is gone, the future is not yet here, and the present vanishes instantly, where do our memories and plans actually live?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What famous aporia opens Augustine's second paragraph?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Only astronomers can measure seasons accurately."
+            },
+            {
+              "key": "B",
+              "text": "Time feels self-evident in everyday intuition yet eludes formal definition the instant someone asks for one."
+            },
+            {
+              "key": "C",
+              "text": "Human memory is always more reliable than written history."
+            },
+            {
+              "key": "D",
+              "text": "Future events already exist in physical space."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "'If no one asks me, I know what it is' captures the gap between practical familiarity and philosophical definition.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does Augustine distinguish the 'present' from 'eternity'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Eternity lasts for a thousand centuries; the present lasts one hour."
+            },
+            {
+              "key": "B",
+              "text": "A present that never passed away into the past would be eternity, whereas temporal present exists only by passing away."
+            },
+            {
+              "key": "C",
+              "text": "Eternity belongs only to poetry."
+            },
+            {
+              "key": "D",
+              "text": "The present can be frozen by memory."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Time's very condition of being—ceasing to be—is the exact opposite of unchanging eternity.",
+          "sourceRef": "Paragraph 3"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Why does Augustine heap rapid questions at the start of Book XI Chapter XIV?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To model Socratic puzzlement and slow the reader out of unexamined habit."
+            },
+            {
+              "key": "B",
+              "text": "To prove his opponent lost a courtroom debate."
+            },
+            {
+              "key": "C",
+              "text": "To summarize political laws in Hippo."
+            },
+            {
+              "key": "D",
+              "text": "To avoid discussing philosophy."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Successive interrogatives turn a familiar word ('time') into an object of philosophical wonder.",
+          "sourceRef": "Paragraph 1"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 10,
+      "dateBJT": "2026-12-10",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "Renaissance & Early Modern",
+      "genreLabel": "Personal Essay",
+      "author": "Michel de Montaigne",
+      "workTitle": "Essays — Of Idleness",
+      "excerptLabel": "Book I, Chapter VIII (Complete Essay)",
+      "year": "1580 (tr. Charles Cotton)",
+      "translator": "Charles Cotton",
+      "sourceLabel": "Wikisource — Essays of Montaigne",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Essays_of_Montaigne/Book_I/Chapter_VIII",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "As we see some grounds that have long lain idle and untilled, when grown rich and fertile by rest, to abound with and spend their virtue in the product of innumerable sorts of weeds and wild herbs that are unprofitable, and that to make them perform their true office, we are to cultivate and prepare them for such seeds as are proper for our service; even so it is with minds, which if not applied to some certain study that may fix and restrain them, run into a thousand extravagances, eternally roving here and there in the vague expanse of the imagination."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "The soul that has no established aim loses itself, for, as it is said—He who lives everywhere, lives nowhere."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "When I lately retired to my own house, with a resolution, as much as possibly I could, to avoid all manner of concern in affairs, and to spend in privacy and repose the little remainder of time I have to live, I fancied I could not more oblige my mind than to suffer it at full leisure to entertain and divert itself, which I now hoped it might henceforth do, as being by time become more settled and mature; but I find that, quite contrary, it is like a horse that has broke from his rider, who voluntarily runs into a much more violent career than any horseman would put him to, and creates me so many chimaeras and fantastic monsters, one upon another, without order or design, that, the better at leisure to contemplate their strangeness and absurdity, I have begun to commit them to writing, hoping in time to make it ashamed of itself."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Invention of the Essay",
+          "body": "After retiring to his château tower in 1571, Montaigne coined 'essais' ('trials' or 'attempts') to test his own restless judgment in candor."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Untilled",
+          "partOfSpeech": "adj.",
+          "definition": "Left unplowed and uncultivated.",
+          "mastered": false,
+          "dayNumber": 10
+        },
+        {
+          "word": "Extravagances",
+          "partOfSpeech": "n.",
+          "definition": "Unrestrained wanderings beyond sensible bounds.",
+          "mastered": false,
+          "dayNumber": 10
+        },
+        {
+          "word": "Repose",
+          "partOfSpeech": "n.",
+          "definition": "Rest, quiet leisure, and freedom from agitation.",
+          "mastered": false,
+          "dayNumber": 10
+        },
+        {
+          "word": "Chimaeras",
+          "partOfSpeech": "n.",
+          "definition": "Illusory or wildly composite creatures of the imagination.",
+          "mastered": false,
+          "dayNumber": 10
+        },
+        {
+          "word": "Absurdity",
+          "partOfSpeech": "n.",
+          "definition": "Reason-defying strangeness or lack of coherence.",
+          "mastered": false,
+          "dayNumber": 10
+        }
+      ],
+      "openQuestion": "Does putting chaotic thoughts on paper tame the mind, as Montaigne hoped, or reveal how untamable human consciousness truly is?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What unexpected discovery prompted Montaigne to start writing his Essays?",
+          "options": [
+            {
+              "key": "A",
+              "text": "He wanted to write an official history of France."
+            },
+            {
+              "key": "B",
+              "text": "Left in pure leisure, his mind galloped wildly like a riderless horse, spawning chaotic fantasies."
+            },
+            {
+              "key": "C",
+              "text": "He ran out of books in his library."
+            },
+            {
+              "key": "D",
+              "text": "He wished to imitate court poets."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Far from finding effortless serenity in retirement, Montaigne found his idle mind unruly and sought to mirror its follies in writing.",
+          "sourceRef": "Paragraph 3"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How do Montaigne's two similes—the 'untilled ground' and the 'horse broke from his rider'—work together?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Both illustrate that fertility or energy without discipline produces wild excess rather than useful order."
+            },
+            {
+              "key": "B",
+              "text": "Both argue that rural farming should replace scholarship."
+            },
+            {
+              "key": "C",
+              "text": "They contradict each other on the value of solitude."
+            },
+            {
+              "key": "D",
+              "text": "They mock military horsemanship."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Rich soil sprouts weeds when unseeded, just as an able mind generates chimaeras without a steady aim.",
+          "sourceRef": "Paragraphs 1 & 3"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What does the closing ironic hope—'hoping in time to make it ashamed of itself'—reveal about Montaigne's tone?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Bitter hatred toward all imaginative writers"
+            },
+            {
+              "key": "B",
+              "text": "Dry, affectionate self-detachment viewing his own mind as a mischievous companion"
+            },
+            {
+              "key": "C",
+              "text": "Dogmatic certainty about rigid moral rules"
+            },
+            {
+              "key": "D",
+              "text": "Indifference to self-examination"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Personifying his mind as an unruly horse or wayward student establishes Montaigne's signature wry self-irony.",
+          "sourceRef": "Paragraph 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 11,
+      "dateBJT": "2026-12-11",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "19th-Century American",
+      "genreLabel": "Lyric Poetry",
+      "author": "Emily Dickinson",
+      "workTitle": "I felt a funeral in my brain",
+      "excerptLabel": "Complete Poem (Poems: Third Series)",
+      "year": "1896 (written c. 1861)",
+      "sourceLabel": "Wikisource — Poems: Third Series",
+      "sourceURL": "https://en.wikisource.org/wiki/Poems:_Third_Series/I_felt_a_funeral_in_my_brain",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "I FELT a funeral in my brain,",
+            "And mourners, to and fro,",
+            "Kept treading, treading, till it seemed",
+            "That sense was breaking through."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "And when they all were seated,",
+            "A service like a drum",
+            "Kept beating, beating, till I thought",
+            "My mind was going numb."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "And then I heard them lift a box,",
+            "And creak across my soul",
+            "With those same boots of lead, again.",
+            "Then space began to toll"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "As all the heavens were a bell,",
+            "And Being but an ear,",
+            "And I and silence some strange race,",
+            "Wrecked, solitary, here."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Interior Cartography",
+          "body": "Writing almost two thousand poems in Amherst, Massachusetts, Dickinson transformed Protestant hymn meter into stark psychological allegories of consciousness under strain."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Treading",
+          "partOfSpeech": "v.",
+          "definition": "Stepping or trampling repeatedly over the same ground.",
+          "mastered": false,
+          "dayNumber": 11
+        },
+        {
+          "word": "Numb",
+          "partOfSpeech": "adj.",
+          "definition": "Deprived of feeling, responsiveness, or sharp awareness.",
+          "mastered": false,
+          "dayNumber": 11
+        },
+        {
+          "word": "Creak",
+          "partOfSpeech": "v.",
+          "definition": "To emit a strained, grating sound under heavy weight.",
+          "mastered": false,
+          "dayNumber": 11
+        },
+        {
+          "word": "Toll",
+          "partOfSpeech": "v.",
+          "definition": "To ring a bell slowly and solemnly, especially for a funeral.",
+          "mastered": false,
+          "dayNumber": 11
+        },
+        {
+          "word": "Solitary",
+          "partOfSpeech": "adj.",
+          "definition": "Existing wholly alone, cut off from kindred companionship.",
+          "mastered": false,
+          "dayNumber": 11
+        }
+      ],
+      "openQuestion": "How does Dickinson use physical sounds—footsteps, drums, boots of lead, and a bell—to make an invisible mental crisis feel architectural?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Dickinson use epizeuxis ('treading, treading' and 'beating, beating')?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To depict cheerful folk dancing"
+            },
+            {
+              "key": "B",
+              "text": "To mimic relentless, inescapable mental pressure building inside the skull"
+            },
+            {
+              "key": "C",
+              "text": "To lengthen the poem to epic scale"
+            },
+            {
+              "key": "D",
+              "text": "To imitate bird song"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Immediate verbal repetition recreates the obsessive, pounding cadence of panic before reason gives way.",
+          "sourceRef": "Stanzas 1-2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Notice the stanza break between Stanza 3 ('Then space began to toll') and Stanza 4 ('As all the heavens were a bell'). What does that enjambment perform?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It expands the enclosure of a coffin into infinite cosmic vibration."
+            },
+            {
+              "key": "B",
+              "text": "It signals the end of the speaker's dream and a peaceful waking."
+            },
+            {
+              "key": "C",
+              "text": "It changes the narrator from first person to third person."
+            },
+            {
+              "key": "D",
+              "text": "It marks a humorous aside."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Spilling across the stanza gap bursts the tight 'box' open into vast, ringing silence.",
+          "sourceRef": "Stanzas 3-4"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What does the image 'Being but an ear' suggest about the speaker's state?",
+          "options": [
+            {
+              "key": "A",
+              "text": "She has recovered physical strength."
+            },
+            {
+              "key": "B",
+              "text": "Selfhood shrinks to pure, helpless acoustic receptivity amid silence."
+            },
+            {
+              "key": "C",
+              "text": "She is listening to an orchestra concert."
+            },
+            {
+              "key": "D",
+              "text": "She refuses to pay attention to grief."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Synecdoche reduces all of 'Being' to a single exposed sense organ overwhelmed by resonance and isolation.",
+          "sourceRef": "Stanza 4"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 12,
+      "dateBJT": "2026-12-12",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "19th-Century American",
+      "genreLabel": "Literary Manifesto",
+      "author": "Walt Whitman",
+      "workTitle": "Leaves of Grass — 1855 Preface",
+      "excerptLabel": "On the Poet as Channel Between Reality and the Soul",
+      "year": "1855",
+      "sourceLabel": "Wikisource — Leaves of Grass (1855)",
+      "sourceURL": "https://en.wikisource.org/wiki/Leaves_of_Grass_(1855)",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": true,
+      "excerptContext": "Introducing his revolutionary 1855 edition of Leaves of Grass, Whitman breaks from ornate convention to define how a democratic poet wakes readers to the overlooked vitality of ordinary things.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "The land and sea, the animals fishes and birds, the sky of heaven and the orbs, the forests mountains and rivers, are not small themes ... but folks expect of the poet to indicate more than the beauty and dignity which always attach to dumb real objects .... they expect him to indicate the path between reality and their souls."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "The art of art, the glory of expression and the sunshine of the light of letters is simplicity."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Without effort and without exposing in the least how it is done the greatest poet brings the spirit of any or all events and passions and scenes and persons some more and some less to bear on your individual character as you hear or read."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "A New Poetics of Presence",
+          "body": "Printed by Whitman himself in Brooklyn in 1855, Leaves of Grass abandoned European rhyme schemes in favor of direct address, catalogues of ordinary life, and spiritual democracy."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Dignity",
+          "partOfSpeech": "n.",
+          "definition": "Inherent worthiness of honor and serious attention.",
+          "mastered": false,
+          "dayNumber": 12
+        },
+        {
+          "word": "Dumb",
+          "partOfSpeech": "adj.",
+          "definition": "In this older usage, mute or unable to articulate meaning in human speech.",
+          "mastered": false,
+          "dayNumber": 12
+        },
+        {
+          "word": "Indicate",
+          "partOfSpeech": "v.",
+          "definition": "To point out or reveal a hidden connection clearly.",
+          "mastered": false,
+          "dayNumber": 12
+        },
+        {
+          "word": "Simplicity",
+          "partOfSpeech": "n.",
+          "definition": "Uncluttered directness free of artificial ornament.",
+          "mastered": false,
+          "dayNumber": 12
+        },
+        {
+          "word": "Individual",
+          "partOfSpeech": "adj.",
+          "definition": "Belonging specifically to a single, irreducible person.",
+          "mastered": false,
+          "dayNumber": 12
+        }
+      ],
+      "openQuestion": "What is the difference between merely describing a mountain or river accurately and 'indicating the path between reality and the soul'?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "According to Whitman, what do readers expect of a true poet beyond accurate nature description?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Strict adherence to classical Greek rhymes"
+            },
+            {
+              "key": "B",
+              "text": "Revealing the living bridge between outward reality and the reader's inner soul"
+            },
+            {
+              "key": "C",
+              "text": "Ignoring everyday animals and landscapes"
+            },
+            {
+              "key": "D",
+              "text": "Writing exclusively in obscure technical jargon"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Objects already hold silent beauty; poetry unlocks their spiritual significance for the listener.",
+          "sourceRef": "Paragraph 1"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Why does Whitman call 'simplicity' the 'sunshine of the light of letters'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because clear, unforced expression illuminates reality without drawing attention to tricks."
+            },
+            {
+              "key": "B",
+              "text": "Because poems should avoid serious subjects."
+            },
+            {
+              "key": "C",
+              "text": "Because metaphors are strictly forbidden."
+            },
+            {
+              "key": "D",
+              "text": "Because only short sentences have value."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Like sunlight, authentic simplicity makes the world visible rather than dazzling readers with artificial display.",
+          "sourceRef": "Paragraphs 2-3"
+        },
+        {
+          "id": "Q3",
+          "prompt": "How does shifting to second-person 'your individual character' shape Whitman's prose?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It distances the author behind academic footnotes."
+            },
+            {
+              "key": "B",
+              "text": "It turns literary criticism into a direct personal encounter with the reader."
+            },
+            {
+              "key": "C",
+              "text": "It criticizes readers for reading carelessly."
+            },
+            {
+              "key": "D",
+              "text": "It restricts the book to American politicians."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Direct second-person address enacts Whitman's ideal of poetry speaking straight to the listener's own life.",
+          "sourceRef": "Paragraph 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 13,
+      "dateBJT": "2026-12-13",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "American Transcendentalism",
+      "genreLabel": "Philosophical Essay",
+      "author": "Ralph Waldo Emerson",
+      "workTitle": "Self-Reliance",
+      "excerptLabel": "Opening Meditation on Original Thought",
+      "year": "1847",
+      "sourceLabel": "Wikisource — Essays: First Series",
+      "sourceURL": "https://en.wikisource.org/wiki/Essays:_First_Series/Self-Reliance",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Opening his landmark 1841–1847 essay on intellectual courage, Emerson challenges readers to notice how often they dismiss their clearest convictions simply because those thoughts feel too familiar to be great.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "To believe your own thought, to believe that what is true for you in your private heart is true for all men, —that is genius. Speak your latent conviction, and it shall be the universal sense; for the inmost in due time becomes the outmost,— and our first thought is rendered back to us by the trumpets of the Last Judgment. Familiar as the voice of the mind is to each, the highest merit we ascribe to Moses, Plato, and Milton is, that they set at naught books and traditions, and spoke not what men but what they thought. A man should learn to detect and watch that gleam of light which flashes across his mind from within, more than the lustre of the firmament of bards and sages. Yet he dismisses without notice his thought, because it is his. In every work of genius we recognize our own rejected thoughts: they come back to us with a certain alienated majesty."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "There is a time in every man's education when he arrives at the conviction that envy is ignorance; that imitation is suicide; that he must take himself for better, for worse, as his portion; that though the wide universe is full of good, no kernel of nourishing corn can come to him but through his toil bestowed on that plot of ground which is given to him to till. Trust thyself: every heart vibrates to that iron string."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Voice of Concord",
+          "body": "Ralph Waldo Emerson left the Unitarian pulpit in 1832 to pioneer American Transcendentalism, urging thinkers to trust firsthand perception over borrowed convention."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Latent",
+          "partOfSpeech": "adj.",
+          "definition": "Present and real within, though not yet openly expressed.",
+          "mastered": false,
+          "dayNumber": 13
+        },
+        {
+          "word": "Firmament",
+          "partOfSpeech": "n.",
+          "definition": "The vast arch or canopy of heaven.",
+          "mastered": false,
+          "dayNumber": 13
+        },
+        {
+          "word": "Alienated",
+          "partOfSpeech": "adj.",
+          "definition": "Made to feel estranged or unfamiliar, though originally one's own.",
+          "mastered": false,
+          "dayNumber": 13
+        },
+        {
+          "word": "Conviction",
+          "partOfSpeech": "n.",
+          "definition": "A settled, deeply tested belief.",
+          "mastered": false,
+          "dayNumber": 13
+        },
+        {
+          "word": "Bestowed",
+          "partOfSpeech": "v.",
+          "definition": "Given or devoted patiently toward a purpose.",
+          "mastered": false,
+          "dayNumber": 13
+        }
+      ],
+      "openQuestion": "Can you recall an idea you once dismissed as 'nothing special' only to hear someone else express it later with authority—what kept you from trusting it first?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What does Emerson mean by 'alienated majesty' in the closing line of paragraph 1?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Royal palaces banishing common readers"
+            },
+            {
+              "key": "B",
+              "text": "Great authors voicing the very insights we had previously ignored in ourselves, now wearing grandeur because someone else dared speak them"
+            },
+            {
+              "key": "C",
+              "text": "Poetry written in dead foreign languages"
+            },
+            {
+              "key": "D",
+              "text": "The loneliness of political exile"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Our own discarded intuitions feel foreign yet majestic when another thinker gives them voice.",
+          "sourceRef": "Paragraph 1"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Why does Emerson call imitation 'suicide'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because copying another extinguishes one's own unrepeatable voice and squanders one's allotted 'plot of ground.'"
+            },
+            {
+              "key": "B",
+              "text": "Because reading earlier books harms memory."
+            },
+            {
+              "key": "C",
+              "text": "Because art students should avoid painting."
+            },
+            {
+              "key": "D",
+              "text": "Because traditions never contain truth."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Nourishment comes only from cultivating one's own native gift, not borrowing another person's.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What contrast energizes the metaphor 'that iron string'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Soft sentiment paired with unyielding strength in 'every heart vibrates to that iron string.'"
+            },
+            {
+              "key": "B",
+              "text": "Industrial factories versus quiet forests"
+            },
+            {
+              "key": "C",
+              "text": "Ancient myths versus modern journalism"
+            },
+            {
+              "key": "D",
+              "text": "Poverty versus inherited wealth"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "An iron string blends musical resonance ('vibrates') with moral steel, uniting feeling and fortitude.",
+          "sourceRef": "Paragraph 2"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 14,
+      "dateBJT": "2026-12-14",
+      "unitNumber": 2,
+      "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+      "eraLabel": "Romanticism",
+      "genreLabel": "Lyric Poetry",
+      "author": "William Wordsworth",
+      "workTitle": "I wandered lonely as a Cloud",
+      "excerptLabel": "Complete Poem (1815 Text) + Unit 2 Review",
+      "year": "1815",
+      "sourceLabel": "Wikisource — Poems (1815)",
+      "sourceURL": "https://en.wikisource.org/wiki/Poems_(Wordsworth,_1815)/Volume_1/I_wandered_lonely",
+      "estimatedMinutes": "6-8 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "I wandered lonely as a Cloud",
+            "That floats on high o'er Vales and Hills,",
+            "When all at once I saw a crowd,",
+            "A host of golden Daffodils;",
+            "Beside the Lake, beneath the trees,",
+            "Fluttering and dancing in the breeze."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Continuous as the stars that shine",
+            "And twinkle on the milky way,",
+            "They stretched in never-ending line",
+            "Along the margin of a bay:",
+            "Ten thousand saw I at a glance,",
+            "Tossing their heads in sprightly dance."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "The waves beside them danced, but they",
+            "Out-did the sparkling waves in glee:—",
+            "A Poet could not but be gay",
+            "In such a jocund company:",
+            "I gazed—and gazed—but little thought",
+            "What wealth the shew to me had brought:"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "For oft when on my couch I lie",
+            "In vacant or in pensive mood,",
+            "They flash upon that inward eye",
+            "Which is the bliss of solitude,",
+            "And then my heart with pleasure fills,",
+            "And dances with the Daffodils."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Emotion Recollected in Tranquillity",
+          "body": "Wordsworth argued in the Preface to Lyrical Ballads that poetry matures after the immediate scene passes—stored in memory until solitude revives its quiet wealth."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Host",
+          "partOfSpeech": "n.",
+          "definition": "A vast, vibrant multitude assembled together.",
+          "mastered": false,
+          "dayNumber": 14
+        },
+        {
+          "word": "Sprightly",
+          "partOfSpeech": "adj.",
+          "definition": "Lively, buoyant, and quick in motion.",
+          "mastered": false,
+          "dayNumber": 14
+        },
+        {
+          "word": "Jocund",
+          "partOfSpeech": "adj.",
+          "definition": "High-spirited, cheerful, and infectious in gladness.",
+          "mastered": false,
+          "dayNumber": 14
+        },
+        {
+          "word": "Vacant",
+          "partOfSpeech": "adj.",
+          "definition": "Empty of active distraction; quietly idle.",
+          "mastered": false,
+          "dayNumber": 14
+        },
+        {
+          "word": "Solitude",
+          "partOfSpeech": "n.",
+          "definition": "Peaceful aloneness rich with inward reflection.",
+          "mastered": false,
+          "dayNumber": 14
+        }
+      ],
+      "openQuestion": "How does loneliness in line 1 ('lonely as a Cloud') transform by line 22 into 'the bliss of solitude'—what distinguishes isolation from inward fullness?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Wordsworth say he 'little thought / What wealth the shew to me had brought' at the moment he saw the flowers?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because the flowers withered within minutes"
+            },
+            {
+              "key": "B",
+              "text": "Because the deepest gift of the sight came later in memory, renewing his heart during quiet solitude"
+            },
+            {
+              "key": "C",
+              "text": "Because he sold a painting of the lake years later"
+            },
+            {
+              "key": "D",
+              "text": "Because he forgot the walk immediately"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Immediate sensory delight becomes lasting spiritual 'wealth' only when recollected later on the couch.",
+          "sourceRef": "Stanzas 3-4"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What shift in verb tense occurs in the final stanza?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Past tense shifts to habitual present ('lie', 'flash', 'fills', 'dances'), making the memory perpetually alive."
+            },
+            {
+              "key": "B",
+              "text": "Present tense shifts back into ancient myth."
+            },
+            {
+              "key": "C",
+              "text": "All verbs become commands."
+            },
+            {
+              "key": "D",
+              "text": "It ends with future tense speculation."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Moving from 'wandered/saw/gazed' to present tense 'fills/dances' turns a single afternoon into an ever-present inner resource.",
+          "sourceRef": "Stanza 4"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Looking across Unit 2, what connects Wordsworth's 'inward eye' with Augustine's Book XI and Montaigne's study?",
+          "options": [
+            {
+              "key": "A",
+              "text": "All three explore how interior memory and attention reshape fleeting experience after the outward moment ends."
+            },
+            {
+              "key": "B",
+              "text": "All three reject private reflection in favor of civic law."
+            },
+            {
+              "key": "C",
+              "text": "All three are written in Greek Sapphic stanzas."
+            },
+            {
+              "key": "D",
+              "text": "All three treat nature strictly as industrial timber."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Unit 2 traces consciousness turning inward—from Sappho's trembling senses and Augustine's present memory to Montaigne's writing and Wordsworth's inward eye.",
+          "sourceRef": "Unit 2 Synthesis"
+        }
+      ],
+      "unitSynthesis": {
+        "unitNumber": 2,
+        "unitTheme": "Unit 2: Selfhood, Memory & the Inner World",
+        "synthesisHeadline": "Week 2 Review: Consciousness Turning Inward",
+        "intellectualSynthesis": [
+          "Across Unit 2, attention shifts from public battles of power toward the fragile theater of consciousness: Sappho maps desire as sensory collapse, while Augustine discovers that time lives nowhere outside the soul's memory and expectation.",
+          "In the Renaissance and modern eras, Montaigne watches his unguided thoughts run like a riderless horse, Dickinson stages panic as an internal funeral, and Whitman, Emerson, and Wordsworth reveal how disciplined attention rescues original meaning from solitude."
+        ],
+        "crossEraConnections": [
+          "Antiquity (Sappho, Augustine): Sensation and temporal awareness reveal the split between outward reality and inner experience.",
+          "Early Modern & Romantic/American (Montaigne, Dickinson, Whitman, Emerson, Wordsworth): Writing and memory become instruments for ordering—and trusting—the self."
+        ]
+      },
+      "completed": false
+    },
+    {
+      "dayNumber": 15,
+      "dateBJT": "2026-12-15",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "Classical Antiquity",
+      "genreLabel": "Greek Tragedy",
+      "author": "Sophocles",
+      "workTitle": "Antigone",
+      "excerptLabel": "Lines 69-97 (Antigone Defies the Edict with Ismene)",
+      "year": "c. 441 BCE (tr. R. C. Jebb)",
+      "translator": "Richard Claverhouse Jebb",
+      "sourceLabel": "Wikisource — Tragedies of Sophocles (Jebb 1917)",
+      "sourceURL": "https://en.wikisource.org/wiki/Tragedies_of_Sophocles_(Jebb_1917)/Antigone",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "After King Creon decrees that her slain brother Polyneices must rot unburied as a traitor, Antigone vows to bury him anyway while her cautious sister Ismene pleads against defying the state.",
+      "textBlocks": [
+        {
+          "type": "dialogue",
+          "speaker": "Antigone",
+          "lines": [
+            "I will not urge thee,—no, nor, if thou yet shouldst have the mind, wouldst thou be welcome as a worker with me. Nay, be what thou wilt; but I will bury him: well for me to die in doing that. I shall rest, a loved one with him whom I have loved, sinless in my crime; for I owe a longer allegiance to the dead than to the living: in that world I shall abide for ever. But if thou wilt, be guilty of dishonouring laws which the gods have stablished in honour."
+          ]
+        },
+        {
+          "type": "dialogue",
+          "speaker": "Ismene",
+          "lines": [
+            "I do them no dishonour; but to defy the State,—I have no strength for that."
+          ]
+        },
+        {
+          "type": "dialogue",
+          "speaker": "Antigone",
+          "lines": [
+            "Such be thy plea:—I, then, will go to heap the earth above the brother whom I love."
+          ]
+        },
+        {
+          "type": "dialogue",
+          "speaker": "Ismene",
+          "lines": [
+            "At least, then, disclose this plan to none, but hide it closely,—and so, too, will I."
+          ]
+        },
+        {
+          "type": "dialogue",
+          "speaker": "Antigone",
+          "lines": [
+            "Oh, denounce it! Thou wilt be far more hateful for thy silence, if thou proclaim not these things to all."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Two Orders of Law",
+          "body": "Staged in Athens around 441 BCE, Antigone dramatizes the collision between state decrees (Creon) and timeless sacred obligations (Antigone), neither easily dissolved without tragic cost."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Allegiance",
+          "partOfSpeech": "n.",
+          "definition": "Steadfast loyalty or binding obligation owed to a person, cause, or sovereign order.",
+          "mastered": false,
+          "dayNumber": 15
+        },
+        {
+          "word": "Defy",
+          "partOfSpeech": "v.",
+          "definition": "To openly resist or refuse obedience to authority.",
+          "mastered": false,
+          "dayNumber": 15
+        },
+        {
+          "word": "Disclose",
+          "partOfSpeech": "v.",
+          "definition": "To reveal or make known what is hidden.",
+          "mastered": false,
+          "dayNumber": 15
+        },
+        {
+          "word": "Denounce",
+          "partOfSpeech": "v.",
+          "definition": "To publicly declare or accuse an act before authority or citizens.",
+          "mastered": false,
+          "dayNumber": 15
+        },
+        {
+          "word": "Proclaim",
+          "partOfSpeech": "v.",
+          "definition": "To announce openly and officially to all.",
+          "mastered": false,
+          "dayNumber": 15
+        }
+      ],
+      "openQuestion": "Is Antigone's 'sinless in my crime' a defense of universal conscience, or does her refusal to compromise carry its own dangerous pride?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What oxymoron summarizes Antigone's moral logic in her opening speech?",
+          "options": [
+            {
+              "key": "A",
+              "text": "'well for me' vs 'wealthy in exile'"
+            },
+            {
+              "key": "B",
+              "text": "'sinless in my crime'—breaking human edict to keep divine law"
+            },
+            {
+              "key": "C",
+              "text": "'silent in battle'"
+            },
+            {
+              "key": "D",
+              "text": "'obedient to fortune'"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Civilly she commits a crime against Creon's decree, yet spiritually she remains innocent toward sacred duty.",
+          "sourceRef": "Dialogue 1"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does Ismene justify refusing to help Antigone bury Polyneices?",
+          "options": [
+            {
+              "key": "A",
+              "text": "She despises Polyneices and supports Creon eagerly."
+            },
+            {
+              "key": "B",
+              "text": "She honors the gods inward but claims she lacks the political strength to defy the State."
+            },
+            {
+              "key": "C",
+              "text": "She hopes to rule Thebes herself."
+            },
+            {
+              "key": "D",
+              "text": "She believes burial rites are meaningless."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Ismene draws the line between private reverence and public resistance under coercion.",
+          "sourceRef": "Dialogue 2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Why does Antigone react furiously when Ismene offers to keep the burial secret?",
+          "options": [
+            {
+              "key": "A",
+              "text": "She wants silence to appear cowardly."
+            },
+            {
+              "key": "B",
+              "text": "Conscientious defiance must be public testimony ('proclaim not these things to all'), not shameful hiding."
+            },
+            {
+              "key": "C",
+              "text": "She forgot where she left the shovel."
+            },
+            {
+              "key": "D",
+              "text": "She thinks Ismene will steal credit."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "For Antigone, secrecy would degrade a righteous sacred act into furtive guilt.",
+          "sourceRef": "Dialogues 4-5"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 16,
+      "dateBJT": "2026-12-16",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "Classical Antiquity",
+      "genreLabel": "Philosophical Dialogue",
+      "author": "Plato",
+      "workTitle": "Crito",
+      "excerptLabel": "Steph. 54 (The Laws of Athens Address Socrates)",
+      "year": "c. 350 BCE (tr. Benjamin Jowett)",
+      "translator": "Benjamin Jowett",
+      "sourceLabel": "Wikisource — Crito (Jowett)",
+      "sourceURL": "https://en.wikisource.org/wiki/Crito_(Jowett)",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Hours before his execution in an Athenian prison, Socrates refuses Crito's bribe-funded escape plan by imagining the personified Laws of Athens arguing why a citizen must uphold justice over bare survival.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "'Listen, then, Socrates, to us who have brought you up. Think not of life and children first, and of justice afterwards, but of justice first, that you may be justified before the princes of the world below. For neither will you nor any that belong to you be happier or holier or juster in this life, or happier in another, if you do as Crito bids.'"
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "'Now you depart in innocence, a sufferer and not a doer of evil; a victim, not of the laws but of men. But if you go forth, returning evil for evil, and injury for injury, breaking the covenants and agreements which you have made with us, and wronging those whom you ought least of all to wrong, that is to say, yourself, your friends, your country, and us, we shall be angry with you while you live, and our brethren, the laws in the world below, will receive you as an enemy; for they will know that you have done your best to destroy us. Listen, then, to us and not to Crito.'"
+          ]
+        },
+        {
+          "type": "dialogue",
+          "speaker": "Socrates",
+          "lines": [
+            "This, dear Crito, is the voice which I seem to hear murmuring in my ears, like the sound of the flute in the ears of the mystic; that voice, I say, is humming in my ears, and prevents me from hearing any other. And I know that anything more which you may say will be vain. Yet speak, if you have anything to say."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Civic Covenant vs. Retaliation",
+          "body": "Whereas Antigone defies a tyrant's personal edict, Socrates here refuses to break Athens' foundational legal covenant—even when human jurors abuse the system—establishing an early social-contract ethics."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Innocence",
+          "partOfSpeech": "n.",
+          "definition": "Moral guiltlessness; freedom from unjust wrongdoing.",
+          "mastered": false,
+          "dayNumber": 16
+        },
+        {
+          "word": "Covenants",
+          "partOfSpeech": "n.",
+          "definition": "Solemn, binding agreements entered into freely between parties.",
+          "mastered": false,
+          "dayNumber": 16
+        },
+        {
+          "word": "Retaliation",
+          "partOfSpeech": "n.",
+          "definition": "The act of returning injury for injury.",
+          "mastered": false,
+          "dayNumber": 16
+        },
+        {
+          "word": "Murmuring",
+          "partOfSpeech": "v.",
+          "definition": "Resonating softly and persistently in the background.",
+          "mastered": false,
+          "dayNumber": 16
+        },
+        {
+          "word": "Vain",
+          "partOfSpeech": "adj.",
+          "definition": "Fruitless, powerless, or incapable of altering a settled outcome.",
+          "mastered": false,
+          "dayNumber": 16
+        }
+      ],
+      "openQuestion": "Can Socrates' distinction—'a victim, not of the laws but of men'—hold today when an entire legal code enforces injustice, or does a law itself sometimes need breaking?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does the personified voice of the Laws say Socrates dies as a victim 'not of the laws but of men'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because the jurors misapplied human judgment, whereas escaping would attack the constitutional rule of law itself."
+            },
+            {
+              "key": "B",
+              "text": "Because Crito wrote the verdict himself."
+            },
+            {
+              "key": "C",
+              "text": "Because Athens had no written statutes."
+            },
+            {
+              "key": "D",
+              "text": "Because exile was illegal in Greece."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Socrates separates corrupt execution by human judges from the binding authority of the civic legal framework.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What ethical principle does Crito ask Socrates to violate by fleeing?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Never return evil for evil or break sacred covenants for self-preservation."
+            },
+            {
+              "key": "B",
+              "text": "Always bribe prison guards to gain freedom."
+            },
+            {
+              "key": "C",
+              "text": "Never speak to friends before dawn."
+            },
+            {
+              "key": "D",
+              "text": "Prioritize wealth above civic honor."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Escaping returns injury for injury and breaks the social agreement Socrates accepted across seventy years in Athens.",
+          "sourceRef": "Paragraphs 1-2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What does the simile 'like the sound of the flute in the ears of the mystic' convey?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Reason and moral conscience take on compelling, almost musical authority drowning out fear."
+            },
+            {
+              "key": "B",
+              "text": "Socrates is hallucinating from hunger."
+            },
+            {
+              "key": "C",
+              "text": "Crito is playing music outside the cell."
+            },
+            {
+              "key": "D",
+              "text": "Athens banned philosophy festivals."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Plato closes dialectical proof with an acoustic metaphor showing moral conviction captivating the soul.",
+          "sourceRef": "Dialogue"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 17,
+      "dateBJT": "2026-12-17",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "19th-Century American",
+      "genreLabel": "Political Essay",
+      "author": "Henry David Thoreau",
+      "workTitle": "Civil Disobedience",
+      "excerptLabel": "Imprisonment, Conscience & the Enlightened State",
+      "year": "1849",
+      "sourceLabel": "Wikisource — Civil Disobedience (1946 Reprint)",
+      "sourceURL": "https://en.wikisource.org/wiki/Page:Thoreau_-_Civil_Disobedience.pdf/23",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Jailed overnight in Concord in 1846 for refusing to pay a poll tax that funded slavery and the Mexican-American War, Thoreau reflects on why prison bars cannot touch a free mind.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "I saw that, if there was a wall of stone between me and my townsmen, there was a still more difficult one to climb or break through, before they could get to be as free as I was. I did not for a moment feel confined, and the walls seemed a great waste of stone and mortar."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "I could not but smile to see how industriously they locked the door on my meditations, which followed them out again without let or hindrance, and they were really all that was dangerous. As they could not reach me, they had resolved to punish my body; just as boys, if they cannot come at some person against whom they have a spite, will abuse his dog. I saw that the State was half-witted, that it was timid as a lone woman with her silver spoons, and that it did not know its friends from its foes, and I lost all my remaining respect for it, and pitied it."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "There will never be a really free and enlightened State, until the State comes to recognize the individual as a higher and independent power, from which all its own power and authority are derived, and treats him accordingly."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Direct Moral Resistance",
+          "body": "Published in 1849 as 'Resistance to Civil Government,' Thoreau's essay later inspired Mahatma Gandhi and Martin Luther King Jr. to anchor nonviolent resistance in individual conscience."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Confined",
+          "partOfSpeech": "adj.",
+          "definition": "Restricted or shut in within narrow boundaries.",
+          "mastered": false,
+          "dayNumber": 17
+        },
+        {
+          "word": "Industriously",
+          "partOfSpeech": "adv.",
+          "definition": "With busy, earnest diligence.",
+          "mastered": false,
+          "dayNumber": 17
+        },
+        {
+          "word": "Hindrance",
+          "partOfSpeech": "n.",
+          "definition": "An obstacle that delays, blocks, or impedes action.",
+          "mastered": false,
+          "dayNumber": 17
+        },
+        {
+          "word": "Timid",
+          "partOfSpeech": "adj.",
+          "definition": "Easily frightened; lacking courage or moral steadiness.",
+          "mastered": false,
+          "dayNumber": 17
+        },
+        {
+          "word": "Derived",
+          "partOfSpeech": "v.",
+          "definition": "Obtained or rooted in an earlier source.",
+          "mastered": false,
+          "dayNumber": 17
+        }
+      ],
+      "openQuestion": "Set Plato's Crito beside Thoreau's Civil Disobedience: where do Socrates and Thoreau disagree on when a citizen owes allegiance to the State?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why did prison feel like 'a great waste of stone and mortar' to Thoreau?",
+          "options": [
+            {
+              "key": "A",
+              "text": "The lock on his cell door was broken."
+            },
+            {
+              "key": "B",
+              "text": "Coercion can detain only the physical body while leaving conscience and thought free—and his unfree townsmen lived behind mental walls."
+            },
+            {
+              "key": "C",
+              "text": "He stayed only ten minutes."
+            },
+            {
+              "key": "D",
+              "text": "Jailers invited him to lecture in town hall."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Thoreau inverts captivity: conforming citizens carry invisible walls inside them, while the jailed dissident remains free.",
+          "sourceRef": "Paragraphs 1-2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What inversion occurs in the closing definition of an 'enlightened State'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Citizens become servants of distant monarchs."
+            },
+            {
+              "key": "B",
+              "text": "The individual is recognized as the source from which all state legitimacy flows, not merely its obedient subject."
+            },
+            {
+              "key": "C",
+              "text": "Governments abolish all courts."
+            },
+            {
+              "key": "D",
+              "text": "Taxes are raised solely on scholars."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Contra Creon—and sharpening beyond Crito—Thoreau places sovereign authority in the conscientious individual.",
+          "sourceRef": "Paragraph 3"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What rhetorical effect comes from comparing the state to 'boys' abusing a dog and 'a lone woman with her silver spoons'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Comic satire shrinking vast institutional coercion down to petty insecurity."
+            },
+            {
+              "key": "B",
+              "text": "Tragic awe before imperial majesty."
+            },
+            {
+              "key": "C",
+              "text": "Legalistic proof citing Massachusetts statutes."
+            },
+            {
+              "key": "D",
+              "text": "Sentimental nostalgia for childhood."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Diminiutive similes strip the state of grandeur, turning awe into pity.",
+          "sourceRef": "Paragraph 2"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 18,
+      "dateBJT": "2026-12-18",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "American Renaissance",
+      "genreLabel": "Short Fiction",
+      "author": "Herman Melville",
+      "workTitle": "Bartleby, the Scrivener",
+      "excerptLabel": "Epilogue — The Dead Letter Office",
+      "year": "1853",
+      "sourceLabel": "Wikisource — Putnam's Monthly Vol. 2",
+      "sourceURL": "https://en.wikisource.org/wiki/Putnam%27s_Monthly/Volume_2/Bartleby,_the_Scrivener_(Part_2)",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": true,
+      "excerptContext": "After Bartleby—a Wall Street legal copyist who quietly meets every demand with 'I would prefer not to'—dies in prison, the baffled narrator recalls a strange rumor about Bartleby's former post.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "The report was this: that Bartleby had been a subordinate clerk in the Dead Letter Office at Washington, from which he had been suddenly removed by a change in the administration. When I think over this rumor, I cannot adequately express the emotions which seize me."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Dead letters! does it not sound like dead men? Conceive a man by nature and misfortune prone to a pallid hopelessness, can any business seem more fitted to heighten it than that of continually handling these dead letters, and assorting them for the flames? For by the cart-load they are annually burned. Sometimes from out the folded paper the pale clerk takes a ring:—the finger it was meant for, perhaps, moulders in the grave; a bank-note sent in swiftest charity:—he whom it would relieve, nor eats nor hungers any more; pardon for those who died despairing; hope for those who died unhoping; good tidings for those who died stifled by unrelieved calamities. On errands of life, these letters speed to death."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Ah Bartleby! Ah humanity!"
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Wall Street Parable",
+          "body": "Subtitled 'A Story of Wall-Street,' Melville's 1853 tale probes whether utilitarian charity or legal efficiency can comprehend silent human grief."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Subordinate",
+          "partOfSpeech": "adj.",
+          "definition": "Lower in rank or subject to another's authority.",
+          "mastered": false,
+          "dayNumber": 18
+        },
+        {
+          "word": "Pallid",
+          "partOfSpeech": "adj.",
+          "definition": "Pale, drained of color and vitality.",
+          "mastered": false,
+          "dayNumber": 18
+        },
+        {
+          "word": "Assorting",
+          "partOfSpeech": "v.",
+          "definition": "Sorting and arranging items methodically by kind.",
+          "mastered": false,
+          "dayNumber": 18
+        },
+        {
+          "word": "Moulders",
+          "partOfSpeech": "v.",
+          "definition": "Slowly decays into dust.",
+          "mastered": false,
+          "dayNumber": 18
+        },
+        {
+          "word": "Calamities",
+          "partOfSpeech": "n.",
+          "definition": "Grievous disasters bringing widespread sorrow or ruin.",
+          "mastered": false,
+          "dayNumber": 18
+        }
+      ],
+      "openQuestion": "Does the Dead Letter Office rumor truly 'explain' Bartleby, or does the final cry 'Ah Bartleby! Ah humanity!' confess that suffering exceeds every neat explanation?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does sorting dead letters for the flames deepen 'pallid hopelessness'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "The letters carried late mercy, love, and aid that always arrived after the recipient had already perished."
+            },
+            {
+              "key": "B",
+              "text": "The pay in Washington was too low."
+            },
+            {
+              "key": "C",
+              "text": "Ink smudges ruined the clerk's handwriting."
+            },
+            {
+              "key": "D",
+              "text": "Customers complained at the counter daily."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Each undelivered ring, bank-note, and pardon dramatizes mercy arriving too late—humanity missing its saving connection.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does 'Dead letters! does it not sound like dead men?' establish the epilogue's central figure?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Through acoustic wordplay turning bureaucratic mail into an emblem of forgotten human lives."
+            },
+            {
+              "key": "B",
+              "text": "Through legal citation of postal regulations."
+            },
+            {
+              "key": "C",
+              "text": "Through comedic banter among clerks."
+            },
+            {
+              "key": "D",
+              "text": "Through historical dates of election cycles."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Punning on 'dead' turns lost correspondence into a mirror for isolated souls within modern bureaucracy.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What happens in the final two-phrase line 'Ah Bartleby! Ah humanity!'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "A triumphant political slogan"
+            },
+            {
+              "key": "B",
+              "text": "Apostrophe widening grief for one quiet clerk into mourning for the whole human condition"
+            },
+            {
+              "key": "C",
+              "text": "An abrupt legal verdict"
+            },
+            {
+              "key": "D",
+              "text": "Relief that the lawyer escaped blame"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Parallel apostrophe equates Bartleby's irreconcilable solitude with all shared human vulnerability.",
+          "sourceRef": "Paragraph 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 19,
+      "dateBJT": "2026-12-19",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "19th-Century Abolitionism",
+      "genreLabel": "Oratory",
+      "author": "Frederick Douglass",
+      "workTitle": "What to the Slave Is the Fourth of July?",
+      "excerptLabel": "Corinthian Hall Oration (Rochester, July 5, 1852)",
+      "year": "1852",
+      "sourceLabel": "Wikisource — Corinthian Hall Oration",
+      "sourceURL": "https://en.wikisource.org/wiki/Page:Oration_delivered_in_Corinthian_Hall,_Rochester.djvu/22",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Invited to deliver a holiday address by the Rochester Ladies' Anti-Slavery Society, formerly enslaved abolitionist Frederick Douglass pivots from polite praise of the Founders to indict national hypocrisy.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "For it is not light that is needed, but fire; it is not the gentle shower, but thunder. We need the storm, the whirlwind, and the earthquake. The feeling of the nation must be quickened; the conscience of the nation must be roused; the propriety of the nation must be startled; the hypocrisy of the nation must be exposed; and its crimes against God and man must be proclaimed and denounced."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "What, to the American slave, is your 4th of July? I answer; a day that reveals to him, more than all other days in the year, the gross injustice and cruelty to which he is the constant victim. To him, your celebration is a sham; your boasted liberty, an unholy license; your national greatness, swelling vanity; your sounds of rejoicing are empty and heartless; your denunciations of tyrants, brass fronted impudence; your shouts of liberty and equality, hollow mockery; your prayers and hymns, your sermons and thanksgivings, with all your religious parade, and solemnity, are, to him, mere bombast, fraud, deception, impiety, and hypocrisy—a thin veil to cover up crimes which would disgrace a nation of savages."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Prophetic Rhetoric",
+          "body": "Delivered on July 5, 1852, Douglass's speech remains one of the sharpest rhetorical indictments in English prose—forcing comfort-loving listeners to confront freedom from the perspective of the excluded."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Propriety",
+          "partOfSpeech": "n.",
+          "definition": "Conventional polite decorum used to keep uncomfortable truths quiet.",
+          "mastered": false,
+          "dayNumber": 19
+        },
+        {
+          "word": "Hypocrisy",
+          "partOfSpeech": "n.",
+          "definition": "Professing noble virtues while practicing the exact opposite.",
+          "mastered": false,
+          "dayNumber": 19
+        },
+        {
+          "word": "Sham",
+          "partOfSpeech": "n.",
+          "definition": "A hollow pretense pretending to be genuine.",
+          "mastered": false,
+          "dayNumber": 19
+        },
+        {
+          "word": "Impudence",
+          "partOfSpeech": "n.",
+          "definition": "Shameless, brazen arrogance without moral embarrassment.",
+          "mastered": false,
+          "dayNumber": 19
+        },
+        {
+          "word": "Bombast",
+          "partOfSpeech": "n.",
+          "definition": "Inflated, high-sounding speech masking moral emptiness.",
+          "mastered": false,
+          "dayNumber": 19
+        }
+      ],
+      "openQuestion": "Why does Douglass say 'it is not light that is needed, but fire'—when does cool rational argument fall short of awakening moral conscience?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Douglass declare 'it is not light that is needed, but fire'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because the audience lacked books on history"
+            },
+            {
+              "key": "B",
+              "text": "Because listeners already knew slavery's facts intellectually; polite 'light' lacked the scorching moral urgency to shock a numb conscience"
+            },
+            {
+              "key": "C",
+              "text": "Because it was winter in Rochester"
+            },
+            {
+              "key": "D",
+              "text": "Because he rejected reasoned debate entirely"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Intellectual clarity alone cannot break entrenched self-deception; moral urgency requires 'storm, whirlwind, and earthquake.'",
+          "sourceRef": "Paragraph 1"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does Douglass use pronoun shift in 'What, to the American slave, is YOUR 4th of July?'",
+          "options": [
+            {
+              "key": "A",
+              "text": "Saying 'your' separates excluded enslaved people from the audience's self-congratulatory 'we.'"
+            },
+            {
+              "key": "B",
+              "text": "It praises foreign monarchs."
+            },
+            {
+              "key": "C",
+              "text": "It signals confusion over dates."
+            },
+            {
+              "key": "D",
+              "text": "It excuses listeners from civic duty."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Moving from 'our fathers' earlier in the speech to 'your 4th of July' makes the listeners' complicity unavoidable.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Which stylistic device drives the escalating catalog in paragraph 2 ('To him, your celebration is a sham...')?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Accumulation / anaphora stripping one patriotic boast after another of moral disguise"
+            },
+            {
+              "key": "B",
+              "text": "Understatement and litotes"
+            },
+            {
+              "key": "C",
+              "text": "Comic pastoral digression"
+            },
+            {
+              "key": "D",
+              "text": "Past-tense memoir"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Relentless parallel clauses rip away every 'thin veil' of empty liberty rhetoric.",
+          "sourceRef": "Paragraph 2"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 20,
+      "dateBJT": "2026-12-20",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "Victorian Liberalism",
+      "genreLabel": "Political Philosophy",
+      "author": "John Stuart Mill",
+      "workTitle": "On Liberty",
+      "excerptLabel": "Chapter II — Of the Liberty of Thought and Discussion",
+      "year": "1859",
+      "sourceLabel": "Wikisource — On Liberty (Chapter 2)",
+      "sourceURL": "https://en.wikisource.org/wiki/On_Liberty/Chapter_2",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "In Chapter II of On Liberty, John Stuart Mill turns from monarchies to democratic public opinion itself, asking why a majority—even ninety-nine percent of humanity—has no moral license to silence one dissenter.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "If all mankind minus one, were of one opinion, and only one person were of the contrary opinion, mankind would be no more justified in silencing that one person, than he, if he had the power, would be justified in silencing mankind. Were an opinion a personal possession of no value except to the owner; if to be obstructed in the enjoyment of it were simply a private injury, it would make some difference whether the injury was inflicted only on a few persons or on many. But the peculiar evil of silencing the expression of an opinion is, that it is robbing the human race; posterity as well as the existing generation; those who dissent from the opinion, still more than those who hold it. If the opinion is right, they are deprived of the opportunity of exchanging error for truth: if wrong, they lose, what is almost as great a benefit, the clearer perception and livelier impression of truth, produced by its collision with error."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "First: the opinion which it is attempted to suppress by authority may possibly be true. Those who desire to suppress it, of course deny its truth; but they are not infallible. They have no authority to decide the question for all mankind, and exclude every other person from the means of judging. To refuse a hearing to an opinion, because they are sure that it is false, is to assume that their certainty is the same thing as absolute certainty. All silencing of discussion is an assumption of infallibility."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Why Dissent Serves the Truth",
+          "body": "Co-conceived with Harriet Taylor Mill and published in 1859, On Liberty argues that truth decays into 'dead dogma' unless continually tested in open clash with opposing minds."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Contrary",
+          "partOfSpeech": "adj.",
+          "definition": "Opposed in claim, direction, or judgment.",
+          "mastered": false,
+          "dayNumber": 20
+        },
+        {
+          "word": "Posterity",
+          "partOfSpeech": "n.",
+          "definition": "All future generations yet to come.",
+          "mastered": false,
+          "dayNumber": 20
+        },
+        {
+          "word": "Dissent",
+          "partOfSpeech": "v.",
+          "definition": "To differ openly in belief or judgment from a prevailing consensus.",
+          "mastered": false,
+          "dayNumber": 20
+        },
+        {
+          "word": "Collision",
+          "partOfSpeech": "n.",
+          "definition": "A forceful intellectual clash or encounter between opposing claims.",
+          "mastered": false,
+          "dayNumber": 20
+        },
+        {
+          "word": "Infallibility",
+          "partOfSpeech": "n.",
+          "definition": "Total immunity from making mistakes or misjudgments.",
+          "mastered": false,
+          "dayNumber": 20
+        }
+      ],
+      "openQuestion": "Does Mill's argument mean every false opinion is equally valuable, or why does he insist truth itself weakens without active 'collision with error'?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Mill argue censorship harms the holders of the majority opinion 'still more than those who hold' the minority view?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because the majority lose either the chance to correct an error or the sharp, living grasp of why their truth is true."
+            },
+            {
+              "key": "B",
+              "text": "Because censorship raises printing costs."
+            },
+            {
+              "key": "C",
+              "text": "Because minority views are always factually correct."
+            },
+            {
+              "key": "D",
+              "text": "Because public debate always ends in consensus."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Unchallenged truth withers into passive slogan; collision forces even true thinkers to know their grounds.",
+          "sourceRef": "Paragraph 1"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What fallacy does Mill expose in 'All silencing of discussion is an assumption of infallibility'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Mistaking subjective certainty ('we feel sure') for objective impossibility of error."
+            },
+            {
+              "key": "B",
+              "text": "Appealing to ancient poetry in modern politics."
+            },
+            {
+              "key": "C",
+              "text": "Confusing legal liberty with wealth."
+            },
+            {
+              "key": "D",
+              "text": "Ignoring future technology."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Every age has felt sure of falsehoods later generations discarded; banning debate freezes that blind spot.",
+          "sourceRef": "Paragraph 2"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Notice Mill's balanced two-branch dilemma ('If the opinion is right... if wrong...'). Why is that structure persuasive?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It forecloses the censor's escape route by proving suppression harmful under BOTH possible cases."
+            },
+            {
+              "key": "B",
+              "text": "It appeals purely to pity."
+            },
+            {
+              "key": "C",
+              "text": "It avoids taking any moral stance."
+            },
+            {
+              "key": "D",
+              "text": "It rejects science and philosophy."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Exhaustive dilemma leaves censorship indefensible regardless of whether the suppressed view is true or false.",
+          "sourceRef": "Paragraph 1"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 21,
+      "dateBJT": "2026-12-21",
+      "unitNumber": 3,
+      "unitTheme": "Unit 3: Justice, Law & Conscience",
+      "eraLabel": "Victorian Poetry",
+      "genreLabel": "Dramatic Lyric",
+      "author": "Matthew Arnold",
+      "workTitle": "Dover Beach",
+      "excerptLabel": "Complete Poem + Unit 3 Review",
+      "year": "1867",
+      "sourceLabel": "Wikisource — Poetical Works of Matthew Arnold",
+      "sourceURL": "https://en.wikisource.org/wiki/The_poetical_works_of_Matthew_Arnold/Dover_Beach",
+      "estimatedMinutes": "6-8 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "The sea is calm to-night.",
+            "The tide is full, the moon lies fair",
+            "Upon the straits; on the French coast, the light",
+            "Gleams and is gone; the cliffs of England stand,",
+            "Glimmering and vast, out in the tranquil bay.",
+            "Come to the window, sweet is the night-air!",
+            "Only, from the long line of spray",
+            "Where the sea meets the moon-blanched sand,",
+            "Listen! you hear the grating roar",
+            "Of pebbles which the waves draw back, and fling,",
+            "At their return, up the high strand,",
+            "Begin and cease, and then again begin,",
+            "With tremulous cadence slow, and bring",
+            "The eternal note of sadness in."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Sophocles long ago",
+            "Heard it on the Ægean, and it brought",
+            "Into his mind the turbid ebb and flow",
+            "Of human misery: we",
+            "Find also in the sound a thought,",
+            "Hearing it by this distant northern sea."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "The sea of faith",
+            "Was once, too, at the full, and round earth's shore",
+            "Lay like the folds of a bright girdle furled.",
+            "But now I only hear",
+            "Its melancholy, long, withdrawing roar,",
+            "Retreating, to the breath",
+            "Of the night-wind, down the vast edges drear",
+            "And naked shingles of the world."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Ah, love, let us be true",
+            "To one another! for the world, which seems",
+            "To lie before us like a land of dreams,",
+            "So various, so beautiful, so new,",
+            "Hath really neither joy, nor love, nor light,",
+            "Nor certitude, nor peace, nor help for pain;",
+            "And we are here as on a darkling plain",
+            "Swept with confused alarms of struggle and flight,",
+            "Where ignorant armies clash by night."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Victorian Crisis of Certitude",
+          "body": "Calling directly back to Day 15's Sophocles on the Aegean, Matthew Arnold gazes across the English Channel to confront a modern world stripped of unquestioned religious certitude, anchoring meaning in personal fidelity."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Cadence",
+          "partOfSpeech": "n.",
+          "definition": "A rhythmic rise and fall in sound or speech.",
+          "mastered": false,
+          "dayNumber": 21
+        },
+        {
+          "word": "Turbid",
+          "partOfSpeech": "adj.",
+          "definition": "Darkened, stirred up, and troubled like muddy water.",
+          "mastered": false,
+          "dayNumber": 21
+        },
+        {
+          "word": "Certitude",
+          "partOfSpeech": "n.",
+          "definition": "Unshakeable inner assurance free from doubt.",
+          "mastered": false,
+          "dayNumber": 21
+        },
+        {
+          "word": "Darkling",
+          "partOfSpeech": "adj.",
+          "definition": "Lying in deepening darkness or obscurity.",
+          "mastered": false,
+          "dayNumber": 21
+        },
+        {
+          "word": "Clashing",
+          "partOfSpeech": "v.",
+          "definition": "Colliding blindly in noisy, violent confusion (from 'clash').",
+          "mastered": false,
+          "dayNumber": 21
+        }
+      ],
+      "openQuestion": "When institutional faith and public consensus recede—leaving 'a darkling plain'—is personal fidelity ('let us be true to one another') enough, or does justice still require public courage?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Arnold invoke 'Sophocles long ago / Heard it on the Ægean' in Stanza 2?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To connect Victorian doubt across 2,300 years with tragic Greek awareness of human sorrow and shifting tides."
+            },
+            {
+              "key": "B",
+              "text": "To argue ancient ships were faster."
+            },
+            {
+              "key": "C",
+              "text": "To criticize French lighthouses."
+            },
+            {
+              "key": "D",
+              "text": "To celebrate military conquest."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "The shared rhythm of sea pebbles links Day 15's Sophocles to Arnold's Victorian dusk as one continuous human meditation.",
+          "sourceRef": "Stanza 2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Notice the hinge at line 7 ('Only, from the long line of spray'). What shift does it mark?",
+          "options": [
+            {
+              "key": "A",
+              "text": "A move from luminous visual calm ('fair', 'tranquil') to the harsh acoustic undertow ('grating roar') of sorrow."
+            },
+            {
+              "key": "B",
+              "text": "Dawn breaking over London."
+            },
+            {
+              "key": "C",
+              "text": "A humorous misunderstanding between travelers."
+            },
+            {
+              "key": "D",
+              "text": "Arrival of a rescue ship."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Sight soothes while sound unsettles—listening uncovers what moonlight hides.",
+          "sourceRef": "Stanza 1"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Across Unit 3, how do Sophocles, Plato, Thoreau, Douglass, Mill, and Arnold trace the burden of conscience?",
+          "options": [
+            {
+              "key": "A",
+              "text": "From Antigone and Socrates testing unjust decrees against eternal principles to Thoreau, Douglass, and Mill defending dissent and Arnold seeking personal truth amidst historic turmoil."
+            },
+            {
+              "key": "B",
+              "text": "All six authors conclude citizens should silently obey whatever law exists."
+            },
+            {
+              "key": "C",
+              "text": "All six write exclusively in Victorian rhyme."
+            },
+            {
+              "key": "D",
+              "text": "None discuss public injustice."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Unit 3 traces conscience debating law, speech, slavery, and lost certitude across eras.",
+          "sourceRef": "Unit 3 Synthesis"
+        }
+      ],
+      "unitSynthesis": {
+        "unitNumber": 3,
+        "unitTheme": "Unit 3: Justice, Law & Conscience",
+        "synthesisHeadline": "Week 3 Review: When Conscience Collides with Law",
+        "intellectualSynthesis": [
+          "Antigone and Plato's Crito establish the foundational dilemma of civic ethics: Antigone defies a tyrant's decree for unwritten sacred kinship, whereas Socrates refuses escape to avoid destroying Athens' legal covenant.",
+          "Modern voices sharpen the cost of neutrality: Thoreau claims an unfree state must answer to individual conscience, Melville's Dead Letter clerk personifies forgotten mercy inside bureaucracy, Douglass scorches polite hypocrisy, Mill defends the lone dissenter, and Arnold anchors faith in human fidelity."
+        ],
+        "crossEraConnections": [
+          "Antiquity (Sophocles -> Plato): Public decree vs. unwritten duty and constitutional covenant.",
+          "19th-Century Reform & Doubt (Thoreau, Melville, Douglass, Mill -> Arnold): Conscience, free speech, and personal loyalty amidst 'ignorant armies.'"
+        ]
+      },
+      "completed": false
+    },
+    {
+      "dayNumber": 22,
+      "dateBJT": "2026-12-22",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "Classical Antiquity",
+      "genreLabel": "Stoic Meditations",
+      "author": "Marcus Aurelius",
+      "workTitle": "Meditations",
+      "excerptLabel": "Book IV, Sections 3, 43 & 49 (The Inner Retreat & Flowing Time)",
+      "year": "c. 175 CE (tr. George Long)",
+      "translator": "George Long",
+      "sourceLabel": "Wikisource — Meditations (George Long)",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Thoughts_of_the_Emperor_Marcus_Aurelius_Antoninus/Book_IV",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": true,
+      "excerptContext": "Writing private philosophical notes to himself at night along the Roman frontier, Emperor Marcus Aurelius reminds his restless mind that peace lies not in distant travel, but in mastering inward judgment amid fleeting time.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Men seek retreats for themselves, houses in the country, sea-shores, and mountains; and thou too art wont to desire such things very much. But this is altogether a mark of the most common sort of men, for it is in thy power whenever thou shalt choose to retire into thyself. For nowhere either with more quiet or more freedom from trouble does a man retire than into his own soul, particularly when he has within him such thoughts that by looking into them he is immediately in perfect tranquillity; and I affirm that tranquillity is nothing else than the good ordering of the mind."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "The universe is transformation: life is opinion."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Time is like a river made up of the events which happen, and a violent stream; for as soon as a thing has been seen, it is carried away, and another comes in its place, and this will be carried away too."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "Be like the promontory against which the waves continually break, but it stands firm and tames the fury of the water around it."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Stoic Private Journal",
+          "body": "Never intended for publication, Ta eis heauton ('Things to Himself') captures a ruler rehearsing equanimity in the face of plague, war, and mortality."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Tranquillity",
+          "partOfSpeech": "n.",
+          "definition": "Unruffled calm born of a well-ordered mind.",
+          "mastered": false,
+          "dayNumber": 22
+        },
+        {
+          "word": "Transformation",
+          "partOfSpeech": "n.",
+          "definition": "Continuous alteration of forms across time.",
+          "mastered": false,
+          "dayNumber": 22
+        },
+        {
+          "word": "Promontory",
+          "partOfSpeech": "n.",
+          "definition": "A high point of solid land jutting boldly out into rough sea.",
+          "mastered": false,
+          "dayNumber": 22
+        },
+        {
+          "word": "Fury",
+          "partOfSpeech": "n.",
+          "definition": "Wild, relentless violence or raging force.",
+          "mastered": false,
+          "dayNumber": 22
+        },
+        {
+          "word": "Affirm",
+          "partOfSpeech": "v.",
+          "definition": "To declare firmly as a settled principle.",
+          "mastered": false,
+          "dayNumber": 22
+        }
+      ],
+      "openQuestion": "Does 'life is opinion' liberate us from anxious dread, or can Stoic detachment ever minimize real grief that deserves mourning?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Marcus Aurelius critique escaping to mountains or sea-shores for peace?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because true stillness is an inner 'good ordering of the mind' accessible anywhere rather than geographic distance."
+            },
+            {
+              "key": "B",
+              "text": "Because mountains have bad weather."
+            },
+            {
+              "key": "C",
+              "text": "Because Roman law forbade travel."
+            },
+            {
+              "key": "D",
+              "text": "Because cities are always quieter than forests."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "External scenery cannot heal a disordered mind; inner retreat works instantaneously in any setting.",
+          "sourceRef": "Section 3"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What contrast links the 'river' of Section 43 and the 'promontory' of Section 49?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Outer events rush ceaselessly past like floodwater, while principled judgment stands unshaken like coastal rock."
+            },
+            {
+              "key": "B",
+              "text": "Both describe agricultural irrigation."
+            },
+            {
+              "key": "C",
+              "text": "Rocks decay faster than rivers."
+            },
+            {
+              "key": "D",
+              "text": "Water triumphs over willpower."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Pairing fluid impermanence (river) with grounded steadiness (promontory) defines Stoic fortitude.",
+          "sourceRef": "Sections 43 & 49"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Notice the crisp compression of 'The universe is transformation: life is opinion.' What does the colon accomplish?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It marks a list of historical emperors."
+            },
+            {
+              "key": "B",
+              "text": "It balances cosmic physics (constant change) against human freedom (how we judge change)."
+            },
+            {
+              "key": "C",
+              "text": "It dismisses philosophy as guesswork."
+            },
+            {
+              "key": "D",
+              "text": "It begins a dramatic dialogue."
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Symmetric aphorism places objective flux on the left and subjective interpretation on the right.",
+          "sourceRef": "Section 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 23,
+      "dateBJT": "2026-12-23",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "Metaphysical Poetry",
+      "genreLabel": "Holy Sonnet",
+      "author": "John Donne",
+      "workTitle": "Holy Sonnet X — Death be not proud",
+      "excerptLabel": "Complete 14-Line Sonnet (1633)",
+      "year": "1633",
+      "sourceLabel": "Wikisource — Holy Sonnets (1633)",
+      "sourceURL": "https://en.wikisource.org/wiki/Holy_Sonnets/Holy_Sonnet_10",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "Death be not proud, though some have callèd thee",
+            "Mighty and dreadfull, for, thou art not so,",
+            "For, those, whom thou think'st, thou dost overthrow,",
+            "Die not, poore death, nor yet canst thou kill me."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "From rest and sleepe, which but thy pictures bee,",
+            "Much pleasure, then from thee, much more must flow,",
+            "And soonest our best men with thee doe goe,",
+            "Rest of their bones, and soules deliverie."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Thou art slave to Fate, Chance, kings, and desperate men,",
+            "And dost with poyson, warre, and sicknesse dwell,",
+            "And poppie, or charmes can make us sleepe as well,",
+            "And better than thy stroake; why swell'st thou then;"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "One short sleepe past, wee wake eternally,",
+            "And death shall be no more, death, thou shalt die."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Defiant Apostrophe",
+          "body": "John Donne opens his celebrated Holy Sonnet not with fearful prayer, but with courtroom cross-examination—addressing Death to his face as a boastful fraud."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Overthrow",
+          "partOfSpeech": "v.",
+          "definition": "To conquer, topple, or bring into utter ruin.",
+          "mastered": false,
+          "dayNumber": 23
+        },
+        {
+          "word": "Pictures",
+          "partOfSpeech": "n.",
+          "definition": "Faint images or likenesses reflecting a deeper original.",
+          "mastered": false,
+          "dayNumber": 23
+        },
+        {
+          "word": "Deliverie",
+          "partOfSpeech": "n.",
+          "definition": "Archaic spelling of delivery: release, liberation, and setting free.",
+          "mastered": false,
+          "dayNumber": 23
+        },
+        {
+          "word": "Swell'st",
+          "partOfSpeech": "v.",
+          "definition": "Puff up with unearned arrogance or pride.",
+          "mastered": false,
+          "dayNumber": 23
+        },
+        {
+          "word": "Eternally",
+          "partOfSpeech": "adv.",
+          "definition": "Beyond temporal decay; enduring without end.",
+          "mastered": false,
+          "dayNumber": 23
+        }
+      ],
+      "openQuestion": "Does mocking Death as a 'slave to Fate, Chance, kings, and desperate men' genuinely strip Death of power, or expose how fiercely the speaker has to argue against fear?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Donne call Death 'slave to Fate, Chance, kings, and desperate men'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To strip Death of sovereignty by showing it does not choose its victims—it merely obeys luck, rulers, war, and sickness."
+            },
+            {
+              "key": "B",
+              "text": "To praise royal tyrants."
+            },
+            {
+              "key": "C",
+              "text": "To claim medicine prevents aging."
+            },
+            {
+              "key": "D",
+              "text": "To compare poets to kings."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "A servant summoned by Fate and poison cannot boast as an independent conqueror.",
+          "sourceRef": "Stanza 3"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does the rhyme and closing paradox work in 'And death shall be no more, death, thou shalt die'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Epigrammatic paradox turns Death's own signature verb ('die') back upon Death in eternal waking."
+            },
+            {
+              "key": "B",
+              "text": "It admits total defeat before time."
+            },
+            {
+              "key": "C",
+              "text": "It switches the poem from English into Latin."
+            },
+            {
+              "key": "D",
+              "text": "It asks physicians for a cure."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "The English sonnet's closing couplet delivers a crisp, triumphant reversal.",
+          "sourceRef": "Couplet"
+        },
+        {
+          "id": "Q3",
+          "prompt": "If 'rest and sleepe' are faint 'pictures' of Death bringing pleasure, what argument follows in Stanza 2?",
+          "options": [
+            {
+              "key": "A",
+              "text": "An a fortiori argument: if a mere shadow of death refreshes us, the reality grants the soul deeper liberation."
+            },
+            {
+              "key": "B",
+              "text": "Insomnia is superior to sleep."
+            },
+            {
+              "key": "C",
+              "text": "Poppies are deadlier than war."
+            },
+            {
+              "key": "D",
+              "text": "Only weary kings need rest."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Donne reasons from the lesser comfort (sleep) to the greater peace (awakening beyond mortality).",
+          "sourceRef": "Stanza 2"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 24,
+      "dateBJT": "2026-12-24",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "Romanticism",
+      "genreLabel": "Romantic Ode",
+      "author": "John Keats",
+      "workTitle": "Ode on a Grecian Urn",
+      "excerptLabel": "Stanzas 1, 2 & 5 (Silent Form vs. Slow Time)",
+      "year": "1820",
+      "sourceLabel": "Wikisource — Keats: Poems Published in 1820",
+      "sourceURL": "https://en.wikisource.org/wiki/Keats;_poems_published_in_1820/Ode_on_a_Grecian_Urn",
+      "estimatedMinutes": "7-8 min",
+      "isExcerpt": true,
+      "excerptContext": "Gazing at an ancient carved marble vessel, Keats meditates in Stanzas 1, 2, and 5 on how silent art preserves youth forever while standing mysteriously aloof from mortal warmth.",
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "Thou still unravish'd bride of quietness,",
+            "Thou foster-child of silence and slow time,",
+            "Sylvan historian, who canst thus express",
+            "A flowery tale more sweetly than our rhyme:",
+            "What leaf-fring'd legend haunts about thy shape",
+            "Of deities or mortals, or of both,",
+            "In Tempe or the dales of Arcady?",
+            "What men or gods are these? What maidens loth?",
+            "What mad pursuit? What struggle to escape?",
+            "What pipes and timbrels? What wild ecstasy?"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Heard melodies are sweet, but those unheard",
+            "Are sweeter; therefore, ye soft pipes, play on;",
+            "Not to the sensual ear, but, more endear'd,",
+            "Pipe to the spirit ditties of no tone:",
+            "Fair youth, beneath the trees, thou canst not leave",
+            "Thy song, nor ever can those trees be bare;",
+            "Bold Lover, never, never canst thou kiss,",
+            "Though winning near the goal—yet, do not grieve;",
+            "She cannot fade, though thou hast not thy bliss,",
+            "For ever wilt thou love; and she be fair!"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "O Attic shape! Fair attitude! with brede",
+            "Of marble men and maidens overwrought,",
+            "With forest branches and the trodden weed;",
+            "Thou, silent form, dost tease us out of thought",
+            "As doth eternity: Cold Pastoral!",
+            "When old age shall this generation waste,",
+            "Thou shalt remain, in midst of other woe",
+            "Than ours, a friend to man, to whom thou say'st,",
+            "\"Beauty is truth, truth beauty,\"—that is all",
+            "Ye know on earth, and all ye need to know."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Negative Capability & Ekphrasis",
+          "body": "Written in May 1819 while Keats nursed mortal illness, this great ekphrastic ode wonders whether frozen beauty is a consolation or a 'Cold Pastoral' incapable of human breath."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Sylvan",
+          "partOfSpeech": "adj.",
+          "definition": "Pertaining to woodlands, forest trees, and rural groves.",
+          "mastered": false,
+          "dayNumber": 24
+        },
+        {
+          "word": "Sensual",
+          "partOfSpeech": "adj.",
+          "definition": "Belonging to physical bodily ears and senses, contrasted with spirit.",
+          "mastered": false,
+          "dayNumber": 24
+        },
+        {
+          "word": "Brede",
+          "partOfSpeech": "n.",
+          "definition": "Poetic term for woven or intricately interlaced ornamentation.",
+          "mastered": false,
+          "dayNumber": 24
+        },
+        {
+          "word": "Overwrought",
+          "partOfSpeech": "adj.",
+          "definition": "Worked finely across the entire carved surface.",
+          "mastered": false,
+          "dayNumber": 24
+        },
+        {
+          "word": "Pastoral",
+          "partOfSpeech": "n.",
+          "definition": "An idealized rural scene; here chilled into enduring marble ('Cold Pastoral!').",
+          "mastered": false,
+          "dayNumber": 24
+        }
+      ],
+      "openQuestion": "Why does Keats call the immortal urn both 'a friend to man' and a 'Cold Pastoral!'—what do we gain and what do we lose when art freezes a moment outside time?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Keats urge the carved 'Bold Lover' not to grieve even though he can never kiss his beloved?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because frozen in marble, his desire never decays and her beauty never fades with age."
+            },
+            {
+              "key": "B",
+              "text": "Because she does not exist on the urn."
+            },
+            {
+              "key": "C",
+              "text": "Because another figure wins the race."
+            },
+            {
+              "key": "D",
+              "text": "Because marble turns back into flesh."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Unfulfilled longing escapes mortal decay—permanence traded against consummation.",
+          "sourceRef": "Stanza 2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What paradoxical tension vibrates in calling the urn 'Cold Pastoral!'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Pastoral evokes warm living nature, yet carved stone stays lifeless and chilly even while outlasting human sorrow."
+            },
+            {
+              "key": "B",
+              "text": "The gallery windows were left open in winter."
+            },
+            {
+              "key": "C",
+              "text": "Keats disliked ancient Greek sculpture completely."
+            },
+            {
+              "key": "D",
+              "text": "Shepherds never lived in Attica."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "The oxymoronic exclamation captures both awe at timeless endurance and sorrow over stone lifelessness.",
+          "sourceRef": "Stanza 5"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Look at the word 'still' in line 1 ('Thou still unravish'd bride'). What rich ambiguity does it hold?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Simultaneously 'not yet broken by time' AND 'motionless/silent.'"
+            },
+            {
+              "key": "B",
+              "text": "Solely 'extremely loud.'"
+            },
+            {
+              "key": "C",
+              "text": "Purely a printer's error."
+            },
+            {
+              "key": "D",
+              "text": "Solely a verb meaning calm water."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Double meaning unites temporal preservation ('even now') with physical stillness.",
+          "sourceRef": "Stanza 1"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 25,
+      "dateBJT": "2026-12-25",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "19th-Century Russian Realism",
+      "genreLabel": "Novella Finale",
+      "author": "Leo Tolstoy",
+      "workTitle": "The Death of Ivan Ilych",
+      "excerptLabel": "Chapter XII — In Place of Death There Was Light",
+      "year": "1886 (tr. Louise & Aylmer Maude)",
+      "translator": "Louise & Aylmer Maude",
+      "sourceLabel": "Wikisource — The Death of Ivan Ilych XII",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Death_of_Ivan_Ilych/XII",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": true,
+      "excerptContext": "After days of agonizing terror facing his terminal illness, high-ranking judge Ivan Ilych glimpses his young son weeping by his bedside—and suddenly relinquishes fear through compassion.",
+      "textBlocks": [
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "He was sorry for them, he must act so as not to hurt them: release them and free himself from these sufferings. 'How good and how simple!' he thought. 'And the pain?' he asked himself. 'What has become of it? Where are you, pain?' He turned his attention to it. 'Yes, here it is. Well, what of it? Let the pain be.'"
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "'And death... where is it?' He sought his former accustomed fear of death and did not find it. 'Where is it? What death?' There was no fear because there was no death. In place of death there was light."
+          ]
+        },
+        {
+          "type": "prose_paragraph",
+          "lines": [
+            "'So that's what it is!' he suddenly exclaimed aloud. 'What joy!' To him all this happened in a single instant, and the meaning of that instant did not change. For those present his agony continued for another two hours. Something rattled in his throat, his emaciated body twitched, then the gasping and rattle became less and less frequent. 'It is finished!' said someone near him. He heard these words and repeated them in his soul. 'Death is finished,' he said to himself. 'It is no more!' He drew in a breath, stopped in the midst of a sigh, stretched out, and died."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Spiritual Realism",
+          "body": "Tolstoy contrasts clock time ('two hours' of physical agony witnessed by bystanders) against inner eternity ('a single instant' of compassionate release)."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Accustomed",
+          "partOfSpeech": "adj.",
+          "definition": "Habitual; long familiar through repeated experience.",
+          "mastered": false,
+          "dayNumber": 25
+        },
+        {
+          "word": "Instant",
+          "partOfSpeech": "n.",
+          "definition": "An indivisible point of time overflowing with decisive insight.",
+          "mastered": false,
+          "dayNumber": 25
+        },
+        {
+          "word": "Agony",
+          "partOfSpeech": "n.",
+          "definition": "Intense bodily or spiritual struggle and pain.",
+          "mastered": false,
+          "dayNumber": 25
+        },
+        {
+          "word": "Emaciated",
+          "partOfSpeech": "adj.",
+          "definition": "Wasted away in extreme thinness from prolonged illness.",
+          "mastered": false,
+          "dayNumber": 25
+        },
+        {
+          "word": "Midst",
+          "partOfSpeech": "n.",
+          "definition": "The very center or ongoing middle of an action.",
+          "mastered": false,
+          "dayNumber": 25
+        }
+      ],
+      "openQuestion": "Why does Ivan Ilych's terror of death evaporate the moment he stops fighting for himself and asks how to spare his family pain?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What transforms Ivan Ilych's panic before he speaks aloud?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Pity and love for his grieving family dissolve self-centered resistance to mortality."
+            },
+            {
+              "key": "B",
+              "text": "Doctors administer a miracle cure."
+            },
+            {
+              "key": "C",
+              "text": "He receives a judicial promotion."
+            },
+            {
+              "key": "D",
+              "text": "Physical pain disappears entirely before his insight."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Notice physical pain stays ('Yes, here it is. Well, what of it?'), yet dread vanishes once compassion replaces ego.",
+          "sourceRef": "Paragraphs 1-2"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Why does Tolstoy juxtapose 'a single instant' with 'two hours' in paragraph 3?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To highlight the gap between outward bodily dying (clock time) and inward spiritual clarity (timeless awareness)."
+            },
+            {
+              "key": "B",
+              "text": "Because the wall clock broke."
+            },
+            {
+              "key": "C",
+              "text": "To prove medical science failed."
+            },
+            {
+              "key": "D",
+              "text": "Because visitors kept checking train schedules."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "External observers see two hours of struggle; inwardly, meaning was already settled in an unchangeable instant.",
+          "sourceRef": "Paragraph 3"
+        },
+        {
+          "id": "Q3",
+          "prompt": "How does Ivan reinterpret the bystander's phrase 'It is finished!'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "He reverses 'life is over' into 'Death itself is finished—there is only light.'"
+            },
+            {
+              "key": "B",
+              "text": "He thinks his legal trial ended."
+            },
+            {
+              "key": "C",
+              "text": "He asks the servant to close the curtains."
+            },
+            {
+              "key": "D",
+              "text": "He disagrees that he is dying."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Echoing Donne's 'death, thou shalt die,' Ivan turns clinical finality into spiritual triumph.",
+          "sourceRef": "Paragraph 3"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 26,
+      "dateBJT": "2026-12-26",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "17th-Century English",
+      "genreLabel": "Petrarchan Sonnet",
+      "author": "John Milton",
+      "workTitle": "When I consider how my light is spent",
+      "excerptLabel": "Sonnet XVI — On His Blindness (Complete Poem)",
+      "year": "1673",
+      "sourceLabel": "Wikisource — Milton Sonnet XVI",
+      "sourceURL": "https://en.wikisource.org/wiki/Table-Talk/Volume_2/Essay_2",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "When I consider how my light is spent,",
+            "Ere half my days, in this dark world and wide,",
+            "And that one talent which is death to hide,",
+            "Lodged with me useless, though my soul more bent",
+            "To serve therewith my Maker, and present",
+            "My true account, lest he returning chide;",
+            "Doth God exact day-labour, light denied,",
+            "I fondly ask: But patience to prevent"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "That murmur, soon replies, God doth not need",
+            "Either man's work or his own gifts; who best",
+            "Bear his mild yoke, they serve him best; his state",
+            "Is kingly; thousands at his bidding speed,",
+            "And post o'er land and ocean without rest;",
+            "They also serve who only stand and wait."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Blindness & Patience",
+          "body": "Totally blind by age forty-three while serving the English Commonwealth, John Milton condensed crisis and consolation into a single Petrarchan sonnet whose turn (volta) breaks early mid-line 8."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Spent",
+          "partOfSpeech": "v.",
+          "definition": "Exhausted, used up, or extinguished.",
+          "mastered": false,
+          "dayNumber": 26
+        },
+        {
+          "word": "Chide",
+          "partOfSpeech": "v.",
+          "definition": "To rebuke or reproach sharply.",
+          "mastered": false,
+          "dayNumber": 26
+        },
+        {
+          "word": "Exact",
+          "partOfSpeech": "v.",
+          "definition": "To demand relentlessly as a strict debt or quota.",
+          "mastered": false,
+          "dayNumber": 26
+        },
+        {
+          "word": "Fondly",
+          "partOfSpeech": "adv.",
+          "definition": "Foolishly or naively (in Milton's 17th-century sense).",
+          "mastered": false,
+          "dayNumber": 26
+        },
+        {
+          "word": "Yoke",
+          "partOfSpeech": "n.",
+          "definition": "A disciplined burden or calling borne patiently in service.",
+          "mastered": false,
+          "dayNumber": 26
+        }
+      ],
+      "openQuestion": "Why is 'standing and waiting' harder than frantic action—and what does Patience rescue the speaker from believing about his worth?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "Why does Milton call his anxious question 'I fondly ask'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Looking back, he sees his protest ('Why expect blind labor?') rested on a foolish assumption that God needs human productivity."
+            },
+            {
+              "key": "B",
+              "text": "He remembers his childhood happily."
+            },
+            {
+              "key": "C",
+              "text": "He enjoys losing eyesight."
+            },
+            {
+              "key": "D",
+              "text": "He praises busy merchants."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "In early modern English, 'fondly' means foolishly; Patience corrects anxiety about usefulness.",
+          "sourceRef": "Lines 7-9"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Where does the Petrarchan sonnet's turn (volta) strike in this poem, and why is its placement striking?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Midway through line 8 ('But patience to prevent...'), as if Patience interrupts the complaining octave before it finishes."
+            },
+            {
+              "key": "B",
+              "text": "At line 14 only."
+            },
+            {
+              "key": "C",
+              "text": "In the title alone."
+            },
+            {
+              "key": "D",
+              "text": "Between lines 2 and 3."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Breaking early across line 8 dramatizes grace interrupting anxious despair.",
+          "sourceRef": "Lines 8-9"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What contrast elevates the famous closing line 'They also serve who only stand and wait'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Silent, faithful readiness contrasted against thousands racing tirelessly 'o'er land and ocean.'"
+            },
+            {
+              "key": "B",
+              "text": "Soldiers deserting their posts."
+            },
+            {
+              "key": "C",
+              "text": "Sailors arguing over maps."
+            },
+            {
+              "key": "D",
+              "text": "Kings retiring from crowns."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Steadfast inward readiness stands beside cosmic speed as equally noble service.",
+          "sourceRef": "Lines 12-14"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 27,
+      "dateBJT": "2026-12-27",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "Victorian Poetry",
+      "genreLabel": "Philosophical Lyric",
+      "author": "Emily Brontë",
+      "workTitle": "No Coward Soul Is Mine",
+      "excerptLabel": "Complete Poem (7 Quatrains)",
+      "year": "1846 (pub. 1850)",
+      "sourceLabel": "Wikisource — Complete Poems of Emily Brontë",
+      "sourceURL": "https://en.wikisource.org/wiki/The_Complete_Poems_of_Emily_Bront%C3%AB/No_Coward_Soul_Is_Mine",
+      "estimatedMinutes": "6-7 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "No coward soul is mine,",
+            "No trembler in the world's storm-troubled sphere:",
+            "I see Heaven's glories shine,",
+            "And faith shines equal, arming me from fear."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "O God within my breast,",
+            "Almighty, ever-present Deity!",
+            "Life—that in me has rest,",
+            "As I—undying Life—have power in Thee!"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Vain are the thousand creeds",
+            "That move men's hearts: unutterably vain;",
+            "Worthless as withered weeds,",
+            "Or idle froth amid the boundless main,"
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "To waken doubt in one",
+            "Holding so fast by Thine infinity;",
+            "So surely anchored on",
+            "The stedfast rock of immortality."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "With wide-embracing love",
+            "Thy spirit animates eternal years,",
+            "Pervades and broods above,",
+            "Changes, sustains, dissolves, creates, and rears."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Though earth and man were gone,",
+            "And suns and universes ceased to be,",
+            "And Thou were left alone,",
+            "Every existence would exist in Thee."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "There is not room for Death,",
+            "Nor atom that his might could render void:",
+            "Thou—Thou art Being and Breath,",
+            "And what Thou art may never be destroyed."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Fierce Interior Transcendence",
+          "body": "Preserved by Charlotte Brontë as the final lines her sister Emily wrote on the Yorkshire moors, the poem rejects divisive 'thousand creeds' in favor of undivided universal Being."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Sphere",
+          "partOfSpeech": "n.",
+          "definition": "A realm of existence or planetary globe beset by storms.",
+          "mastered": false,
+          "dayNumber": 27
+        },
+        {
+          "word": "Creeds",
+          "partOfSpeech": "n.",
+          "definition": "Formal doctrinal systems dividing sects and beliefs.",
+          "mastered": false,
+          "dayNumber": 27
+        },
+        {
+          "word": "Pervades",
+          "partOfSpeech": "v.",
+          "definition": "Spreads through and fills every particle of an expanse.",
+          "mastered": false,
+          "dayNumber": 27
+        },
+        {
+          "word": "Atom",
+          "partOfSpeech": "n.",
+          "definition": "The tiniest conceivable speck or unit of matter.",
+          "mastered": false,
+          "dayNumber": 27
+        },
+        {
+          "word": "Void",
+          "partOfSpeech": "adj.",
+          "definition": "Empty, nullified, or emptied of being.",
+          "mastered": false,
+          "dayNumber": 27
+        }
+      ],
+      "openQuestion": "Set Emily Brontë's fearless assertion—'There is not room for Death'—beside John Donne's Holy Sonnet X: how do their tones differ in confronting mortality?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What is Brontë rejecting when she calls 'the thousand creeds... Worthless as withered weeds'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Sectarian formulas built from fear, contrasted with direct inward unity with 'Being and Breath.'"
+            },
+            {
+              "key": "B",
+              "text": "Botany textbooks in Yorkshire."
+            },
+            {
+              "key": "C",
+              "text": "All poetry written before 1800."
+            },
+            {
+              "key": "D",
+              "text": "Scientific observation of stars."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Human-made dogmas pale like foam on the ocean when compared with immanent cosmic life.",
+          "sourceRef": "Stanzas 3-4"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What rhythmic effect comes from packing five verbs into a single line: 'Changes, sustains, dissolves, creates, and rears'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Asyndeton/polysyndeton enacts tireless, all-encompassing cosmic motion."
+            },
+            {
+              "key": "B",
+              "text": "It slows the stanza down into silence."
+            },
+            {
+              "key": "C",
+              "text": "It signals hesitation and doubt."
+            },
+            {
+              "key": "D",
+              "text": "It lists agricultural chores."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Five urgent verbs sweep destruction ('dissolves') and birth ('creates') into one undivided vitality.",
+          "sourceRef": "Stanza 5"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Why does the closing stanza declare 'There is not room for Death'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because infinite 'Being and Breath' leaves zero empty void for annihilation to conquer."
+            },
+            {
+              "key": "B",
+              "text": "Because houses in Haworth were too crowded."
+            },
+            {
+              "key": "C",
+              "text": "Because graves were forbidden."
+            },
+            {
+              "key": "D",
+              "text": "Because atoms cannot move."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "If all existence participates in indestructible Being, Death lacks even an atom to make void.",
+          "sourceRef": "Stanza 7"
+        }
+      ],
+      "completed": false
+    },
+    {
+      "dayNumber": 28,
+      "dateBJT": "2026-12-28",
+      "unitNumber": 4,
+      "unitTheme": "Unit 4: Time, Mortality & Meaning",
+      "eraLabel": "Victorian Poetry",
+      "genreLabel": "Petrarchan Sonnet",
+      "author": "Christina Rossetti",
+      "workTitle": "Remember",
+      "excerptLabel": "Complete Sonnet (1862) + Month 1 Finale",
+      "year": "1862",
+      "sourceLabel": "Wikisource — Goblin Market and Other Poems",
+      "sourceURL": "https://en.wikisource.org/wiki/Goblin_Market_and_Other_Poems_(1862)/Remember",
+      "estimatedMinutes": "5-6 min",
+      "isExcerpt": false,
+      "textBlocks": [
+        {
+          "type": "stanza",
+          "lines": [
+            "Remember me when I am gone away,",
+            "Gone far away into the silent land;",
+            "When you can no more hold me by the hand,",
+            "Nor I half turn to go yet turning stay."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Remember me when no more day by day",
+            "You tell me of our future that you planned:",
+            "Only remember me; you understand",
+            "It will be late to counsel then or pray."
+          ]
+        },
+        {
+          "type": "stanza",
+          "lines": [
+            "Yet if you should forget me for a while",
+            "And afterwards remember, do not grieve:",
+            "For if the darkness and corruption leave",
+            "A vestige of the thoughts that once I had,",
+            "Better by far you should forget and smile",
+            "Than that you should remember and be sad."
+          ]
+        }
+      ],
+      "authorBackground": [
+        {
+          "heading": "Tenderness Overcoming Possession",
+          "body": "Written when Christina Rossetti was only nineteen and published in Goblin Market (1862), 'Remember' achieves one of the quietest, bravest turns in English sonnet history: sacrificing the wish to be remembered for the beloved's happiness."
+        }
+      ],
+      "vocabulary": [
+        {
+          "word": "Counsel",
+          "partOfSpeech": "v.",
+          "definition": "To advise or gently guide another person.",
+          "mastered": false,
+          "dayNumber": 28
+        },
+        {
+          "word": "Grieve",
+          "partOfSpeech": "v.",
+          "definition": "To feel deep sorrow over loss.",
+          "mastered": false,
+          "dayNumber": 28
+        },
+        {
+          "word": "Corruption",
+          "partOfSpeech": "n.",
+          "definition": "Mortal decay and bodily dissolution.",
+          "mastered": false,
+          "dayNumber": 28
+        },
+        {
+          "word": "Vestige",
+          "partOfSpeech": "n.",
+          "definition": "A faint surviving trace of something nearly vanished.",
+          "mastered": false,
+          "dayNumber": 28
+        },
+        {
+          "word": "Silent",
+          "partOfSpeech": "adj.",
+          "definition": "Still, hushed, and unreachable by human voices.",
+          "mastered": false,
+          "dayNumber": 28
+        }
+      ],
+      "openQuestion": "In the final lines of Month 1, why is Rossetti's quiet wish—'Better by far you should forget and smile'—the exact opposite of Ozymandias's 'Look on my Works, ye Mighty' on Day 7?",
+      "quiz": [
+        {
+          "id": "Q1",
+          "prompt": "What marks the emotional volta (turn) at line 9 ('Yet if you should forget me for a while')?",
+          "options": [
+            {
+              "key": "A",
+              "text": "The speaker releases her insistent plea ('Remember me') to prioritize her beloved's peace over her own remembrance."
+            },
+            {
+              "key": "B",
+              "text": "She grows angry at being forgotten."
+            },
+            {
+              "key": "C",
+              "text": "She promises to return in spring."
+            },
+            {
+              "key": "D",
+              "text": "She asks for an inscribed marble monument."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Self-giving tenderness reverses the possessive octave across 'Yet.'",
+          "sourceRef": "Sestet (Lines 9-14)"
+        },
+        {
+          "id": "Q2",
+          "prompt": "How does the monosyllabic simplicity of 'Better by far you should forget and smile / Than that you should remember and be sad' shape its closure?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Clear, unadorned words give quiet emotional finality without theatrical boasting."
+            },
+            {
+              "key": "B",
+              "text": "Complex Latin terms obscure the ending."
+            },
+            {
+              "key": "C",
+              "text": "The rhyme breaks completely."
+            },
+            {
+              "key": "D",
+              "text": "It adopts military diction."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Balanced syntax and gentle contrast land like a whispered blessing.",
+          "sourceRef": "Lines 13-14"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Stepping back across all 28 days of Month 1, how does Unit 4 answer Unit 1's struggle with pride and mortality?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Where Unit 1 heroes cling to fame and vengeance, Unit 4's thinkers—from Marcus Aurelius and Tolstoy to Milton and Rossetti—find freedom by letting go of ego."
+            },
+            {
+              "key": "B",
+              "text": "Unit 4 argues tyranny outlives art."
+            },
+            {
+              "key": "C",
+              "text": "All 28 texts urge total withdrawal from love."
+            },
+            {
+              "key": "D",
+              "text": "Only political treatises appear in Unit 4."
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Month 1 journeys from wrath and ambition (Unit 1) through inward memory (Unit 2) and conscience (Unit 3) to grace and letting go (Unit 4).",
+          "sourceRef": "Month 1 Synthesis"
+        }
+      ],
+      "unitSynthesis": {
+        "unitNumber": 4,
+        "unitTheme": "Unit 4: Time, Mortality & Meaning",
+        "synthesisHeadline": "Week 4 & Month 1 Finale: From Defiance to Quiet Release",
+        "intellectualSynthesis": [
+          "Marcus Aurelius anchors the soul like a coastal promontory amid the river of time; John Donne cross-examines Death until it shrinks into a servant; Keats weighs the immortality of marble art against warm mortal love; and Tolstoy stages Ivan Ilych's last instant as light replacing fear.",
+          "Together with Milton's patient waiting, Brontë's cosmic courage, and Rossetti's self-forgetful tenderness, Unit 4 completes the Month 1 arc: humanity outgrows brittle pride not by conquering time, but through integrity, beauty, and unselfish love."
+        ],
+        "crossEraConnections": [
+          "Unit 1 -> Unit 4: Shelley's crumbling Ozymandias vs. Keats's surviving urn and Rossetti's willing self-effacement.",
+          "Unit 2 -> Unit 4: Augustine's fugitive present vs. Marcus Aurelius's river of events and Tolstoy's single luminous instant."
+        ]
+      },
+      "completed": false
+    }
+  ],
+  "craftNotes": [
+    {
+      "noteNumber": 7,
+      "dateBJT": "2026-12-08",
+      "category": "Poetics & Prosody",
+      "title": "Sapphic Stanza & Concrete Sensation in Lyric Verse",
+      "linkedReadingDay": 8,
+      "linkedReadingLabel": "Day 8: Sappho, Fragment 31",
+      "items": [
+        {
+          "term": "Sensory Catalogue (Blazon of Passion)",
+          "definition": "Structuring emotional intensity through sequential physical sensations rather than naming abstract feelings.",
+          "effect": "Makes inner turbulence verifiable and visceral to the reader.",
+          "examples": [
+            {
+              "citation": "Sappho, Fragment 31",
+              "quote": "impalpable fire runs tingling... waves in my ear sounds"
+            }
+          ]
+        },
+        {
+          "term": "Sapphic Terminal Line (Adonic)",
+          "definition": "The brisk closing line of a four-line Sapphic stanza that lands like an emotional summary.",
+          "examples": [
+            {
+              "citation": "Stanza 4",
+              "quote": "Lost in the love trance."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Show overwhelming feeling through specific disruptions in sight, hearing, voice, and temperature.",
+        "Short stanza-closing lines compress tension just before silence."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 8,
+      "dateBJT": "2026-12-09",
+      "category": "Core Philosophical Concepts",
+      "title": "Aporia & Subjective Time (Augustine's Distentio Animi)",
+      "linkedReadingDay": 9,
+      "linkedReadingLabel": "Day 9: St. Augustine, Confessions XI",
+      "items": [
+        {
+          "term": "Aporia",
+          "definition": "A productive philosophical perplexity reached when everyday certainty collapses under close questioning.",
+          "effect": "Clears away shallow definitions so deeper inquiry can begin.",
+          "examples": [
+            {
+              "citation": "Confessions XI.14",
+              "quote": "If no one asks me, I know what it is. If I wish to explain it... I do not know."
+            }
+          ]
+        },
+        {
+          "term": "Temporal Passing vs. Eternity",
+          "definition": "Whereas temporal moments exist only by ceasing to be, eternity possesses all its presence simultaneously.",
+          "examples": [
+            {
+              "citation": "Confessions XI.14",
+              "quote": "time is only as it tends toward nonbeing"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Great philosophy often begins by questioning words we think we know effortlessly.",
+        "Memory and expectation anchor passing moments inside the soul."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 9,
+      "dateBJT": "2026-12-10",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Analogy, Persona & Montaignean Self-Irony",
+      "linkedReadingDay": 10,
+      "linkedReadingLabel": "Day 10: Montaigne, Of Idleness",
+      "items": [
+        {
+          "term": "Extended Agrarian Simile",
+          "definition": "Opening an abstract argument about consciousness with a vivid natural process (soil growing weeds).",
+          "examples": [
+            {
+              "citation": "Of Idleness",
+              "quote": "grounds that have long lain idle and untilled... abound with... weeds"
+            }
+          ]
+        },
+        {
+          "term": "Self-Irony",
+          "definition": "Turning gentle mockery against one's own high expectations so the writer earns trust.",
+          "examples": [
+            {
+              "citation": "Of Idleness",
+              "quote": "hoping in time to make it ashamed of itself"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "A writer's willingness to laugh at their own vanity disarms skepticism.",
+        "Pairing a farming image with a runaway horse turns introspection into drama."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 10,
+      "dateBJT": "2026-12-11",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Extended Conceit & Sonic Obsession in Dickinson",
+      "linkedReadingDay": 11,
+      "linkedReadingLabel": "Day 11: Emily Dickinson",
+      "items": [
+        {
+          "term": "Epizeuxis",
+          "definition": "Immediate repetition of a word without intervening words for rhythmic insistence.",
+          "examples": [
+            {
+              "citation": "Dickinson",
+              "quote": "Kept treading, treading... Kept beating, beating"
+            }
+          ]
+        },
+        {
+          "term": "Synecdoche",
+          "definition": "Letting a single body part stand for total conscious existence.",
+          "examples": [
+            {
+              "citation": "Stanza 4",
+              "quote": "And Being but an ear"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Stanza-to-stanza enjambment can enact psychological rupture.",
+        "Sustained funeral imagery stages invisible mental breakdown as concrete ritual."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 11,
+      "dateBJT": "2026-12-12",
+      "category": "Literary Movements & Theory",
+      "title": "Democratic Poetics & Romantic/Transcendental Organicism",
+      "linkedReadingDay": 12,
+      "linkedReadingLabel": "Day 12: Walt Whitman",
+      "items": [
+        {
+          "term": "Organic Form",
+          "definition": "The modernist and Romantic conviction that a work's rhythm should grow from its living subject rather than rigid inherited molds.",
+          "examples": [
+            {
+              "citation": "1855 Preface",
+              "quote": "the sunshine of the light of letters is simplicity"
+            }
+          ]
+        },
+        {
+          "term": "Second-Person Summons",
+          "definition": "Addressing 'you' directly so reading feels like active dialogue rather than passive observation.",
+          "examples": [
+            {
+              "citation": "1855 Preface",
+              "quote": "to bear on your individual character as you hear or read"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Simplicity is not poverty of thought; it is clarity stripped of vanity.",
+        "Poets link physical nature to the reader's inner moral intuition."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 12,
+      "dateBJT": "2026-12-13",
+      "category": "Close-Reading & Seminar Craft",
+      "title": "Aphoristic Compression & Reading for Paradox",
+      "linkedReadingDay": 13,
+      "linkedReadingLabel": "Day 13: Emerson, Self-Reliance",
+      "items": [
+        {
+          "term": "Aphorism",
+          "definition": "A brief, balanced sentence compressing an expansive truth into memorable form.",
+          "examples": [
+            {
+              "citation": "Self-Reliance",
+              "quote": "envy is ignorance; that imitation is suicide"
+            }
+          ]
+        },
+        {
+          "term": "Paradox of Recognition",
+          "definition": "Noticing how a text flips 'mine' and 'foreign'—how great books mirror thoughts we forgot were ours.",
+          "examples": [
+            {
+              "citation": "Self-Reliance",
+              "quote": "come back to us with a certain alienated majesty"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "In seminar essays, quote short aphoristic phrases and unpack both halves of their paradox.",
+        "Track verb shifts (past experience -> timeless present) to diagnose emotional resolution."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 13,
+      "dateBJT": "2026-12-15",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Stichomythia & Tragic Oxymoron in Greek Drama",
+      "linkedReadingDay": 15,
+      "linkedReadingLabel": "Day 15: Sophocles, Antigone",
+      "items": [
+        {
+          "term": "Stichomythia",
+          "definition": "Rapid line-by-line dialogue between two characters whose alternating assertions clash like crossed swords.",
+          "examples": [
+            {
+              "citation": "Antigone",
+              "quote": "Hide it closely... — Oh, denounce it!"
+            }
+          ]
+        },
+        {
+          "term": "Moral Oxymoron",
+          "definition": "Fusing conflicting legal and spiritual categories ('sinless in my crime') to expose tension between human statute and higher law.",
+          "examples": [
+            {
+              "citation": "Antigone",
+              "quote": "sinless in my crime"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Track how rapid back-and-forth turns expose incompatible value systems.",
+        "When a hero accepts guilt in human courts to remain innocent before conscience, oxymoron sharpens the tragedy."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 14,
+      "dateBJT": "2026-12-16",
+      "category": "Core Philosophical Concepts",
+      "title": "Prosopopoeia & Tacit Social Contract in Crito",
+      "linkedReadingDay": 16,
+      "linkedReadingLabel": "Day 16: Plato, Crito",
+      "items": [
+        {
+          "term": "Prosopopoeia",
+          "definition": "Personifying an abstract institution—here, the Laws of Athens—and giving it a speaking voice in dialogue.",
+          "examples": [
+            {
+              "citation": "Crito",
+              "quote": "'Listen, then, Socrates, to us who have brought you up.'"
+            }
+          ]
+        },
+        {
+          "term": "Tacit Covenant",
+          "definition": "The claim that living voluntarily under protective civic laws creates a binding obligation not to break them opportunistically.",
+          "examples": [
+            {
+              "citation": "Crito",
+              "quote": "breaking the covenants and agreements which you have made with us"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Distinguish corrupt officeholders ('victim of men') from the institutional framework ('laws').",
+        "Giving an abstraction voice turns dry political theory into urgent ethical drama."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 15,
+      "dateBJT": "2026-12-17",
+      "category": "Literary Movements & Theory",
+      "title": "Romantic Moral Sovereignty & Satiric Inversion",
+      "linkedReadingDay": 17,
+      "linkedReadingLabel": "Day 17: Thoreau, Civil Disobedience",
+      "items": [
+        {
+          "term": "Diminutive Simile",
+          "definition": "Shrinking a feared institution through comic domestic comparison so terror loses authority.",
+          "examples": [
+            {
+              "citation": "Thoreau",
+              "quote": "timid as a lone woman with her silver spoons"
+            }
+          ]
+        },
+        {
+          "term": "Transcendental Sovereignty",
+          "definition": "Grounding political legitimacy in the conscience of the individual rather than inherited state hierarchy.",
+          "examples": [
+            {
+              "citation": "Thoreau",
+              "quote": "recognize the individual as a higher and independent power"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Physical confinement cannot coerce free thought when the thinker sees through institutional fear.",
+        "Compare Socrates' civic loyalty with Thoreau's individual primacy in comparative essays."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 16,
+      "dateBJT": "2026-12-18",
+      "category": "Close-Reading & Seminar Craft",
+      "title": "Tracking Epilogues, Pun & Structural Ambiguity",
+      "linkedReadingDay": 18,
+      "linkedReadingLabel": "Day 18: Melville, Bartleby",
+      "items": [
+        {
+          "term": "Polysemous Pun ('Dead')",
+          "definition": "Using literal institutional terms ('Dead Letter Office') to echo existential tragedy ('dead men').",
+          "examples": [
+            {
+              "citation": "Melville",
+              "quote": "Dead letters! does it not sound like dead men?"
+            }
+          ]
+        },
+        {
+          "term": "Closing Apostrophe",
+          "definition": "Ending narrative analysis with a direct exclamatory address when rational explanation falls short.",
+          "examples": [
+            {
+              "citation": "Melville",
+              "quote": "Ah Bartleby! Ah humanity!"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Be cautious with 'one rumor explains everything' endings—ask how Melville keeps mystery alive.",
+        "Watch for final shifts from legalistic prose to brief, breathless exclamations."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 17,
+      "dateBJT": "2026-12-19",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Pronoun Pivot, Anaphora & Prophetic Ethos",
+      "linkedReadingDay": 19,
+      "linkedReadingLabel": "Day 19: Frederick Douglass",
+      "items": [
+        {
+          "term": "Pronoun Pivot ('Your')",
+          "definition": "Re-drawing community lines mid-speech so comfortable listeners recognize whom celebration leaves behind.",
+          "examples": [
+            {
+              "citation": "Douglass",
+              "quote": "What, to the American slave, is your 4th of July?"
+            }
+          ]
+        },
+        {
+          "term": "Antithetical Catalogue",
+          "definition": "Stripping euphemisms via rapid pairings ('boasted liberty, an unholy license').",
+          "examples": [
+            {
+              "citation": "Douglass",
+              "quote": "shouts of liberty and equality, hollow mockery"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Notice when politeness itself ('propriety') becomes a shield for injustice.",
+        "Rapid parallel accumulation builds moral momentum impossible for polite understatement."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 18,
+      "dateBJT": "2026-12-20",
+      "category": "Core Philosophical Concepts",
+      "title": "Fallibilism & Exhaustive Dilemma in Mill",
+      "linkedReadingDay": 20,
+      "linkedReadingLabel": "Day 20: J. S. Mill, On Liberty",
+      "items": [
+        {
+          "term": "Epistemic Fallibilism",
+          "definition": "Recognizing that any age or majority may be mistaken, forbidding anyone from treating conviction as infallibility.",
+          "examples": [
+            {
+              "citation": "On Liberty II",
+              "quote": "All silencing of discussion is an assumption of infallibility."
+            }
+          ]
+        },
+        {
+          "term": "Living Truth vs. Dead Dogma",
+          "definition": "Truth stays vibrant only when tested against live counter-arguments ('collision with error').",
+          "examples": [
+            {
+              "citation": "On Liberty II",
+              "quote": "clearer perception... produced by its collision with error"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Structure complex policy arguments via Mill's two-branch fork: even if an opponent errs, debate sharpens truth.",
+        "Distinguish holding a conviction from outlawing disagreement."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 19,
+      "dateBJT": "2026-12-22",
+      "category": "Core Philosophical Concepts",
+      "title": "Stoic Inner Citadel & Dichotomy of Control",
+      "linkedReadingDay": 22,
+      "linkedReadingLabel": "Day 22: Marcus Aurelius, Meditations",
+      "items": [
+        {
+          "term": "Dichotomy of Control",
+          "definition": "Separating external flux (events, praise, mortality) from what remains ours: reasoned opinion and moral character.",
+          "examples": [
+            {
+              "citation": "Meditations IV.3",
+              "quote": "The universe is transformation: life is opinion."
+            }
+          ]
+        },
+        {
+          "term": "Governing Center (Inner Citadel)",
+          "definition": "The calm mental sanctuary accessible in a single turn of attention, requiring no mountain cabin.",
+          "examples": [
+            {
+              "citation": "Meditations IV.49",
+              "quote": "Be like the promontory against which the waves continually break"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Notice the pairing of fluid motion ('river') with enduring character ('promontory').",
+        "Evaluate whether detachment steadies courage or risks muting compassion."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 20,
+      "dateBJT": "2026-12-23",
+      "category": "Poetics & Prosody",
+      "title": "Metaphysical Wit & The Courtroom Sonnet Turn",
+      "linkedReadingDay": 23,
+      "linkedReadingLabel": "Day 23: John Donne, Holy Sonnet X",
+      "items": [
+        {
+          "term": "Metaphysical Paradox",
+          "definition": "Compressing theological and logical reversal into one explosive closing line.",
+          "examples": [
+            {
+              "citation": "Holy Sonnet X",
+              "quote": "death, thou shalt die."
+            }
+          ]
+        },
+        {
+          "term": "A Fortiori Syllogism",
+          "definition": "Building poetic persuasion like a legal brief: if X is already pleasant (sleep), Y (eternal rest) must excel it.",
+          "examples": [
+            {
+              "citation": "Holy Sonnet X",
+              "quote": "From rest and sleepe, which but thy pictures bee..."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "17th-century Metaphysical poets argue with urgent dramatic speech rhythms inside tight sonnet frames.",
+        "Count how Donne mixes trochaic emphasis ('DIE not, POORE death') against iambic beat."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 21,
+      "dateBJT": "2026-12-24",
+      "category": "Rhetorical & Literary Devices",
+      "title": "Ekphrasis & Double-Valued Polysemy in Keats",
+      "linkedReadingDay": 24,
+      "linkedReadingLabel": "Day 24: John Keats, Ode on a Grecian Urn",
+      "items": [
+        {
+          "term": "Ekphrasis",
+          "definition": "Vivid verbal meditation on a silent visual artwork that explores time, stillness, and representation.",
+          "examples": [
+            {
+              "citation": "Grecian Urn",
+              "quote": "Attic shape! Fair attitude! with brede / Of marble men and maidens"
+            }
+          ]
+        },
+        {
+          "term": "Polysemy ('Still')",
+          "definition": "Packing simultaneous meanings ('unchanged yet' and 'unmoving/silent') into the opening line.",
+          "examples": [
+            {
+              "citation": "Line 1",
+              "quote": "Thou still unravish'd bride of quietness"
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Avoid flattening complex poems into a single slogan—read 'Beauty is truth' inside the speaker's ambivalent 'Cold Pastoral!' frame.",
+        "Ask what dialogue an ekphrastic poem stages between art and human time."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 22,
+      "dateBJT": "2026-12-25",
+      "category": "Literary Movements & Theory",
+      "title": "Psychological Realism & Dual Temporality in Tolstoy",
+      "linkedReadingDay": 25,
+      "linkedReadingLabel": "Day 25: Tolstoy, Ivan Ilych",
+      "items": [
+        {
+          "term": "Interior Monologue Realism",
+          "definition": "Tracking fleeting self-talk inside an ordinary person at death's threshold rather than heroic speechmaking.",
+          "examples": [
+            {
+              "citation": "Ivan Ilych XII",
+              "quote": "Where are you, pain?... Let the pain be."
+            }
+          ]
+        },
+        {
+          "term": "Clock Time vs. Kairos",
+          "definition": "Contrasting measurable external duration ('two hours') against transformative moral awakening ('a single instant').",
+          "examples": [
+            {
+              "citation": "Ivan Ilych XII",
+              "quote": "In place of death there was light."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Great realist fiction exposes spiritual breakthroughs through tiny shifts in syntax and point of view.",
+        "Watch how physical agony remains real even after fear dissolves."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 23,
+      "dateBJT": "2026-12-26",
+      "category": "Poetics & Prosody",
+      "title": "Enjambment & The Early Caesura-Volta in Milton",
+      "linkedReadingDay": 26,
+      "linkedReadingLabel": "Day 26: John Milton, Sonnet XVI",
+      "items": [
+        {
+          "term": "Medial Caesura Turn",
+          "definition": "Breaking a Petrarchan sonnet's turn mid-line 8 rather than waiting cleanly for line 9.",
+          "examples": [
+            {
+              "citation": "Milton",
+              "quote": "I fondly ask: But patience to prevent / That murmur"
+            }
+          ]
+        },
+        {
+          "term": "Iambic Counterpoint",
+          "definition": "Playing long enjambed clauses against a final monosyllabic line of serene equilibrium.",
+          "examples": [
+            {
+              "citation": "Line 14",
+              "quote": "They also serve who only stand and wait."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "Check where a sonnet's sentence ends vs. where its line breaks—caesuras show emotional interruption.",
+        "Notice how ten simple words in line 14 resolve seven lines of breathless worry."
+      ],
+      "readCompleted": false
+    },
+    {
+      "noteNumber": 24,
+      "dateBJT": "2026-12-27",
+      "category": "Close-Reading & Seminar Craft",
+      "title": "Comparative Synthesis Across an Entire Month",
+      "linkedReadingDay": 27,
+      "linkedReadingLabel": "Day 27: Emily Brontë & Month 1 Synthesis",
+      "items": [
+        {
+          "term": "Thematic Arc Tracing",
+          "definition": "Connecting motifs across 4 weeks—seeing how Unit 4's acceptance answers Unit 1's wrath and pride.",
+          "examples": [
+            {
+              "citation": "Brontë vs. Shelley",
+              "quote": "No coward soul is mine vs. King of Kings"
+            }
+          ]
+        },
+        {
+          "term": "Evidence-Anchored Synthesis",
+          "definition": "Weaving concise quotations from two different eras around one analytical verb (e.g., reframes, answers, inverts).",
+          "examples": [
+            {
+              "citation": "Seminar Writing",
+              "quote": "Where Shelley exposes stone arrogance, Rossetti chooses quiet self-erasure."
+            }
+          ]
+        }
+      ],
+      "keyTakeaways": [
+        "In Month 1 Exam reflections, avoid summarizing plots—compare how two authors treat time, voice, and restraint.",
+        "Notice how Donne, Brontë, and Rossetti each rewrite mortality through totally distinct poetic stances."
+      ],
+      "readCompleted": false
+    }
+  ],
+  "weeklyCraftQuizzes": [
+    {
+      "weekNumber": 2,
+      "dateBJT": "2026-12-14",
+      "noteNumbersCovered": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "status": "Pending",
+      "questions": [
+        {
+          "id": "Q1",
+          "prompt": "In Craft Note #7, how does Sappho turn love into a vivid dramatic event?",
+          "options": [
+            {
+              "key": "A",
+              "text": "By delivering a legal speech"
+            },
+            {
+              "key": "B",
+              "text": "Through a sensory catalogue—voice hushed, tingling fire, ringing ears, tremor"
+            },
+            {
+              "key": "C",
+              "text": "By summarizing Greek history"
+            },
+            {
+              "key": "D",
+              "text": "By using footnotes"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Concrete physiological symptoms let readers feel passion directly.",
+          "sourceRef": "Note #7"
+        },
+        {
+          "id": "Q2",
+          "prompt": "What does 'aporia' mean in Augustine's inquiry into time (Note #8)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Easy certainty that ends discussion"
+            },
+            {
+              "key": "B",
+              "text": "Genuine philosophical puzzlement where familiar habits break down"
+            },
+            {
+              "key": "C",
+              "text": "A strict poetic rhyme pattern"
+            },
+            {
+              "key": "D",
+              "text": "An ancient calendar error"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Augustine shows that 'I know until you ask me' sparks true philosophical investigation.",
+          "sourceRef": "Note #8"
+        },
+        {
+          "id": "Q3",
+          "prompt": "Why does Montaigne compare his retired mind to a 'horse that has broke from his rider' (Note #9)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To brag about horsemanship"
+            },
+            {
+              "key": "B",
+              "text": "With self-irony, to show an unanchored imagination galloping into absurd fantasies"
+            },
+            {
+              "key": "C",
+              "text": "To criticize medieval knights"
+            },
+            {
+              "key": "D",
+              "text": "To advocate never reading"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Self-irony + kinetic simile dramatize why Montaigne began writing to observe his mind.",
+          "sourceRef": "Note #9"
+        },
+        {
+          "id": "Q4",
+          "prompt": "Which two devices in Dickinson's 'I felt a funeral in my brain' capture overwhelming mental pressure (Note #10)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Epizeuxis ('treading, treading') and synecdoche ('Being but an ear')"
+            },
+            {
+              "key": "B",
+              "text": "Comic puns and stage asides"
+            },
+            {
+              "key": "C",
+              "text": "Pastoral catalogue and footnotes"
+            },
+            {
+              "key": "D",
+              "text": "Dialogue tags and prose summaries"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Repetition builds pounding rhythm, while 'an ear' reduces total consciousness to exposed sound.",
+          "sourceRef": "Note #10"
+        },
+        {
+          "id": "Q5",
+          "prompt": "What is 'organic form' as championed in Whitman's 1855 Preface (Note #11)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Strict 14-line sonnet rules only"
+            },
+            {
+              "key": "B",
+              "text": "Form and simplicity emerging naturally from living experience rather than artificial rules"
+            },
+            {
+              "key": "C",
+              "text": "Excluding natural imagery"
+            },
+            {
+              "key": "D",
+              "text": "Writing exclusively for scholars"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Organic poetics lets rhythm and direct simplicity follow truth rather than decorative convention.",
+          "sourceRef": "Note #11"
+        },
+        {
+          "id": "Q6",
+          "prompt": "In Emerson's 'envy is ignorance; imitation is suicide' (Note #12), which rhetorical technique sharpens his point?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Verbose digression"
+            },
+            {
+              "key": "B",
+              "text": "Aphoristic compression using crisp parallel contrasts"
+            },
+            {
+              "key": "C",
+              "text": "Dramatic chorus"
+            },
+            {
+              "key": "D",
+              "text": "Circular ambiguity"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Parallel aphorisms give complex moral diagnoses unforgettable punch.",
+          "sourceRef": "Note #12"
+        }
+      ]
+    },
+    {
+      "weekNumber": 3,
+      "dateBJT": "2026-12-21",
+      "noteNumbersCovered": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "status": "Pending",
+      "questions": [
+        {
+          "id": "Q1",
+          "prompt": "What does 'sinless in my crime' illustrate (Note #13)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Comic relief in court"
+            },
+            {
+              "key": "B",
+              "text": "A moral oxymoron contrasting human edict with divine duty"
+            },
+            {
+              "key": "C",
+              "text": "Bad translation"
+            },
+            {
+              "key": "D",
+              "text": "Legal carelessness"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Civil disobedience and sacred fidelity collide inside one paradoxical phrase.",
+          "sourceRef": "Note #13"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Why does Plato employ prosopopoeia in Crito (Note #14)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "To make Athens' Laws speak directly as Socrates' parent and covenant partner"
+            },
+            {
+              "key": "B",
+              "text": "To mock Greek tragedy"
+            },
+            {
+              "key": "C",
+              "text": "To describe prison architecture"
+            },
+            {
+              "key": "D",
+              "text": "To teach astronomy"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Giving voice to the Laws dramatizes civic covenant.",
+          "sourceRef": "Note #14"
+        },
+        {
+          "id": "Q3",
+          "prompt": "How does Thoreau shrink institutional authority in Civil Disobedience (Note #15)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "By praising military forts"
+            },
+            {
+              "key": "B",
+              "text": "Through diminutive satiric similes ('timid as a lone woman with her silver spoons')"
+            },
+            {
+              "key": "C",
+              "text": "Through tragic chorus odes"
+            },
+            {
+              "key": "D",
+              "text": "By quoting Homer"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Satiric imagery strips brute coercion of moral awe.",
+          "sourceRef": "Note #15"
+        },
+        {
+          "id": "Q4",
+          "prompt": "In Melville's epilogue (Note #16), what connects 'Dead letters! does it not sound like dead men?' to 'Ah humanity!'?",
+          "options": [
+            {
+              "key": "A",
+              "text": "An election dispute"
+            },
+            {
+              "key": "B",
+              "text": "A pun turning lost mail into an emblem of missed human connection and mortality"
+            },
+            {
+              "key": "C",
+              "text": "Legal contract terminology"
+            },
+            {
+              "key": "D",
+              "text": "Financial accounting"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "The pun links administrative routine to silent human sorrow.",
+          "sourceRef": "Note #16"
+        },
+        {
+          "id": "Q5",
+          "prompt": "What does Douglass achieve by pivoting to 'YOUR 4th of July' (Note #17)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Forcing listeners to view national celebration through excluded eyes"
+            },
+            {
+              "key": "B",
+              "text": "Changing the topic to weather"
+            },
+            {
+              "key": "C",
+              "text": "Praising British rule"
+            },
+            {
+              "key": "D",
+              "text": "Minimizing emotion"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Pronoun distance exposes collective hypocrisy.",
+          "sourceRef": "Note #17"
+        },
+        {
+          "id": "Q6",
+          "prompt": "According to Mill (Note #18), why do societies lose even by censoring FALSE opinions?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Because false opinions are mathematically true"
+            },
+            {
+              "key": "B",
+              "text": "Because truth loses the 'livelier impression' forged through collision with error"
+            },
+            {
+              "key": "C",
+              "text": "Because books become shorter"
+            },
+            {
+              "key": "D",
+              "text": "Because judges retire early"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Uncontested truth stiffens into dead dogma.",
+          "sourceRef": "Note #18"
+        }
+      ]
+    },
+    {
+      "weekNumber": 4,
+      "dateBJT": "2026-12-28",
+      "noteNumbersCovered": [
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ],
+      "status": "Pending",
+      "questions": [
+        {
+          "id": "Q1",
+          "prompt": "What does 'The universe is transformation: life is opinion' summarize (Note #19)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "The Stoic dichotomy between external flux and voluntary inner judgment"
+            },
+            {
+              "key": "B",
+              "text": "Victorian romanticism"
+            },
+            {
+              "key": "C",
+              "text": "Architectural proportions"
+            },
+            {
+              "key": "D",
+              "text": "Courtly love conventions"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Marcus Aurelius anchors calm inside judgment because outer events continuously stream past.",
+          "sourceRef": "Note #19"
+        },
+        {
+          "id": "Q2",
+          "prompt": "Which logical figure powers Stanza 2 of Donne's Holy Sonnet X (Note #20)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "An a fortiori comparison from sleep's rest to eternal waking"
+            },
+            {
+              "key": "B",
+              "text": "Pastoral nature catalog"
+            },
+            {
+              "key": "C",
+              "text": "Dramatic chorus"
+            },
+            {
+              "key": "D",
+              "text": "Unrhymed blank verse"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Donne argues that if mere pictures of death soothe us, death itself delivers us.",
+          "sourceRef": "Note #20"
+        },
+        {
+          "id": "Q3",
+          "prompt": "What does 'ekphrasis' describe in 'Ode on a Grecian Urn' (Note #21)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "A silent carved artwork brought into poetic speech to probe art vs. time"
+            },
+            {
+              "key": "B",
+              "text": "A battle chronicle"
+            },
+            {
+              "key": "C",
+              "text": "A royal tax ordinance"
+            },
+            {
+              "key": "D",
+              "text": "Comic satire"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Ekphrastic verse turns visual art into an inquiry on permanence and living warmth.",
+          "sourceRef": "Note #21"
+        },
+        {
+          "id": "Q4",
+          "prompt": "How does Tolstoy contrast external and internal time in Ivan Ilych Chapter XII (Note #22)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Two hours of physical struggle vs. a single unchanging instant of spiritual clarity"
+            },
+            {
+              "key": "B",
+              "text": "Seven days vs. seven years"
+            },
+            {
+              "key": "C",
+              "text": "By refusing any dialogue"
+            },
+            {
+              "key": "D",
+              "text": "By adding a historical epilogue"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "Clock duration matters less than inner awakening.",
+          "sourceRef": "Note #22"
+        },
+        {
+          "id": "Q5",
+          "prompt": "Why does Milton place 'But patience to prevent...' halfway through line 8 (Note #23)?",
+          "options": [
+            {
+              "key": "A",
+              "text": "So Patience audibly interrupts despair before the octave can finish complaining"
+            },
+            {
+              "key": "B",
+              "text": "Because he miscounted syllables"
+            },
+            {
+              "key": "C",
+              "text": "To imitate Shakespearean prose"
+            },
+            {
+              "key": "D",
+              "text": "To drop rhyme completely"
+            }
+          ],
+          "correctKey": "A",
+          "explanation": "The medial caesura makes form enact calm interruption.",
+          "sourceRef": "Note #23"
+        },
+        {
+          "id": "Q6",
+          "prompt": "According to Note #24, what makes comparative synthesis strong on Monthly Milestone Exams?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Retelling plot summaries one author at a time"
+            },
+            {
+              "key": "B",
+              "text": "Quoting brief phrases from two eras around an active analytical verb showing how one answers or inverts the other"
+            },
+            {
+              "key": "C",
+              "text": "Memorizing publication years without quoting"
+            },
+            {
+              "key": "D",
+              "text": "Ignoring prosody"
+            }
+          ],
+          "correctKey": "B",
+          "explanation": "Analytical comparison illuminates conversation across centuries.",
+          "sourceRef": "Note #24"
+        }
+      ]
+    }
+  ],
+  "monthlyExams": []
+}

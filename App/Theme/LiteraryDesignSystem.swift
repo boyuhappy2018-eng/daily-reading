@@ -1,0 +1,129 @@
+import SwiftUI
+import DailyReadingCore
+#if os(macOS)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
+
+public struct ThemePalette: Sendable {
+    public let canvasBackground: Color
+    public let elevatedCard: Color
+    public let subtleSurface: Color
+    public let borderHairline: Color
+    public let primaryInk: Color
+    public let secondaryInk: Color
+    public let mutedInk: Color
+    public let accent: Color
+    public let accentSoftFill: Color
+    public let success: Color
+    public let warning: Color
+
+    public static func resolve(for theme: ReaderTheme) -> ThemePalette {
+        switch theme {
+        case .paper:
+            return ThemePalette(
+                canvasBackground: Color(red: 0.980, green: 0.973, blue: 0.953),
+                elevatedCard: Color(red: 1.000, green: 0.998, blue: 0.992),
+                subtleSurface: Color(red: 0.949, green: 0.937, blue: 0.910),
+                borderHairline: Color(red: 0.867, green: 0.847, blue: 0.808),
+                primaryInk: Color(red: 0.110, green: 0.102, blue: 0.090),
+                secondaryInk: Color(red: 0.361, green: 0.337, blue: 0.306),
+                mutedInk: Color(red: 0.525, green: 0.498, blue: 0.459),
+                accent: Color(red: 0.486, green: 0.176, blue: 0.149),
+                accentSoftFill: Color(red: 0.486, green: 0.176, blue: 0.149).opacity(0.10),
+                success: Color(red: 0.145, green: 0.455, blue: 0.282),
+                warning: Color(red: 0.725, green: 0.435, blue: 0.110)
+            )
+        case .sepia:
+            return ThemePalette(
+                canvasBackground: Color(red: 0.953, green: 0.914, blue: 0.843),
+                elevatedCard: Color(red: 0.980, green: 0.949, blue: 0.894),
+                subtleSurface: Color(red: 0.914, green: 0.867, blue: 0.784),
+                borderHairline: Color(red: 0.824, green: 0.765, blue: 0.671),
+                primaryInk: Color(red: 0.169, green: 0.129, blue: 0.094),
+                secondaryInk: Color(red: 0.412, green: 0.345, blue: 0.275),
+                mutedInk: Color(red: 0.553, green: 0.478, blue: 0.396),
+                accent: Color(red: 0.541, green: 0.231, blue: 0.133),
+                accentSoftFill: Color(red: 0.541, green: 0.231, blue: 0.133).opacity(0.12),
+                success: Color(red: 0.165, green: 0.439, blue: 0.259),
+                warning: Color(red: 0.690, green: 0.396, blue: 0.086)
+            )
+        case .dark:
+            return ThemePalette(
+                canvasBackground: Color(red: 0.086, green: 0.086, blue: 0.098),
+                elevatedCard: Color(red: 0.129, green: 0.129, blue: 0.149),
+                subtleSurface: Color(red: 0.173, green: 0.173, blue: 0.196),
+                borderHairline: Color(red: 0.247, green: 0.247, blue: 0.278),
+                primaryInk: Color(red: 0.929, green: 0.914, blue: 0.878),
+                secondaryInk: Color(red: 0.698, green: 0.678, blue: 0.639),
+                mutedInk: Color(red: 0.514, green: 0.498, blue: 0.467),
+                accent: Color(red: 0.831, green: 0.608, blue: 0.416),
+                accentSoftFill: Color(red: 0.831, green: 0.608, blue: 0.416).opacity(0.16),
+                success: Color(red: 0.337, green: 0.725, blue: 0.486),
+                warning: Color(red: 0.898, green: 0.659, blue: 0.282)
+            )
+        }
+    }
+
+    public func preferredColorScheme(for theme: ReaderTheme) -> ColorScheme {
+        theme == .dark ? .dark : .light
+    }
+}
+
+public enum LiteraryTypography {
+    public static func passageFont(family: ReaderFontFamily, size: Double, italic: Bool = false) -> Font {
+        let base: Font
+        switch family {
+        case .newYork:
+            base = .system(size: size, weight: .regular, design: .serif)
+        case .georgia:
+            base = .custom("Georgia", size: size)
+        case .palatino:
+            base = .custom("Palatino", size: size)
+        case .baskerville:
+            base = .custom("Baskerville", size: size)
+        }
+        return italic ? base.italic() : base
+    }
+
+    public static func displayTitleFont(size: Double = 28) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
+    }
+
+    public static func sectionHeadingFont(size: Double = 19) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
+    }
+}
+
+public enum ClipboardHelper {
+    public static func copyText(_ text: String) {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #elseif canImport(UIKit)
+        UIPasteboard.general.string = text
+        #endif
+    }
+}
+
+public extension View {
+    @ViewBuilder
+    func inlineNavigationBarIfIOS() -> some View {
+        #if os(iOS)
+        self.navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+
+    func literaryCard(palette: ThemePalette, cornerRadius: CGFloat = 14) -> some View {
+        self
+            .background(palette.elevatedCard)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(palette.borderHairline, lineWidth: 1)
+            )
+    }
+}

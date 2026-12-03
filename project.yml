@@ -1,0 +1,59 @@
+name: DailyReading
+options:
+  bundleIdPrefix: com.dailyreading
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+
+packages:
+  DailyReadingCore:
+    path: Packages/DailyReadingCore
+
+targets:
+  DailyReading:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App
+        excludes:
+          - "**/*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dailyreading.app
+        INFOPLIST_KEY_CFBundleDisplayName: "Daily Reading"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: App/Resources/DailyReading.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+    dependencies:
+      - package: DailyReadingCore
+        product: DailyReadingCore
+
+  DailyReadingTests:
+    type: bundle.unit-test
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Tests/DailyReadingTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dailyreading.app.tests
+    dependencies:
+      - target: DailyReading
+      - package: DailyReadingCore
+        product: DailyReadingCore
+
+  DailyReadingUITests:
+    type: bundle.ui-testing
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Tests/DailyReadingUITests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dailyreading.app.uitests
+    dependencies:
+      - target: DailyReading

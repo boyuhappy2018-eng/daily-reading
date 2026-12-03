@@ -1,0 +1,11 @@
+.DS_Store
+Packages/DailyReadingCore/.build/
+Packages/DailyReadingCore/.swiftpm/
+build_mac/
+dmg_staging/
+*.dmg
+DerivedData/
+xcuserdata/
+.swiftpm/
+__pycache__/
+*.pyc
