@@ -72,6 +72,8 @@ public struct ThemePalette: Sendable {
 }
 
 public enum LiteraryTypography {
+    @MainActor public static var globalScale: Double = 1.0
+
     public static func passageFont(family: ReaderFontFamily, size: Double, italic: Bool = false) -> Font {
         let base: Font
         switch family {
@@ -87,12 +89,14 @@ public enum LiteraryTypography {
         return italic ? base.italic() : base
     }
 
+    @MainActor
     public static func displayTitleFont(size: Double = 28) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+        .system(size: size * globalScale, weight: .semibold, design: .serif)
     }
 
+    @MainActor
     public static func sectionHeadingFont(size: Double = 19) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+        .system(size: size * globalScale, weight: .semibold, design: .serif)
     }
 }
 

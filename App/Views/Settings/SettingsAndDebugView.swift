@@ -97,6 +97,9 @@ public struct SettingsAndDebugView: View {
                 Slider(value: $bindableStore.preferences.globalFontScale, in: 0.85...1.40, step: 0.05)
                     .tint(palette.accent)
                     .accessibilityIdentifier("global_font_scale_slider")
+                Text("Live Preview: Headings, passages, and interface labels are now scaled to \(Int(round(store.preferences.globalFontScale * 100)))%.")
+                    .font(.system(size: round(13.0 * store.preferences.globalFontScale)))
+                    .foregroundStyle(palette.secondaryInk)
             }
 
             HStack {
@@ -291,20 +294,29 @@ public struct SettingsAndDebugView: View {
                         .foregroundStyle(palette.secondaryInk)
                 }
                 Spacer()
-                Button("Authorize & Refresh Alerts") {
-                    Task {
-                        _ = await notificationManager.requestAuthorizationIfNeeded()
-                        await notificationManager.syncSchedule(
-                            readings: store.readings,
-                            craftNotes: store.craftNotes,
-                            weeklyQuizzes: store.weeklyQuizzes,
-                            monthlyExams: store.monthlyExams,
-                            preferences: store.preferences
-                        )
+                HStack(spacing: 8) {
+                    if notificationManager.authorizationStatus == .denied {
+                        Button("Open System Settings") {
+                            notificationManager.openSystemNotificationSettings()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
+                    Button("Authorize & Refresh Alerts") {
+                        Task {
+                            _ = await notificationManager.requestAuthorizationIfNeeded()
+                            await notificationManager.syncSchedule(
+                                readings: store.readings,
+                                craftNotes: store.craftNotes,
+                                weeklyQuizzes: store.weeklyQuizzes,
+                                monthlyExams: store.monthlyExams,
+                                preferences: store.preferences
+                            )
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
 
             Toggle("Prefer iCloud Private Database Sync on Launch", isOn: $cloudKitToggle)

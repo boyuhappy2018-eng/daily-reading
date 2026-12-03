@@ -47,6 +47,7 @@ public struct RootAdaptiveView: View {
     @State private var showingPhoneSettingsSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var isFocusMode: Bool = false
+    @ObservedObject private var notificationManager = NotificationManager.shared
 
     public init(
         store: CurriculumStore,
@@ -73,21 +74,41 @@ public struct RootAdaptiveView: View {
         }
     }
 
+    private var resolvedControlSize: ControlSize {
+        if store.preferences.globalFontScale >= 1.15 { return .large }
+        if store.preferences.globalFontScale <= 0.90 { return .small }
+        return .regular
+    }
+
     public var body: some View {
-        Group {
-            #if os(macOS)
-            splitWorkspaceLayout(allowRightInspector: true)
-            #else
-            if horizontalSizeClass == .compact {
-                iPhoneFourTabLayout
-            } else {
+        let _ = { LiteraryTypography.globalScale = store.preferences.globalFontScale }()
+        return ZStack(alignment: .topTrailing) {
+            Group {
+                #if os(macOS)
                 splitWorkspaceLayout(allowRightInspector: true)
+                #else
+                if horizontalSizeClass == .compact {
+                    iPhoneFourTabLayout
+                } else {
+                    splitWorkspaceLayout(allowRightInspector: true)
+                }
+                #endif
             }
-            #endif
+            .preferredColorScheme(palette.preferredColorScheme(for: store.preferences.theme))
+            .dynamicTypeSize(resolvedDynamicTypeSize)
+            .font(.system(size: round(14.0 * store.preferences.globalFontScale)))
+            .controlSize(resolvedControlSize)
+            .tint(palette.accent)
+
+            if let banner = notificationManager.activeInAppBanner {
+                inAppNotificationToast(banner)
+                    .padding(.top, 14)
+                    .padding(.trailing, 18)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(999)
+            }
         }
-        .preferredColorScheme(palette.preferredColorScheme(for: store.preferences.theme))
-        .dynamicTypeSize(resolvedDynamicTypeSize)
-        .tint(palette.accent)
+        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: notificationManager.activeInAppBanner?.id)
         .onChange(of: isFocusMode) { _, focused in
             withAnimation(.easeInOut(duration: 0.2)) {
                 columnVisibility = focused ? .detailOnly : .all
@@ -98,6 +119,55 @@ public struct RootAdaptiveView: View {
                 isFocusMode = false
             }
         }
+    }
+
+    private func inAppNotificationToast(_ banner: InAppNotificationBanner) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: banner.sfSymbol)
+                .font(.title3)
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(palette.accent)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text("DAILY READING")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(palette.accent)
+                    Spacer()
+                    Button {
+                        notificationManager.dismissInAppBanner()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(banner.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(palette.primaryInk)
+                Text(banner.subtitle)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.secondaryInk)
+                Text(banner.body)
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 1)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: 380, alignment: .leading)
+        .background(palette.elevatedCard)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(palette.accent.opacity(0.35), lineWidth: 1.2)
+        )
+        .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 6)
+        .accessibilityIdentifier("in_app_notification_toast")
     }
 
     // MARK: - macOS & iPadOS Adaptive Split View
