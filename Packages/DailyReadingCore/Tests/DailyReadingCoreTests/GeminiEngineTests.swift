@@ -98,16 +98,26 @@ struct GeminiEngineTests {
         let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
         let day3 = try #require(curriculum.readings.first { $0.dayNumber == 3 })
 
-        let instruction = GeminiSeminarEngine.buildSeminarSystemInstruction(
+        let geminiInstruction = GeminiSeminarEngine.buildSeminarSystemInstruction(
             entry: day3,
             craftNotes: curriculum.craftNotes,
-            recentReadings: curriculum.readings
+            recentReadings: curriculum.readings,
+            googleSearchEnabled: true
         )
-        #expect(instruction.contains(day3.workTitle))
-        #expect(instruction.contains(day3.author))
-        #expect(instruction.contains(day3.openQuestion))
-        #expect(instruction.contains("Day 1:"))
-        #expect(instruction.contains("google_search"))
+        #expect(geminiInstruction.contains(day3.workTitle))
+        #expect(geminiInstruction.contains(day3.author))
+        #expect(geminiInstruction.contains(day3.openQuestion))
+        #expect(geminiInstruction.contains("Day 1:"))
+        #expect(geminiInstruction.contains("google_search"))
+
+        let openAIInstruction = GeminiSeminarEngine.buildSeminarSystemInstruction(
+            entry: day3,
+            craftNotes: curriculum.craftNotes,
+            recentReadings: curriculum.readings,
+            googleSearchEnabled: false
+        )
+        #expect(!openAIInstruction.contains("google_search"))
+        #expect(openAIInstruction.contains("Do not call any external tools"))
 
         let wrapped = """
         Here is the verified next curriculum unit grounded in historical sources:
@@ -117,5 +127,92 @@ struct GeminiEngineTests {
         """
         let extracted = AICurriculumService.extractOutermostJSONObject(AICurriculumService.stripMarkdownCodeFence(wrapped))
         #expect(extracted == "{\"readings\": [], \"craftNotes\": []}")
+    }
+
+    @Test("MarkdownDocumentParser parses headings, blockquotes, lists, tables, dividers, and code blocks")
+    func verifyMarkdownDocumentParser() {
+        let sample = """
+        > **Lady Macbeth:** "Wouldst thou have that / Which thou esteem'st the ornament of life?"
+
+        She *re-frames* his hesitation as cowardice.
+
+        ---
+
+        ### 6. A question to keep the dialogue moving
+
+        - **Public duty:** kingship as sacred trust
+          - Kinship and hospitality
+        - **Personal bravado:** daring as masculinity
+
+        1. First tension
+        2. Second tension
+
+        | Speaker | Core Claim | Tone |
+        | :--- | :---: | ---: |
+        | Macbeth | Moral hesitation | Tragic |
+        | Lady Macbeth | Ambition as courage | Sharp |
+
+        ```swift
+        let ethos = "courage"
+        ```
+        """
+
+        let blocks = MarkdownDocumentParser.parse(sample)
+        #expect(blocks.count == 8)
+
+        guard case .blockquote(_, let quoteText) = blocks[0] else {
+            Issue.record("Expected blockquote at index 0")
+            return
+        }
+        #expect(quoteText.contains("Lady Macbeth"))
+
+        guard case .paragraph(_, let paraText) = blocks[1] else {
+            Issue.record("Expected paragraph at index 1")
+            return
+        }
+        #expect(paraText.contains("re-frames"))
+
+        guard case .horizontalRule = blocks[2] else {
+            Issue.record("Expected horizontalRule at index 2")
+            return
+        }
+
+        guard case .heading(_, let level, let headingText) = blocks[3] else {
+            Issue.record("Expected heading at index 3")
+            return
+        }
+        #expect(level == 3)
+        #expect(headingText == "6. A question to keep the dialogue moving")
+
+        guard case .bulletList(_, let bullets) = blocks[4] else {
+            Issue.record("Expected bulletList at index 4")
+            return
+        }
+        #expect(bullets.count == 3)
+        #expect(bullets[0].indent == 0)
+        #expect(bullets[1].indent == 1)
+
+        guard case .orderedList(_, let ordered) = blocks[5] else {
+            Issue.record("Expected orderedList at index 5")
+            return
+        }
+        #expect(ordered.count == 2)
+        #expect(ordered[1].marker == "2.")
+
+        guard case .table(_, let headers, let alignments, let rows) = blocks[6] else {
+            Issue.record("Expected table at index 6")
+            return
+        }
+        #expect(headers == ["Speaker", "Core Claim", "Tone"])
+        #expect(alignments == [.leading, .center, .trailing])
+        #expect(rows.count == 2)
+        #expect(rows[0] == ["Macbeth", "Moral hesitation", "Tragic"])
+
+        guard case .codeBlock(_, let language, let code) = blocks[7] else {
+            Issue.record("Expected codeBlock at index 7")
+            return
+        }
+        #expect(language == "swift")
+        #expect(code.contains("let ethos"))
     }
 }

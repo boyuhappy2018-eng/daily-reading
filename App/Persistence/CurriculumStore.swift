@@ -64,6 +64,7 @@ public final class CurriculumStore {
 
     public var isTutorThinkingByDay: [Int: Bool] = [:]
     public var tutorErrorByDay: [Int: String] = [:]
+    public var failedSeminarMessageByDay: [Int: String] = [:]
     public var reflectionCritiqueByDay: [Int: GeminiClientResponse] = [:]
     public var isCritiquingReflectionByDay: [Int: Bool] = [:]
     public var connectionTestMessage: String? = nil
@@ -633,6 +634,7 @@ public final class CurriculumStore {
     public func clearSeminarHistory(dayNumber: Int) {
         seminarHistoryByDay[dayNumber] = []
         tutorErrorByDay[dayNumber] = nil
+        failedSeminarMessageByDay[dayNumber] = nil
         reflectionCritiqueByDay[dayNumber] = nil
     }
 
@@ -647,6 +649,7 @@ public final class CurriculumStore {
         let userTurn = SeminarDialogueTurn(role: .user, text: trimmed)
         seminarHistoryByDay[dayNumber] = priorHistory + [userTurn]
         tutorErrorByDay[dayNumber] = nil
+        failedSeminarMessageByDay[dayNumber] = nil
         isTutorThinkingByDay[dayNumber] = true
         defer { isTutorThinkingByDay[dayNumber] = false }
 
@@ -672,6 +675,8 @@ public final class CurriculumStore {
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
+            seminarHistoryByDay[dayNumber] = priorHistory
+            failedSeminarMessageByDay[dayNumber] = trimmed
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
     }
@@ -713,6 +718,7 @@ public final class CurriculumStore {
         let userPromptSummary = "Break down Quiz Question: \"\(question.prompt)\""
         seminarHistoryByDay[dayNumber] = priorHistory + [SeminarDialogueTurn(role: .user, text: userPromptSummary)]
         tutorErrorByDay[dayNumber] = nil
+        failedSeminarMessageByDay[dayNumber] = nil
         isTutorThinkingByDay[dayNumber] = true
         defer { isTutorThinkingByDay[dayNumber] = false }
 
@@ -736,6 +742,7 @@ public final class CurriculumStore {
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
+            seminarHistoryByDay[dayNumber] = priorHistory
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
     }

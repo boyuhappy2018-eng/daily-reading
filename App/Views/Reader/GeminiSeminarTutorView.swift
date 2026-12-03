@@ -56,9 +56,9 @@ public struct GeminiSeminarTutorView: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text(store.aiConfiguration.enableGoogleSearchGrounding
+                    Text((store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
                          ? "Gemini is close-reading and grounding with Google Search..."
-                         : "Gemini is close-reading the passage...")
+                         : "Seminar tutor is close-reading the passage...")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }
@@ -66,14 +66,32 @@ public struct GeminiSeminarTutorView: View {
             }
 
             if let errorMessage = store.tutorErrorByDay[entry.dayNumber], !errorMessage.isEmpty {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.caption)
-                        .foregroundStyle(palette.warning)
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(palette.warning)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(palette.warning)
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(palette.warning)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if let retryText = store.failedSeminarMessageByDay[entry.dayNumber], !retryText.isEmpty {
+                        HStack {
+                            Spacer()
+                            Button {
+                                sendMessage(retryText)
+                            } label: {
+                                Label("Retry Message", systemImage: "arrow.clockwise")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                            .disabled(isThinking)
+                        }
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -252,18 +270,26 @@ public struct GeminiSeminarTutorView: View {
                 Text(turn.text)
                     .font(.footnote)
                     .foregroundStyle(.white)
+                    .textSelection(.enabled)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     .background(palette.accent)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contextMenu {
+                        Button {
+                            ClipboardHelper.copyText(turn.text)
+                        } label: {
+                            Label("Copy Message", systemImage: "doc.on.doc")
+                        }
+                    }
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(.init(turn.text))
-                    .font(.footnote)
-                    .foregroundStyle(palette.primaryInk)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 10) {
+                RichMarkdownView(
+                    markdown: turn.text,
+                    palette: palette,
+                    baseFontSize: 13.5
+                )
 
                 if !turn.searchQueries.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -307,11 +333,29 @@ public struct GeminiSeminarTutorView: View {
                     }
                     .padding(.top, 2)
                 }
+
+                Divider()
+                    .overlay(palette.borderHairline.opacity(0.6))
+
+                HStack(spacing: 8) {
+                    Text(turn.modelUsed)
+                        .font(.caption2)
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+
+                    Spacer()
+
+                    CopyMarkdownButton(text: turn.text, palette: palette)
+                }
             }
-            .padding(12)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.subtleSurface.opacity(0.65))
+            .background(palette.subtleSurface.opacity(0.68))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(palette.borderHairline.opacity(0.55), lineWidth: 0.75)
+            )
         }
     }
 

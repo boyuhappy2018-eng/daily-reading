@@ -190,8 +190,8 @@ public struct OpenQuestionReflectionCardView: View {
                     }
 
                     if let critique = store.reflectionCritiqueByDay[entry.dayNumber] {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 8) {
                                 Label("Gemini Seminar Critique", systemImage: "sparkles")
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(palette.accent)
@@ -199,12 +199,13 @@ public struct OpenQuestionReflectionCardView: View {
                                 Text(critique.modelUsed)
                                     .font(.caption2)
                                     .foregroundStyle(palette.mutedInk)
+                                CopyMarkdownButton(text: critique.text, palette: palette)
                             }
-                            Text(.init(critique.text))
-                                .font(.caption)
-                                .foregroundStyle(palette.primaryInk)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
+                            RichMarkdownView(
+                                markdown: critique.text,
+                                palette: palette,
+                                baseFontSize: 13
+                            )
 
                             if !critique.citations.isEmpty {
                                 ForEach(critique.citations.prefix(3)) { source in

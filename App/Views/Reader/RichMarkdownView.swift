@@ -1,0 +1,325 @@
+import SwiftUI
+import DailyReadingCore
+
+public struct RichMarkdownView: View {
+    public let markdown: String
+    public let palette: ThemePalette
+    public let baseFontSize: Double
+
+    public init(
+        markdown: String,
+        palette: ThemePalette,
+        baseFontSize: Double = 13.5
+    ) {
+        self.markdown = markdown
+        self.palette = palette
+        self.baseFontSize = baseFontSize
+    }
+
+    private var blocks: [MarkdownBlock] {
+        MarkdownDocumentParser.parse(markdown)
+    }
+
+    private var scaledBaseSize: CGFloat {
+        CGFloat(baseFontSize * LiteraryTypography.globalScale)
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(blocks) { block in
+                renderBlock(block)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
+    }
+
+    @ViewBuilder
+    private func renderBlock(_ block: MarkdownBlock) -> some View {
+        switch block {
+        case .heading(_, let level, let text):
+            inlineMarkdownText(text)
+                .font(headingFont(for: level))
+                .foregroundStyle(level <= 2 ? palette.primaryInk : palette.accent)
+                .padding(.top, level <= 2 ? 6 : 4)
+                .fixedSize(horizontal: false, vertical: true)
+
+        case .paragraph(_, let text):
+            inlineMarkdownText(text)
+                .font(.system(size: scaledBaseSize, weight: .regular))
+                .foregroundStyle(palette.primaryInk)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+
+        case .bulletList(_, let items):
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(items) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(item.indent == 0 ? "•" : (item.indent == 1 ? "◦" : "▪"))
+                            .font(.system(size: scaledBaseSize, weight: .bold))
+                            .foregroundStyle(palette.accent)
+                            .frame(width: 12, alignment: .center)
+
+                        inlineMarkdownText(item.text)
+                            .font(.system(size: scaledBaseSize, weight: .regular))
+                            .foregroundStyle(palette.primaryInk)
+                            .lineSpacing(3.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.leading, CGFloat(item.indent) * 16)
+                }
+            }
+
+        case .orderedList(_, let items):
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(items) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(item.marker)
+                            .font(.system(size: scaledBaseSize * 0.94, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(palette.accent)
+                            .frame(minWidth: 20, alignment: .trailing)
+
+                        inlineMarkdownText(item.text)
+                            .font(.system(size: scaledBaseSize, weight: .regular))
+                            .foregroundStyle(palette.primaryInk)
+                            .lineSpacing(3.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.leading, CGFloat(item.indent) * 16)
+                }
+            }
+
+        case .blockquote(_, let text):
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(palette.accent.opacity(0.75))
+                    .frame(width: 3)
+
+                inlineMarkdownText(text)
+                    .font(.system(size: scaledBaseSize, weight: .regular, design: .serif).italic())
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.accentSoftFill.opacity(0.65))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+        case .horizontalRule:
+            Divider()
+                .overlay(palette.borderHairline.opacity(0.85))
+                .padding(.vertical, 4)
+
+        case .codeBlock(_, let language, let code):
+            MarkdownCodeBlockCard(
+                language: language,
+                code: code,
+                palette: palette,
+                fontSize: scaledBaseSize * 0.9
+            )
+
+        case .table(_, let headers, let alignments, let rows):
+            renderTable(headers: headers, alignments: alignments, rows: rows)
+        }
+    }
+
+    private func renderTable(
+        headers: [String],
+        alignments: [MarkdownTableAlignment],
+        rows: [[String]]
+    ) -> some View {
+        ScrollView(.horizontal, showsIndicators: true) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    ForEach(Array(headers.enumerated()), id: \.offset) { colIndex, header in
+                        let colAlign = colIndex < alignments.count ? alignments[colIndex] : .leading
+                        inlineMarkdownText(header)
+                            .font(.system(size: scaledBaseSize * 0.92, weight: .semibold))
+                            .foregroundStyle(palette.primaryInk)
+                            .multilineTextAlignment(textAlignment(for: colAlign))
+                            .frame(minWidth: 96, maxWidth: 240, alignment: frameAlignment(for: colAlign))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(palette.accentSoftFill)
+                            .overlay(alignment: .trailing) {
+                                if colIndex < headers.count - 1 {
+                                    Rectangle()
+                                        .fill(palette.borderHairline.opacity(0.7))
+                                        .frame(width: 1)
+                                }
+                            }
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(palette.borderHairline)
+                        .frame(height: 1)
+                }
+
+                ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { colIndex, cell in
+                            let colAlign = colIndex < alignments.count ? alignments[colIndex] : .leading
+                            inlineMarkdownText(cell)
+                                .font(.system(size: scaledBaseSize * 0.91, weight: .regular))
+                                .foregroundStyle(palette.primaryInk)
+                                .multilineTextAlignment(textAlignment(for: colAlign))
+                                .lineSpacing(2.5)
+                                .frame(minWidth: 96, maxWidth: 240, alignment: frameAlignment(for: colAlign))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(rowIndex.isMultiple(of: 2) ? palette.elevatedCard.opacity(0.65) : palette.subtleSurface.opacity(0.45))
+                                .overlay(alignment: .trailing) {
+                                    if colIndex < row.count - 1 {
+                                        Rectangle()
+                                            .fill(palette.borderHairline.opacity(0.55))
+                                            .frame(width: 1)
+                                    }
+                                }
+                        }
+                    }
+                    .overlay(alignment: .bottom) {
+                        if rowIndex < rows.count - 1 {
+                            Rectangle()
+                                .fill(palette.borderHairline.opacity(0.55))
+                                .frame(height: 1)
+                        }
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(palette.borderHairline, lineWidth: 1)
+            )
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func headingFont(for level: Int) -> Font {
+        switch level {
+        case 1:
+            return .system(size: scaledBaseSize * 1.38, weight: .bold, design: .serif)
+        case 2:
+            return .system(size: scaledBaseSize * 1.22, weight: .bold, design: .serif)
+        case 3:
+            return .system(size: scaledBaseSize * 1.10, weight: .semibold, design: .serif)
+        default:
+            return .system(size: scaledBaseSize * 1.02, weight: .semibold)
+        }
+    }
+
+    private func inlineMarkdownText(_ source: String) -> Text {
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace
+        )
+        if let attributed = try? AttributedString(markdown: source, options: options) {
+            return Text(attributed)
+        }
+        return Text(source)
+    }
+
+    private func frameAlignment(for alignment: MarkdownTableAlignment) -> Alignment {
+        switch alignment {
+        case .leading: return .leading
+        case .center: return .center
+        case .trailing: return .trailing
+        }
+    }
+
+    private func textAlignment(for alignment: MarkdownTableAlignment) -> TextAlignment {
+        switch alignment {
+        case .leading: return .leading
+        case .center: return .center
+        case .trailing: return .trailing
+        }
+    }
+}
+
+private struct MarkdownCodeBlockCard: View {
+    let language: String?
+    let code: String
+    let palette: ThemePalette
+    let fontSize: CGFloat
+
+    @State private var copied: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text((language?.isEmpty == false ? language! : "Code").uppercased())
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(palette.mutedInk)
+                Spacer()
+                Button {
+                    ClipboardHelper.copyText(code)
+                    copied = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.6))
+                        copied = false
+                    }
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(copied ? palette.success : palette.secondaryInk)
+                }
+                .buttonStyle(.plain)
+            }
+
+            ScrollView(.horizontal, showsIndicators: true) {
+                Text(code)
+                    .font(.system(size: fontSize, weight: .regular, design: .monospaced))
+                    .foregroundStyle(palette.primaryInk)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.elevatedCard)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(palette.borderHairline, lineWidth: 1)
+        )
+    }
+}
+
+public struct CopyMarkdownButton: View {
+    public let text: String
+    public let palette: ThemePalette
+
+    @State private var copied: Bool = false
+
+    public init(text: String, palette: ThemePalette) {
+        self.text = text
+        self.palette = palette
+    }
+
+    public var body: some View {
+        Button {
+            ClipboardHelper.copyText(text)
+            copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.8))
+                copied = false
+            }
+        } label: {
+            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(copied ? palette.success.opacity(0.14) : palette.elevatedCard)
+                .foregroundStyle(copied ? palette.success : palette.secondaryInk)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(palette.borderHairline.opacity(0.8), lineWidth: 0.75)
+                )
+        }
+        .buttonStyle(.plain)
+        .help("Copy full response")
+    }
+}

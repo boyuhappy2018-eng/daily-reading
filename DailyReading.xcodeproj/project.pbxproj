@@ -24,6 +24,7 @@
 		E2A97F760EF7F4BAFAA45410 /* QuickCheckQuizView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */; };
 		E427E32AD0643CFB08A1B6F5 /* ReadingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */; };
 		E9718DD41BCA26C3AD9158EA /* ReflectionCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */; };
+		DD3E989A866D0A1AC0DAC41F /* RichMarkdownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D7A389EB4811579D9E686C /* RichMarkdownView.swift */; };
 		165E56FF31350E0230E4FC5D /* RootAdaptiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */; };
 		3161DE7FD0788962A3B43DBE /* AppUpdateCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */; };
 		6886562042F5E415C25C6658 /* CurriculumExpansionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */; };
@@ -77,6 +78,7 @@
 		BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "QuickCheckQuizView.swift"; path = "App/Views/Reader/QuickCheckQuizView.swift"; sourceTree = "<group>"; };
 		95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReadingDetailView.swift"; path = "App/Views/Reader/ReadingDetailView.swift"; sourceTree = "<group>"; };
 		DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ReflectionCardView.swift"; path = "App/Views/Reader/ReflectionCardView.swift"; sourceTree = "<group>"; };
+		C4D7A389EB4811579D9E686C /* RichMarkdownView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RichMarkdownView.swift"; path = "App/Views/Reader/RichMarkdownView.swift"; sourceTree = "<group>"; };
 		23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RootAdaptiveView.swift"; path = "App/Views/RootAdaptiveView.swift"; sourceTree = "<group>"; };
 		9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppUpdateCardView.swift"; path = "App/Views/Settings/AppUpdateCardView.swift"; sourceTree = "<group>"; };
 		80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "CurriculumExpansionView.swift"; path = "App/Views/Settings/CurriculumExpansionView.swift"; sourceTree = "<group>"; };
@@ -159,6 +161,7 @@
 				BE6587CE61A6D3DBBB564D35 /* QuickCheckQuizView.swift */,
 				95ADF0EEB9F8F1A4527B908F /* ReadingDetailView.swift */,
 				DD1CE7D3610CEBD7DEFED336 /* ReflectionCardView.swift */,
+				C4D7A389EB4811579D9E686C /* RichMarkdownView.swift */,
 				23A813BB00D002C3292B4BEC /* RootAdaptiveView.swift */,
 				9439AD1A8C4D6DFAB90FF11F /* AppUpdateCardView.swift */,
 				80C9713F5FEAD63A81731A0A /* CurriculumExpansionView.swift */,
@@ -337,6 +340,7 @@
 				E2A97F760EF7F4BAFAA45410,
 				E427E32AD0643CFB08A1B6F5,
 				E9718DD41BCA26C3AD9158EA,
+				DD3E989A866D0A1AC0DAC41F,
 				165E56FF31350E0230E4FC5D,
 				3161DE7FD0788962A3B43DBE,
 				6886562042F5E415C25C6658,

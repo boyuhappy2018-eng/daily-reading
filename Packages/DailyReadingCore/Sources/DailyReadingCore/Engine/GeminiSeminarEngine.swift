@@ -198,7 +198,8 @@ public enum GeminiClient {
         systemInstruction: String,
         turns: [SeminarDialogueTurn],
         temperature: Double,
-        responseMimeType: String?
+        responseMimeType: String?,
+        allowToolFailureRetry: Bool = true
     ) async throws -> GeminiClientResponse {
         let cleanEndpoint = config.endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanEndpoint.isEmpty, let url = URL(string: cleanEndpoint) else {
@@ -238,6 +239,20 @@ public enum GeminiClient {
             let (data, response) = try await URLSession.shared.data(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 let errText = String(decoding: data, as: UTF8.self)
+                if allowToolFailureRetry &&
+                    http.statusCode == 400 &&
+                    (errText.contains("tool_use_failed") || errText.localizedCaseInsensitiveContains("Tool choice is none")) {
+                    let reinforcedSystem = cleanSystem + "\n\nCRITICAL RUNTIME RULE: No tools or functions are enabled in this session. Never emit a tool call, function call, or JSON tool payload. Reply directly in clean Markdown prose."
+                    return try await callOpenAICompatible(
+                        config: config,
+                        apiKey: apiKey,
+                        systemInstruction: reinforcedSystem,
+                        turns: turns,
+                        temperature: min(temperature, 0.4),
+                        responseMimeType: responseMimeType,
+                        allowToolFailureRetry: false
+                    )
+                }
                 throw CurriculumExpansionError.networkFailure("API HTTP \(http.statusCode): \(errText.prefix(220))")
             }
             let text = try AICurriculumService.extractMessageContent(fromOpenAIResponse: data)
@@ -346,7 +361,8 @@ public enum GeminiSeminarEngine {
         craftNotes: [CraftNoteDTO],
         recentReadings: [ReadingEntryDTO],
         scholarMemory: ScholarMemoryProfile? = nil,
-        continuityDigest: String? = nil
+        continuityDigest: String? = nil,
+        googleSearchEnabled: Bool = false
     ) -> String {
         let passageBody = entry.textBlocks.map { block in
             let prefix = block.speaker.map { "[\($0)] " } ?? ""
@@ -378,6 +394,10 @@ public enum GeminiSeminarEngine {
             return "\n\nCROSS-DAY LEARNING & CONVERSATION MEMORY:\n\(digest)"
         }()
 
+        let groundingRule = googleSearchEnabled
+            ? "2. Use live Google Search (google_search tool) when helpful to verify historical context, biographical nuance, classical allusions, etymologies, or scholarly debates — do not guess dates or facts."
+            : "2. Answer directly from your literary, historical, and etymological knowledge in clean Markdown. Do not call any external tools, web-search functions, or tool payloads."
+
         return """
         You are the reader's Oxford-style Socratic Seminar Companion inside the Daily Reading app.
         Your goal is to deliver an authentic, intellectually incisive, high-agency seminar conversation — never canned boilerplate, never sycophantic filler, never generic textbook summaries.\(memoryBlock)\(continuityBlock)
@@ -396,8 +416,8 @@ public enum GeminiSeminarEngine {
 
         SEMINAR GUIDELINES:
         1. Quote exact words or lines from the passage above whenever you analyze imagery, syntax, or argument. Never fabricate lines.
-        2. Use live Google Search (google_search tool) when helpful to verify historical context, biographical nuance, classical allusions, etymologies, or scholarly debates — do not guess dates or facts.
-        3. Respond with direct clarity, literary precision, and real dialectical pushback calibrated to the reader's memory profile and prior discussions. Keep paragraphs tight and readable.
+        \(groundingRule)
+        3. Respond with direct clarity, literary precision, and real dialectical pushback calibrated to the reader's memory profile and prior discussions. Format cleanly with Markdown headings, bullets, blockquotes, bold/italic emphasis, or compact comparison tables when they sharpen clarity.
         4. Default to crisp literary English matching the reading (unless the reader writes in another language, in which case engage fluidly while preserving key English quotes).
         5. End explorations naturally with a sharp Socratic follow-up question or tension when inviting dialogue.
         """
@@ -413,19 +433,21 @@ public enum GeminiSeminarEngine {
         scholarMemory: ScholarMemoryProfile? = nil,
         continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
+        let useSearch = config.provider == .googleGemini && config.enableGoogleSearchGrounding
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: craftNotes,
             recentReadings: recentReadings,
             scholarMemory: scholarMemory,
-            continuityDigest: continuityDigest
+            continuityDigest: continuityDigest,
+            googleSearchEnabled: useSearch
         )
         let turns = history + [SeminarDialogueTurn(role: .user, text: userMessage)]
         return try await GeminiClient.generateContent(
             config: config,
             systemInstruction: system,
             turns: turns,
-            useGoogleSearch: config.enableGoogleSearchGrounding,
+            useGoogleSearch: useSearch,
             temperature: 0.55
         )
     }
@@ -439,12 +461,14 @@ public enum GeminiSeminarEngine {
         scholarMemory: ScholarMemoryProfile? = nil,
         continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
+        let useSearch = config.provider == .googleGemini && config.enableGoogleSearchGrounding
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: craftNotes,
             recentReadings: recentReadings,
             scholarMemory: scholarMemory,
-            continuityDigest: continuityDigest
+            continuityDigest: continuityDigest,
+            googleSearchEnabled: useSearch
         )
         let prompt = """
         The reader wrote this personal reflection in response to today's Profound Open Question ("\(entry.openQuestion)"):
@@ -463,7 +487,7 @@ public enum GeminiSeminarEngine {
             config: config,
             systemInstruction: system,
             turns: [SeminarDialogueTurn(role: .user, text: prompt)],
-            useGoogleSearch: config.enableGoogleSearchGrounding,
+            useGoogleSearch: useSearch,
             temperature: 0.45
         )
     }
@@ -476,15 +500,20 @@ public enum GeminiSeminarEngine {
         scholarMemory: ScholarMemoryProfile? = nil,
         continuityDigest: String? = nil
     ) async throws -> GeminiClientResponse {
+        let useSearch = config.provider == .googleGemini && config.enableGoogleSearchGrounding
         let system = buildSeminarSystemInstruction(
             entry: entry,
             craftNotes: [],
             recentReadings: [],
             scholarMemory: scholarMemory,
-            continuityDigest: continuityDigest
+            continuityDigest: continuityDigest,
+            googleSearchEnabled: useSearch
         )
         let optionsList = question.options.map { "\($0.key)) \($0.text)" }.joined(separator: "\n")
         let choiceLine = chosenKey.map { "The reader selected option \($0)." } ?? "The reader asked before selecting an answer."
+        let insightHint = useSearch
+            ? "One literary or historical insight (grounded via web search if illuminating) that makes this passage unforgettable."
+            : "One literary or historical insight that makes this passage unforgettable."
 
         let prompt = """
         Break down this comprehension question deeply by citing exact evidence from today's passage:
@@ -499,13 +528,13 @@ public enum GeminiSeminarEngine {
         In 3 tight bullets:
         - Why option \(question.correctKey) holds up under close reading (quote specific words).
         - Why the strongest distractor (especially \(chosenKey ?? "the closest runner-up")) tempts careful readers and where it falls short.
-        - One literary or historical insight (grounded via web search if illuminating) that makes this passage unforgettable.
+        - \(insightHint)
         """
         return try await GeminiClient.generateContent(
             config: config,
             systemInstruction: system,
             turns: [SeminarDialogueTurn(role: .user, text: prompt)],
-            useGoogleSearch: config.enableGoogleSearchGrounding,
+            useGoogleSearch: useSearch,
             temperature: 0.35
         )
     }
