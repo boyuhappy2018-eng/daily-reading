@@ -607,7 +607,7 @@
 
     const GEMINI_STATE = {
       key: (typeof localStorage !== 'undefined' && localStorage.getItem('dr_gemini_key')) || '',
-      model: (typeof localStorage !== 'undefined' && localStorage.getItem('dr_gemini_model')) || 'gemini-2.5-pro',
+      model: (typeof localStorage !== 'undefined' && localStorage.getItem('dr_gemini_model')) || 'gemini-4-hydrogen',
       search: (typeof localStorage !== 'undefined' ? localStorage.getItem('dr_gemini_search') !== 'false' : true),
       historyByDay: {},
       thinkingDay: null,
@@ -621,7 +621,7 @@
 
     function saveGeminiConfig(key, model, search) {
       GEMINI_STATE.key = (key || '').trim();
-      GEMINI_STATE.model = (model || 'gemini-2.5-pro').trim();
+      GEMINI_STATE.model = (model || 'gemini-4-hydrogen').trim();
       GEMINI_STATE.search = !!search;
       try {
         localStorage.setItem('dr_gemini_key', GEMINI_STATE.key);
@@ -995,7 +995,7 @@
           </p>
           <div class="grid sm:grid-cols-2 gap-2">
             <select id="settings-gm-model" onchange="saveGeminiConfig(document.getElementById('settings-gm-key').value, this.value, document.getElementById('settings-gm-search').checked)" class="px-2.5 py-1.5 rounded-xl border text-xs bg-transparent" style="border-color:var(--r-border)">
-              ${['gemini-2.5-pro','gemini-2.5-flash','gemini-3.1-pro-preview'].map(m=>`<option value="${m}" ${GEMINI_STATE.model===m?'selected':''}>${m}</option>`).join('')}
+              ${['gemini-4-hydrogen','gemini-4-argon','gemini-4-neon','gemini-4-carbon','gemini-2.5-pro'].map(m=>`<option value="${m}" ${GEMINI_STATE.model===m?'selected':''}>${m}</option>`).join('')}
             </select>
             <input id="settings-gm-key" type="password" value="${escapeHTML(GEMINI_STATE.key)}" placeholder="Gemini API Key (AIza...)" onchange="saveGeminiConfig(this.value, document.getElementById('settings-gm-model').value, document.getElementById('settings-gm-search').checked)" class="px-2.5 py-1.5 rounded-xl border text-xs bg-transparent" style="border-color:var(--r-border)">
           </div>

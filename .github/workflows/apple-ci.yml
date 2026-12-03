@@ -35,6 +35,8 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=macOS' \
             -derivedDataPath build_mac \
+            MARKETING_VERSION="1.0.${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO
 
           APP_PATH=$(find build_mac/Build/Products/Release -maxdepth 2 -name "DailyReading.app" | head -n 1)
@@ -51,25 +53,29 @@ jobs:
             -ov -format UDZO \
             DailyReading-macOS.dmg
 
+          export COMMIT_MSG=$(git log -1 --pretty=%s)
+          export SHORT_SHA=$(git rev-parse --short HEAD)
+          export NOW_ISO=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          export CI_RUN_NUM="${{ github.run_number }}"
+          python3 - <<'PYEOF'
+          import json, os
+          with open("update-manifest.json", "w") as f:
+              json.dump({
+                  "version": f"1.0.{os.environ['CI_RUN_NUM']}",
+                  "buildNumber": int(os.environ["CI_RUN_NUM"]),
+                  "commitSHA": os.environ["SHORT_SHA"],
+                  "publishedAt": os.environ["NOW_ISO"],
+                  "notes": os.environ["COMMIT_MSG"].strip(),
+                  "dmgFilename": "DailyReading-macOS.dmg",
+                  "iosIpaFilename": "DailyReading-iOS-Unsigned.ipa"
+              }, f, indent=2)
+          PYEOF
+
       - name: Upload Downloadable DailyReading-macOS.dmg Artifact
         uses: actions/upload-artifact@v4
         with:
           name: DailyReading-macOS-DMG
           path: DailyReading-macOS.dmg
-
-      - name: Publish Rolling GitHub Release with DailyReading-macOS.dmg
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="latest-macos-dmg"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" DailyReading-macOS.dmg --clobber
-          else
-            gh release create "$TAG" DailyReading-macOS.dmg \
-              --title "Daily Reading for macOS (.dmg)" \
-              --notes "Automated cloud macOS build of Daily Reading (Full Month 1 + 3-Year Curriculum Sustainability). Drag DailyReading.app to Applications; if Gatekeeper warns about an unsigned build, right-click -> Open."
-          fi
 
       - name: Build & Test iOS 17+ (iPhone Simulator)
         run: |
@@ -88,3 +94,36 @@ jobs:
             -scheme DailyReading \
             -destination "platform=iOS Simulator,id=$IPAD_SIM" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Package Unsigned iOS .ipa for Sideload / Device Preview
+        run: |
+          xcodebuild build \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build_ios \
+            MARKETING_VERSION="1.0.${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+          IOS_APP=$(find build_ios/Build/Products/Release-iphoneos -maxdepth 2 -name "DailyReading.app" | head -n 1)
+          test -n "$IOS_APP"
+          rm -rf ipa_staging
+          mkdir -p ipa_staging/Payload
+          cp -R "$IOS_APP" ipa_staging/Payload/
+          (cd ipa_staging && zip -r -q ../DailyReading-iOS-Unsigned.ipa Payload)
+
+      - name: Publish Rolling GitHub Release (macOS DMG + Manifest + iOS IPA)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-macos-dmg"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" DailyReading-macOS.dmg update-manifest.json DailyReading-iOS-Unsigned.ipa --clobber
+          else
+            gh release create "$TAG" DailyReading-macOS.dmg update-manifest.json DailyReading-iOS-Unsigned.ipa \
+              --title "Daily Reading for macOS & iOS" \
+              --notes "Automated cloud builds of Daily Reading (macOS .dmg, auto-update manifest, and unsigned iOS .ipa for Sideloadly/AltStore). Drag DailyReading.app to Applications; right-click -> Open on first launch."
+          fi

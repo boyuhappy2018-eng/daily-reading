@@ -36,6 +36,7 @@ public struct SettingsAndDebugView: View {
                 owlEscalationPreviewLabCard
                 cadenceSimulatorCard
                 CurriculumExpansionView(store: store)
+                AppUpdateCardView(store: store)
                 googleSheetsExportCard
             }
             .frame(maxWidth: 780, alignment: .leading)

@@ -154,7 +154,7 @@ public struct CurriculumExpansionView: View {
                 }
 
                 HStack(spacing: 8) {
-                    TextField("Model (e.g. gemini-2.5-pro)", text: $bindableStore.aiConfiguration.modelName)
+                    TextField("Model (e.g. gemini-4-hydrogen)", text: $bindableStore.aiConfiguration.modelName)
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
 

@@ -4,11 +4,13 @@ import Testing
 
 @Suite("Google Gemini Native Engine, Search Grounding & Socratic Seminar")
 struct GeminiEngineTests {
-    @Test("AICompanionConfiguration defaults to native Google Gemini 2.5 Pro with Google Search grounding")
+    @Test("AICompanionConfiguration defaults to native Google Gemini 4 Hydrogen with Google Search grounding")
     func verifyGeminiDefaultConfigurationAndMigration() throws {
         let fresh = AICompanionConfiguration()
         #expect(fresh.provider == .googleGemini)
-        #expect(fresh.modelName == "gemini-2.5-pro")
+        #expect(fresh.modelName == "gemini-4-hydrogen")
+        #expect(AICompanionConfiguration.recommendedGeminiModels.contains("gemini-4-hydrogen"))
+        #expect(AICompanionConfiguration.recommendedGeminiModels.contains("gemini-4-carbon"))
         #expect(fresh.endpointURL == "https://generativelanguage.googleapis.com/v1beta")
         #expect(fresh.enableGoogleSearchGrounding == true)
 
@@ -23,7 +25,7 @@ struct GeminiEngineTests {
         """
         let migrated = try JSONDecoder().decode(AICompanionConfiguration.self, from: Data(legacyEmptyJSON.utf8))
         #expect(migrated.provider == .googleGemini)
-        #expect(migrated.modelName == "gemini-2.5-pro")
+        #expect(migrated.modelName == "gemini-4-hydrogen")
         #expect(migrated.enableGoogleSearchGrounding == true)
 
         // Legacy config with an explicit OpenAI key preserves compatibility
