@@ -970,7 +970,12 @@
       showToast('Copied to clipboard');
     }
     function resetToFreshDayOne() {
-      if (!confirm('Reset all progress to a fresh Day 1? (Your API key and sync settings stay intact.)')) return;
+      const typed = prompt('⚠️ DANGER: This will erase all completed days, quiz scores, reflections, vocabulary mastery, and AI chat threads back to Day 1.\\n\\nType RESET in all caps to confirm:');
+      if (typed === null) return;
+      if (typed.trim() !== 'RESET') {
+        showToast('Reset cancelled (must type RESET exactly)');
+        return;
+      }
       state.envelope.readings.forEach((r) => {
         r.completed = false; r.completedAtISO = null; r.userAnswers = null; r.score = null; r.personalReflection = null;
         (r.vocabulary || []).forEach((v) => { v.mastered = false; v.reviewCount = 0; v.nextReviewDateBJT = null; });
@@ -1299,10 +1304,13 @@
             <span>Spoiler-Free Daily Cadence</span>
             <button class="btn small ${state.envelope.preferences.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${state.envelope.preferences.hideFutureSpoilers !== false ? 'ON (No Spoilers)' : 'OFF (Show All 28 Days)'}</button>
           </div>
-          <div class="space-between">
-            <span>Fresh Day 1 Start</span>
-            <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress</button>
-          </div>
+          <details style="margin-top:8px;">
+            <summary class="muted" style="cursor:pointer;font-weight:600;">⚠️ Danger Zone · Clean-Slate Day 1 Reset</summary>
+            <div class="space-between" style="margin-top:10px;">
+              <span class="muted">Requires typing <strong>RESET</strong> to confirm</span>
+              <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress…</button>
+            </div>
+          </details>
         </div>
       `;
     }

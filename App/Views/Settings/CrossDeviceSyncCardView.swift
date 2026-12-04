@@ -7,7 +7,9 @@ public struct CrossDeviceSyncCardView: View {
     @State private var cloudSync = CloudGistSyncService.shared
     @State private var lanServer = LanSyncServer.shared
     @State private var preferPublicHTTPSPWA: Bool = false
+    @State private var showDangerZone: Bool = false
     @State private var showResetConfirm: Bool = false
+    @State private var resetConfirmationInput: String = ""
     @State private var copiedLinkMessage: Bool = false
 
     public init(store: CurriculumStore) {
@@ -211,30 +213,72 @@ public struct CrossDeviceSyncCardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             #endif
 
-            // MARK: - Optional Clean Slate Reset (for Friends / Fresh Start)
-            HStack {
-                Text("Want a completely fresh Day 1 start (0 completed)?")
-                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
+            // MARK: - Danger Zone: Optional Clean Slate Reset (3-Layer Anti-Accidental Protection)
+            DisclosureGroup(isExpanded: $showDangerZone) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Only use this if you or a friend want to erase all completed days, quiz scores, reflections, and AI chat threads to start from Day 1 with 0 progress. Your API keys remain untouched.")
+                        .font(LiteraryTypography.uiFont(11, scale: scale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack {
+                        Spacer()
+                        Button("Reset to Fresh Day 1…", role: .destructive) {
+                            resetConfirmationInput = ""
+                            showResetConfirm = true
+                        }
+                        .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(.top, 6)
+            } label: {
+                Label("Danger Zone · Clean-Slate Day 1 Reset", systemImage: "exclamationmark.shield.fill")
+                    .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
                     .foregroundStyle(palette.mutedInk)
-                Spacer()
-                Button("Reset to Fresh Day 1", role: .destructive) {
-                    showResetConfirm = true
-                }
-                .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
             }
-            .confirmationDialog(
-                "Reset all reading progress to Day 1?",
-                isPresented: $showResetConfirm,
-                titleVisibility: .visible
-            ) {
-                Button("Reset Progress (Keep API Key & Readings)", role: .destructive) {
-                    store.resetProgressToFreshDayOne()
+            .sheet(isPresented: $showResetConfirm) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Label("Confirm Clean-Slate Reset", systemImage: "exclamationmark.triangle.fill")
+                        .font(LiteraryTypography.uiFont(17, weight: .bold, design: .serif, scale: scale))
+                        .foregroundStyle(Color.red)
+
+                    Text("This will permanently clear all completed checkmarks, quiz scores, mistake history, reflections, vocabulary mastery, and AI seminar chats back to Day 1 (0 completed). Your AI API keys stay saved.")
+                        .font(LiteraryTypography.uiFont(12.5, scale: scale))
+                        .foregroundStyle(palette.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("Type RESET in all caps below to unlock the reset button:")
+                        .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
+                        .foregroundStyle(palette.primaryInk)
+
+                    TextField("Type RESET", text: $resetConfirmationInput)
+                        .textFieldStyle(.roundedBorder)
+                        .font(LiteraryTypography.uiFont(13, scale: scale))
+
+                    HStack {
+                        Button("Cancel") {
+                            resetConfirmationInput = ""
+                            showResetConfirm = false
+                        }
+                        .keyboardShortcut(.escape, modifiers: [])
+
+                        Spacer()
+
+                        Button("Erase Progress & Reset to Day 1", role: .destructive) {
+                            store.resetProgressToFreshDayOne()
+                            resetConfirmationInput = ""
+                            showResetConfirm = false
+                            showDangerZone = false
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                        .disabled(resetConfirmationInput.trimmingCharacters(in: .whitespacesAndNewlines) != "RESET")
+                    }
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This clears completed checkmarks, quiz scores, reflections, and chat history so you or a friend can start from a clean Day 1 slate.")
+                .padding(22)
+                .frame(minWidth: 380, maxWidth: 440)
             }
         }
         .padding(18)
