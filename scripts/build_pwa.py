@@ -1,0 +1,1523 @@
+#!/usr/bin/env python3
+"""
+Builds the permanent offline iPhone / iPad PWA in `docs/` directly from the verified
+Month 1 curriculum JSON resources + crimson/ivory AppIcon assets.
+Output:
+  - docs/index.html
+  - docs/manifest.json
+  - docs/sw.js
+  - docs/icon-192.png
+  - docs/icon-512.png
+  - docs/apple-touch-icon.png
+"""
+
+import json
+import pathlib
+import shutil
+
+ROOT = pathlib.Path("/home/antigravity/DailyReading")
+RES = ROOT / "Packages/DailyReadingCore/Sources/DailyReadingCore/Resources"
+ICON_DIR = ROOT / "App/Resources/Assets.xcassets/AppIcon.appiconset"
+OUT = ROOT / "docs"
+
+
+def load_merged_curriculum() -> dict:
+    seed = json.loads((RES / "SeedPayload_Days1_2.json").read_text(encoding="utf-8"))
+    unit1 = json.loads((RES / "Curriculum_Unit1_Full.json").read_text(encoding="utf-8"))
+    m2_4 = json.loads((RES / "Curriculum_Month1_Units2_to_4.json").read_text(encoding="utf-8"))
+
+    # Merge readings (preserve Days 1-2 completed seed state, append Days 3-28)
+    readings_by_day: dict[int, dict] = {}
+    for src in (unit1, m2_4):
+        for r in src.get("readings", []):
+            readings_by_day[r["dayNumber"]] = r
+    for r in seed.get("readings", []):
+        readings_by_day[r["dayNumber"]] = r
+
+    craft_by_num: dict[int, dict] = {}
+    for src in (unit1, m2_4, seed):
+        for c in src.get("craftNotes", []):
+            craft_by_num[c["noteNumber"]] = c
+
+    weekly_by_num: dict[int, dict] = {}
+    for src in (unit1, m2_4, seed):
+        for w in src.get("weeklyQuizzes", []):
+            weekly_by_num[w["weekNumber"]] = w
+
+    monthly_by_num: dict[int, dict] = {}
+    for src in (unit1, m2_4, seed):
+        for m in src.get("monthlyExams", []):
+            monthly_by_num[m["examNumber"]] = m
+
+    return {
+        "readings": [readings_by_day[k] for k in sorted(readings_by_day)],
+        "craftNotes": [craft_by_num[k] for k in sorted(craft_by_num)],
+        "weeklyQuizzes": [weekly_by_num[k] for k in sorted(weekly_by_num)],
+        "monthlyExams": [monthly_by_num[k] for k in sorted(monthly_by_num)],
+    }
+
+
+def copy_icons() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    src_512 = ICON_DIR / "mac_512.png"
+    src_256 = ICON_DIR / "mac_256.png"
+    shutil.copyfile(src_512, OUT / "icon-512.png")
+    shutil.copyfile(src_256, OUT / "icon-192.png")
+    shutil.copyfile(src_256, OUT / "apple-touch-icon.png")
+
+
+def write_manifest() -> None:
+    manifest = {
+        "name": "Daily Reading — Literary Canon & Socratic Seminar",
+        "short_name": "Daily Reading",
+        "description": "Zero-certificate permanent offline iPhone & iPad literary reading companion with automatic cross-device sync.",
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "orientation": "any",
+        "background_color": "#FAF8F3",
+        "theme_color": "#7C2D26",
+        "icons": [
+            {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+        ]
+    }
+    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+
+def write_service_worker() -> None:
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v1';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './apple-touch-icon.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+    return;
+  }
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+  );
+});
+"""
+    (OUT / "sw.js").write_text(sw, encoding="utf-8")
+
+
+HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Daily Reading</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Daily Reading">
+  <meta name="theme-color" content="#7C2D26">
+  <style>
+    :root {
+      --bg: #FAF8F3;
+      --card: #FFFDFB;
+      --subtle: #F2EFE8;
+      --border: #DDD8CE;
+      --ink: #1C1A17;
+      --ink2: #5C564E;
+      --muted: #867F75;
+      --accent: #7C2D26;
+      --accent-soft: rgba(124, 45, 38, 0.11);
+      --success: #257448;
+      --warn: #B96F1C;
+      --serif: Georgia, "New York", "Iowan Old Style", "Palatino Linotype", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      --passage-size: 18px;
+      --ui-scale: 1;
+    }
+    [data-theme="sepia"] {
+      --bg: #F3E9D7;
+      --card: #FAF2E4;
+      --subtle: #E9DDC8;
+      --border: #D2C3AB;
+      --ink: #2B2118;
+      --ink2: #695846;
+      --muted: #8D7A65;
+      --accent: #8A3B22;
+      --accent-soft: rgba(138, 59, 34, 0.13);
+      --success: #2A7042;
+      --warn: #B06516;
+    }
+    [data-theme="dark"] {
+      --bg: #161619;
+      --card: #212126;
+      --subtle: #2C2C32;
+      --border: #3F3F47;
+      --ink: #EDE9E0;
+      --ink2: #B2ADA3;
+      --muted: #837F77;
+      --accent: #D49B6A;
+      --accent-soft: rgba(212, 155, 106, 0.16);
+      --success: #56B97C;
+      --warn: #E5A848;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--sans);
+      font-size: calc(15px * var(--ui-scale));
+      line-height: 1.55;
+      min-height: 100dvh;
+      overscroll-behavior-y: none;
+    }
+    .app-shell {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 12px) + 12px) 16px calc(env(safe-area-inset-bottom, 16px) + 86px);
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .brand img {
+      width: 34px; height: 34px; border-radius: 9px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    .brand-title {
+      font-family: var(--serif); font-weight: 700; font-size: 1.25rem;
+      letter-spacing: -0.01em;
+    }
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size: 0.78rem; font-weight: 600; color: var(--ink2);
+      cursor: pointer;
+    }
+    .sync-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+    }
+    .sync-dot.ok { background: var(--success); }
+    .sync-dot.busy { background: var(--warn); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card.focus-borderless {
+      background: transparent;
+      border-color: transparent;
+      padding: 4px 0;
+    }
+    h1, h2, h3, h4 {
+      font-family: var(--serif);
+      margin: 0 0 8px 0;
+      line-height: 1.28;
+    }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .sub { color: var(--ink2); font-size: 0.92rem; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 0.76rem; font-weight: 700; letter-spacing: 0.03em;
+    }
+    .pill.success { background: rgba(37,116,72,0.14); color: var(--success); }
+    .pill.subtle { background: var(--subtle); color: var(--ink2); font-weight: 600; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .space-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--subtle); color: var(--ink);
+      font-weight: 600; font-size: 0.88rem; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    .btn.small { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .strip {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .day-chip {
+      min-width: 78px; padding: 10px 10px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--subtle);
+      text-align: left; cursor: pointer; flex-shrink: 0;
+    }
+    .day-chip.active { border-color: var(--accent); background: var(--accent-soft); }
+    .day-chip.done { border-color: var(--success); }
+    .day-chip.locked { opacity: 0.55; border-style: dashed; cursor: default; }
+
+    /* Passage Typography */
+    .passage-body {
+      font-family: var(--serif);
+      font-size: var(--passage-size);
+      line-height: 1.72;
+      color: var(--ink);
+    }
+    .passage-block { margin-bottom: 18px; }
+    .passage-speaker {
+      font-family: var(--sans); font-size: 0.76rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 4px;
+    }
+    .verse-block {
+      border-left: 2.5px solid var(--accent-soft);
+      padding-left: 14px;
+    }
+    .excerpt-banner {
+      border-left: 3px solid var(--accent);
+      background: var(--subtle);
+      padding: 12px 14px; border-radius: 10px;
+      margin: 14px 0;
+    }
+
+    /* Quiz */
+    .quiz-option {
+      display: flex; align-items: flex-start; gap: 10px; width: 100%;
+      text-align: left; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card);
+      color: var(--ink); margin-bottom: 8px; cursor: pointer; font-size: 0.92rem;
+    }
+    .quiz-option.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .quiz-option.correct { border-color: var(--success); background: rgba(37,116,72,0.12); }
+    .quiz-option.wrong { border-color: #c62828; background: rgba(198,40,40,0.10); }
+    .opt-key {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.78rem; font-weight: 700; background: var(--subtle); color: var(--ink);
+    }
+    .quiz-option.selected .opt-key { background: var(--accent); color: #fff; }
+    .quiz-option.correct .opt-key { background: var(--success); color: #fff; }
+
+    /* Rich Markdown inside AI Chat */
+    .chat-bubble {
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 10px;
+      word-break: break-word;
+    }
+    .chat-bubble.user {
+      background: var(--accent); color: #fff;
+      margin-left: 18%; border-bottom-right-radius: 4px;
+    }
+    .chat-bubble.assistant {
+      background: var(--subtle); color: var(--ink);
+      border: 1px solid var(--border); border-bottom-left-radius: 4px;
+    }
+    .md h1, .md h2, .md h3, .md h4 { margin: 10px 0 6px; color: var(--accent); }
+    .md p { margin: 0 0 8px; }
+    .md ul, .md ol { margin: 4px 0 8px; padding-left: 20px; }
+    .md li { margin-bottom: 4px; }
+    .md blockquote {
+      margin: 8px 0; padding: 8px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 8px; font-family: var(--serif); font-style: italic;
+    }
+    .md hr { border: 0; border-top: 1px solid var(--border); margin: 10px 0; }
+    .md pre {
+      background: var(--card); border: 1px solid var(--border);
+      padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 0.84rem;
+    }
+    .md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; }
+    .md-table-wrap { overflow-x: auto; margin: 8px 0; }
+    .md table {
+      width: 100%; border-collapse: collapse; font-size: 0.86rem;
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .md th, .md td {
+      border: 1px solid var(--border); padding: 7px 9px; text-align: left; vertical-align: top;
+    }
+    .md th { background: var(--accent-soft); font-weight: 700; }
+    .md tr:nth-child(even) td { background: var(--card); }
+
+    /* Form Controls */
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--ink);
+      font-family: var(--sans); font-size: 0.92rem;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+
+    /* Bottom Navigation */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around;
+      padding: 8px 6px calc(env(safe-area-inset-bottom, 8px) + 6px);
+      z-index: 100;
+      backdrop-filter: blur(16px);
+    }
+    .tabbar button {
+      background: transparent; border: 0; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 0.72rem; font-weight: 600; cursor: pointer; padding: 4px 8px;
+    }
+    .tabbar button.active { color: var(--accent); }
+    .tabbar .ico { font-size: 1.2rem; line-height: 1; }
+    .focus-pill {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 10px); right: 14px;
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.16); z-index: 200;
+    }
+    .toast {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 14px); left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink); color: var(--bg);
+      padding: 9px 16px; border-radius: 999px;
+      font-size: 0.84rem; font-weight: 600; z-index: 300;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast hidden"></div>
+  <div id="focusPill" class="focus-pill hidden">
+    <button class="btn small" onclick="toggleNarration()">🔊</button>
+    <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
+    <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
+    <button class="btn small primary" onclick="toggleFocusMode()">Exit Focus</button>
+  </div>
+
+  <div class="app-shell">
+    <div id="topbar" class="topbar">
+      <div class="brand">
+        <img src="./apple-touch-icon.png" alt="Daily Reading">
+        <div>
+          <div class="brand-title">Daily Reading</div>
+          <div id="subDate" class="muted" style="font-size:0.74rem;"></div>
+        </div>
+      </div>
+      <button class="sync-pill" onclick="triggerManualSync()" title="Sync across Mac, iPhone & iPad">
+        <span id="syncDot" class="sync-dot"></span>
+        <span id="syncLabel">Local</span>
+      </button>
+    </div>
+
+    <div id="mainContent"></div>
+  </div>
+
+  <nav id="tabbar" class="tabbar">
+    <button id="tab-today" onclick="switchTab('today')"><span class="ico">☀️</span><span>Today</span></button>
+    <button id="tab-reader" onclick="switchTab('reader')"><span class="ico">📖</span><span>Reader</span></button>
+    <button id="tab-vocab" onclick="switchTab('vocab')"><span class="ico">🗂️</span><span>Vocab & Craft</span></button>
+    <button id="tab-progress" onclick="switchTab('progress')"><span class="ico">📈</span><span>Progress</span></button>
+    <button id="tab-settings" onclick="switchTab('settings')"><span class="ico">⚙️</span><span>Sync & AI</span></button>
+  </nav>
+
+  <script>
+    const EMBEDDED_CURRICULUM = __EMBEDDED_CURRICULUM_JSON__;
+    const STORAGE_KEY = 'DailyReading.pwa.envelope.v1';
+    const SYNC_CFG_KEY = 'DailyReading.pwa.syncConfig.v1';
+    const AI_CFG_KEY = 'DailyReading.pwa.aiConfig.v1';
+    const IDB_NAME = 'DailyReadingPWA_v1';
+    const IDB_STORE = 'state';
+
+    let state = {
+      tab: 'today',
+      selectedDay: 3,
+      readerSubTab: 'passage', // passage | quiz | words | ai
+      focusMode: false,
+      envelope: null,
+      syncConfig: { gistId: '', githubToken: '', lanURL: '', deviceName: 'iPhone / iPad' },
+      aiConfig: {
+        provider: 'googleGemini', // googleGemini | openAICompatible
+        apiKey: '',
+        endpointURL: 'https://generativelanguage.googleapis.com',
+        modelName: 'gemini-4-hydrogen',
+        enableGoogleSearch: true
+      },
+      quizDrafts: {},
+      aiThinking: false,
+      aiError: null,
+      syncBusy: false,
+      lastSyncText: 'Local',
+      isSpeaking: false
+    };
+
+    // --- Date & BJT Helpers ---
+    function nowBJT() {
+      const now = new Date();
+      const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+      return new Date(utc + 8 * 3600000);
+    }
+    function todayBJTString() {
+      const d = nowBJT();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function isCraftUnlockedToday() {
+      const d = nowBJT();
+      return (d.getHours() > 22) || (d.getHours() === 22 && d.getMinutes() >= 30);
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // --- 3-Layer Persistence (IndexedDB + localStorage) ---
+    function openIDB() {
+      return new Promise((resolve) => {
+        if (!('indexedDB' in window)) return resolve(null);
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+    async function idbGet(key) {
+      const db = await openIDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }
+    async function idbSet(key, value) {
+      const db = await openIDB();
+      if (!db) return;
+      return new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(value, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    function makeDefaultEnvelope() {
+      return {
+        schemaVersion: 1,
+        updatedAtISO: new Date().toISOString(),
+        deviceLabel: /iPad/i.test(navigator.userAgent) ? 'iPad' : (/iPhone/i.test(navigator.userAgent) ? 'iPhone' : 'Web PWA'),
+        readings: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.readings)),
+        craftNotes: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.craftNotes)),
+        weeklyQuizzes: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.weeklyQuizzes)),
+        monthlyExams: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.monthlyExams)),
+        scholarMemory: {
+          readerBioAndGoals: 'High-school humanities scholar building deep fluency across world literature, rhetoric, and philosophy.',
+          favoriteThemesAndAuthors: 'Tragic ambition, moral philosophy, lyric precision, cross-era intellectual dialogues.',
+          critiqueTone: 'Socratic Seminar',
+          preferredDifficulty: 'IB / Honors Seminar',
+          pinnedMemories: [],
+          longFormPreferenceNotes: '',
+          updatedAt: new Date().toISOString()
+        },
+        seminarHistoryByDay: {},
+        preferences: {
+          theme: 'Paper',
+          fontFamily: 'New York',
+          fontSizePoints: 18,
+          globalFontScale: 1.0,
+          hideFutureSpoilers: true
+        }
+      };
+    }
+
+    function persistLocal(triggerSync = true) {
+      state.envelope.updatedAtISO = new Date().toISOString();
+      const raw = JSON.stringify(state.envelope);
+      try { localStorage.setItem(STORAGE_KEY, raw); } catch (_) {}
+      idbSet(STORAGE_KEY, raw);
+      if (triggerSync) scheduleAutoSync();
+    }
+
+    function saveSyncConfig() {
+      try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(state.syncConfig)); } catch (_) {}
+      idbSet(SYNC_CFG_KEY, JSON.stringify(state.syncConfig));
+    }
+    function saveAIConfig() {
+      try { localStorage.setItem(AI_CFG_KEY, JSON.stringify(state.aiConfig)); } catch (_) {}
+      idbSet(AI_CFG_KEY, JSON.stringify(state.aiConfig));
+    }
+
+    // --- Conflict-Free Merge Engine (matches DailyReadingSyncMerger in Swift) ---
+    function mergeEnvelopes(local, remote) {
+      if (!remote || !Array.isArray(remote.readings)) return local;
+      const localDate = Date.parse(local.updatedAtISO || 0) || 0;
+      const remoteDate = Date.parse(remote.updatedAtISO || 0) || 0;
+      const remoteNewer = remoteDate > localDate;
+
+      // Readings union
+      const byDay = new Map();
+      (local.readings || []).forEach((r) => byDay.set(r.dayNumber, JSON.parse(JSON.stringify(r))));
+      (remote.readings || []).forEach((r) => {
+        const l = byDay.get(r.dayNumber);
+        if (!l) { byDay.set(r.dayNumber, JSON.parse(JSON.stringify(r))); return; }
+        if (r.completed && !l.completed) {
+          l.completed = true; l.completedAtISO = r.completedAtISO; l.userAnswers = r.userAnswers; l.score = r.score;
+        } else if (l.completed && r.completed) {
+          const lt = Date.parse(l.completedAtISO || 0) || 0;
+          const rt = Date.parse(r.completedAtISO || 0) || 0;
+          if (rt > lt || (rt === lt && (r.score || 0) > (l.score || 0))) {
+            l.completedAtISO = r.completedAtISO; l.userAnswers = r.userAnswers; l.score = r.score;
+          }
+        }
+        const lRef = (l.personalReflection || '').trim();
+        const rRef = (r.personalReflection || '').trim();
+        if (!lRef && rRef) l.personalReflection = r.personalReflection;
+        else if (lRef && rRef && lRef !== rRef && remoteNewer) l.personalReflection = r.personalReflection;
+
+        const rVocab = new Map((r.vocabulary || []).map((v) => [v.word.toLowerCase(), v]));
+        l.vocabulary = (l.vocabulary || []).map((lv) => {
+          const rv = rVocab.get(lv.word.toLowerCase());
+          if (!rv) return lv;
+          return {
+            ...lv,
+            mastered: Boolean(lv.mastered) || Boolean(rv.mastered),
+            reviewCount: Math.max(lv.reviewCount || 0, rv.reviewCount || 0),
+            nextReviewDateBJT: (lv.nextReviewDateBJT && rv.nextReviewDateBJT)
+              ? (rv.nextReviewDateBJT > lv.nextReviewDateBJT ? rv.nextReviewDateBJT : lv.nextReviewDateBJT)
+              : (rv.nextReviewDateBJT || lv.nextReviewDateBJT || null)
+          };
+        });
+      });
+
+      // Craft notes
+      const craftMap = new Map();
+      (local.craftNotes || []).forEach((c) => craftMap.set(c.noteNumber, { ...c }));
+      (remote.craftNotes || []).forEach((c) => {
+        const ex = craftMap.get(c.noteNumber);
+        if (ex) ex.readCompleted = Boolean(ex.readCompleted) || Boolean(c.readCompleted);
+        else craftMap.set(c.noteNumber, { ...c });
+      });
+
+      // Seminar chat union by turn.id
+      const semKeys = new Set([...Object.keys(local.seminarHistoryByDay || {}), ...Object.keys(remote.seminarHistoryByDay || {})]);
+      const mergedSem = {};
+      semKeys.forEach((k) => {
+        const byId = new Map();
+        (local.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
+        (remote.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
+        mergedSem[k] = Array.from(byId.values()).sort((a, b) => (Date.parse(a.createdAt || 0) || 0) - (Date.parse(b.createdAt || 0) || 0));
+      });
+
+      // Scholar Memory
+      const lMem = local.scholarMemory || {};
+      const rMem = remote.scholarMemory || {};
+      const lmt = Date.parse(lMem.updatedAt || 0) || 0;
+      const rmt = Date.parse(rMem.updatedAt || 0) || 0;
+      const baseMem = rmt > lmt ? { ...rMem } : { ...lMem };
+      const pinSet = new Set();
+      baseMem.pinnedMemories = [...(baseMem.pinnedMemories || []), ...((rmt > lmt ? lMem.pinnedMemories : rMem.pinnedMemories) || [])]
+        .filter((p) => { const k = String(p).trim().toLowerCase(); if (!k || pinSet.has(k)) return false; pinSet.add(k); return true; });
+      baseMem.updatedAt = new Date(Math.max(lmt, rmt, Date.now())).toISOString();
+
+      return {
+        schemaVersion: Math.max(local.schemaVersion || 1, remote.schemaVersion || 1),
+        updatedAtISO: new Date(Math.max(localDate, remoteDate, Date.now())).toISOString(),
+        deviceLabel: local.deviceLabel || 'iPhone / iPad',
+        readings: Array.from(byDay.values()).sort((a, b) => a.dayNumber - b.dayNumber),
+        craftNotes: Array.from(craftMap.values()).sort((a, b) => a.noteNumber - b.noteNumber),
+        weeklyQuizzes: remoteNewer && remote.weeklyQuizzes?.length ? remote.weeklyQuizzes : (local.weeklyQuizzes || []),
+        monthlyExams: remoteNewer && remote.monthlyExams?.length ? remote.monthlyExams : (local.monthlyExams || []),
+        scholarMemory: baseMem,
+        seminarHistoryByDay: mergedSem,
+        preferences: remoteNewer && remote.preferences ? { ...local.preferences, ...remote.preferences } : local.preferences
+      };
+    }
+
+    // --- Dual-Channel Auto Sync (Private GitHub Gist + Mac LAN Fallback) ---
+    let syncDebounce = null;
+    function scheduleAutoSync() {
+      clearTimeout(syncDebounce);
+      syncDebounce = setTimeout(() => runAutoSync(false), 1500);
+    }
+
+    function updateSyncBadge(status, label) {
+      const dot = document.getElementById('syncDot');
+      const txt = document.getElementById('syncLabel');
+      if (!dot || !txt) return;
+      dot.className = 'sync-dot ' + (status === 'ok' ? 'ok' : (status === 'busy' ? 'busy' : ''));
+      txt.textContent = label;
+    }
+
+    async function runAutoSync(showFeedback = false) {
+      if (state.syncBusy) return;
+      const { gistId, githubToken, lanURL } = state.syncConfig;
+      const hasCloud = Boolean(gistId && githubToken);
+      const hasLan = Boolean(lanURL);
+      if (!hasCloud && !hasLan) {
+        updateSyncBadge('', 'Local');
+        return;
+      }
+
+      state.syncBusy = true;
+      updateSyncBadge('busy', 'Syncing…');
+      let syncedVia = null;
+
+      try {
+        // 1. Primary: Private GitHub Gist (works anywhere on 5G/Wi-Fi even when Mac is asleep)
+        if (hasCloud) {
+          const getRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+            headers: {
+              'Accept': 'application/vnd.github+json',
+              'Authorization': `Bearer ${githubToken}`
+            }
+          });
+          if (getRes.ok) {
+            const gistJson = await getRes.json();
+            const fileObj = gistJson.files?.['daily-reading-sync.json'];
+            let remoteEnvelope = null;
+            if (fileObj) {
+              const rawContent = fileObj.truncated && fileObj.raw_url
+                ? await (await fetch(fileObj.raw_url, { headers: { 'Authorization': `Bearer ${githubToken}` } })).text()
+                : fileObj.content;
+              try { remoteEnvelope = JSON.parse(rawContent); } catch (_) {}
+            }
+            const merged = mergeEnvelopes(state.envelope, remoteEnvelope);
+            state.envelope = merged;
+            persistLocal(false);
+
+            const patchRes = await fetch(`https://api.github.com/gists/${encodeURIComponent(gistId)}`, {
+              method: 'PATCH',
+              headers: {
+                'Accept': 'application/vnd.github+json',
+                'Authorization': `Bearer ${githubToken}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                files: { 'daily-reading-sync.json': { content: JSON.stringify(merged, null, 2) } }
+              })
+            });
+            if (patchRes.ok) syncedVia = 'Cloud';
+          }
+        }
+
+        // 2. Secondary: Mac Home Wi-Fi LAN Sync (instant when on same Wi-Fi)
+        if (!syncedVia && hasLan) {
+          const cleanLan = lanURL.replace(/\/+$/, '');
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 3500);
+          try {
+            const lanRes = await fetch(`${cleanLan}/api/sync`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(state.envelope),
+              signal: ctrl.signal
+            });
+            if (lanRes.ok) {
+              const merged = await lanRes.json();
+              state.envelope = mergeEnvelopes(state.envelope, merged);
+              persistLocal(false);
+              syncedVia = 'Wi-Fi';
+            }
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+
+        if (syncedVia) {
+          const t = new Date().toTimeString().slice(0, 5);
+          state.lastSyncText = `${syncedVia} ${t}`;
+          updateSyncBadge('ok', state.lastSyncText);
+          applyThemeAndScale();
+          render();
+          if (showFeedback) showToast(`Synced via ${syncedVia}`);
+        } else {
+          updateSyncBadge('', 'Offline');
+          if (showFeedback) showToast('Offline — saved safely on device');
+        }
+      } catch (err) {
+        updateSyncBadge('', 'Offline');
+        if (showFeedback) showToast('Sync paused (offline)');
+      } finally {
+        state.syncBusy = false;
+      }
+    }
+
+    function triggerManualSync() { runAutoSync(true); }
+
+    // --- QR Code Pairing Hash Parser (#pair=...) ---
+    function consumePairingHashIfPresent() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#pair=')) return false;
+      try {
+        let b64 = hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const parsed = JSON.parse(atob(b64));
+        if (parsed.gistId) state.syncConfig.gistId = parsed.gistId;
+        if (parsed.githubToken) state.syncConfig.githubToken = parsed.githubToken;
+        if (parsed.lanURL) state.syncConfig.lanURL = parsed.lanURL;
+        saveSyncConfig();
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        showToast('Paired with your Mac! Auto-sync active.');
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    // --- Theme & Scale ---
+    function applyThemeAndScale() {
+      const prefs = state.envelope.preferences || {};
+      const theme = (prefs.theme || 'Paper').toLowerCase();
+      document.documentElement.setAttribute('data-theme', theme === 'paper' ? '' : theme);
+      document.documentElement.style.setProperty('--passage-size', `${prefs.fontSizePoints || 18}px`);
+      document.documentElement.style.setProperty('--ui-scale', String(prefs.globalFontScale || 1.0));
+    }
+
+    // --- Spoiler-Free Cadence ---
+    function getVisibleReadings() {
+      const all = state.envelope.readings || [];
+      if (state.envelope.preferences?.hideFutureSpoilers === false) return all;
+      const today = todayBJTString();
+      const unlocked = all.filter((r) => r.completed || r.dateBJT <= today);
+      if (unlocked.length === 0 && all.length > 0) return [all[0]];
+      const highestCompleted = Math.max(0, ...all.filter((r) => r.completed).map((r) => r.dayNumber));
+      const nextDay = all.find((r) => r.dayNumber === highestCompleted + 1);
+      if (nextDay && !unlocked.some((u) => u.dayNumber === nextDay.dayNumber)) {
+        unlocked.push(nextDay);
+      }
+      return unlocked.sort((a, b) => a.dayNumber - b.dayNumber);
+    }
+
+    function computeStats() {
+      const readings = state.envelope.readings || [];
+      const done = readings.filter((r) => r.completed);
+      const scored = done.filter((r) => typeof r.score === 'number');
+      const avg = scored.length ? (scored.reduce((s, r) => s + r.score, 0) / scored.length) : 0;
+      const mistakes = [];
+      done.forEach((r) => {
+        if (!r.userAnswers) return;
+        (r.quiz || []).forEach((q) => {
+          const picked = r.userAnswers[q.id];
+          if (picked && picked !== q.correctKey) {
+            mistakes.push({ day: r.dayNumber, author: r.author, work: r.workTitle, q, picked });
+          }
+        });
+      });
+      return {
+        completedCount: done.length,
+        totalCount: readings.length,
+        streak: done.length,
+        avgScore: avg.toFixed(1),
+        mistakes
+      };
+    }
+
+    // --- Safe Rich Markdown Renderer (Headings, Bullets, Blockquotes, Tables, Code, Inline) ---
+    function escHTML(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function inlineMD(s) {
+      let out = escHTML(s);
+      out = out.replace(/`([^`]+)`/g, '<code>$1</code>');
+      out = out.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:var(--accent);">$1</a>');
+      return out;
+    }
+    function renderMarkdown(raw) {
+      const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+      let html = '';
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        const t = line.trim();
+        if (!t) { i++; continue; }
+        if (t.startsWith('```')) {
+          i++;
+          const code = [];
+          while (i < lines.length && !lines[i].trim().startsWith('```')) { code.push(lines[i]); i++; }
+          i++;
+          html += `<pre><code>${escHTML(code.join('\n'))}</code></pre>`;
+          continue;
+        }
+        if (/^([-*_])\1{2,}$/.test(t.replace(/\s+/g, ''))) { html += '<hr>'; i++; continue; }
+        const hm = t.match(/^(#{1,4})\s+(.+)$/);
+        if (hm) { html += `<h${hm[1].length}>${inlineMD(hm[2])}</h${hm[1].length}>`; i++; continue; }
+        if (i + 1 < lines.length && t.includes('|') && /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(lines[i + 1].trim())) {
+          const splitRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+          const headers = splitRow(line);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].trim().includes('|')) { rows.push(splitRow(lines[i])); i++; }
+          html += `<div class="md-table-wrap"><table><thead><tr>${headers.map((h) => `<th>${inlineMD(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${headers.map((_, idx) => `<td>${inlineMD(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+          continue;
+        }
+        if (t.startsWith('>')) {
+          const q = [];
+          while (i < lines.length && lines[i].trim().startsWith('>')) { q.push(lines[i].trim().replace(/^>\s?/, '')); i++; }
+          html += `<blockquote>${inlineMD(q.join('\n')).replace(/\n/g, '<br>')}</blockquote>`;
+          continue;
+        }
+        if (/^[-*+•]\s+/.test(t)) {
+          const items = [];
+          while (i < lines.length && /^[-*+•]\s+/.test(lines[i].trim())) { items.push(lines[i].trim().replace(/^[-*+•]\s+/, '')); i++; }
+          html += `<ul>${items.map((it) => `<li>${inlineMD(it)}</li>`).join('')}</ul>`;
+          continue;
+        }
+        if (/^\d+[.)]\s+/.test(t)) {
+          const items = [];
+          while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) { items.push(lines[i].trim().replace(/^\d+[.)]\s+/, '')); i++; }
+          html += `<ol>${items.map((it) => `<li>${inlineMD(it)}</li>`).join('')}</ol>`;
+          continue;
+        }
+        const p = [t]; i++;
+        while (i < lines.length && lines[i].trim() && !lines[i].trim().startsWith('#') && !lines[i].trim().startsWith('>') && !lines[i].trim().startsWith('```') && !/^[-*+•]\s+/.test(lines[i].trim()) && !/^\d+[.)]\s+/.test(lines[i].trim())) {
+          p.push(lines[i].trim()); i++;
+        }
+        html += `<p>${inlineMD(p.join('\n')).replace(/\n/g, '<br>')}</p>`;
+      }
+      return `<div class="md">${html}</div>`;
+    }
+
+    // --- AI Seminar Engine (Native Gemini 4 + OpenAI-Compatible/Groq) ---
+    async function sendSeminarMessage(dayNumber, customPrompt = null) {
+      const inputEl = document.getElementById('aiDraftInput');
+      const text = (customPrompt !== null ? customPrompt : (inputEl ? inputEl.value : '')).trim();
+      if (!text || state.aiThinking) return;
+      if (!state.aiConfig.apiKey.trim()) {
+        showToast('Add your free Gemini or Groq API key in Sync & AI tab');
+        switchTab('settings');
+        return;
+      }
+      const entry = state.envelope.readings.find((r) => r.dayNumber === dayNumber);
+      if (!entry) return;
+      if (inputEl && customPrompt === null) inputEl.value = '';
+
+      const key = String(dayNumber);
+      const prior = state.envelope.seminarHistoryByDay[key] || [];
+      const userTurn = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        role: 'user',
+        text,
+        citations: [],
+        searchQueries: [],
+        createdAt: new Date().toISOString(),
+        modelUsed: state.aiConfig.modelName
+      };
+      state.envelope.seminarHistoryByDay[key] = [...prior, userTurn];
+      state.aiThinking = true;
+      state.aiError = null;
+      render();
+
+      const passageText = (entry.textBlocks || []).map((b) => (b.speaker ? `[${b.speaker}] ` : '') + b.lines.join('\n')).join('\n\n');
+      const useSearch = state.aiConfig.provider === 'googleGemini' && state.aiConfig.enableGoogleSearch;
+      const groundingRule = useSearch
+        ? 'Use Google Search when helpful to verify historical facts or allusions.'
+        : 'Answer directly in clean Markdown without calling any external tools or function calls.';
+      const systemPrompt = `You are the reader's Oxford-style Socratic Seminar Companion inside Daily Reading.\nReader Memory: ${state.envelope.scholarMemory?.readerBioAndGoals || ''}\nPreferences: ${state.envelope.scholarMemory?.longFormPreferenceNotes || ''}\nToday: Day ${entry.dayNumber} — ${entry.workTitle} by ${entry.author} (${entry.year}).\nPassage:\n${passageText}\nGuidelines:\n1. Quote exact words from the passage.\n2. ${groundingRule}\n3. Format clearly with Markdown headings, bullets, blockquotes, or compact tables.`;
+
+      try {
+        let replyText = '';
+        if (state.aiConfig.provider === 'googleGemini') {
+          const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+          const model = state.aiConfig.modelName || 'gemini-4-hydrogen';
+          const url = `${base}/v1beta/models/${model}:generateContent`;
+          const body = {
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: state.envelope.seminarHistoryByDay[key].map((t) => ({
+              role: t.role === 'user' ? 'user' : 'model',
+              parts: [{ text: t.text }]
+            })),
+            generationConfig: { temperature: 0.55 }
+          };
+          if (useSearch) body.tools = [{ google_search: {} }];
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.aiConfig.apiKey.trim() },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+          replyText = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('\n').trim();
+        } else {
+          const url = state.aiConfig.endpointURL.trim() || 'https://api.groq.com/openai/v1/chat/completions';
+          const model = state.aiConfig.modelName.trim() || 'openai/gpt-oss-120b';
+          const messages = [
+            { role: 'system', content: systemPrompt },
+            ...state.envelope.seminarHistoryByDay[key].map((t) => ({ role: t.role === 'user' ? 'user' : 'assistant', content: t.text }))
+          ];
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.aiConfig.apiKey.trim()}` },
+            body: JSON.stringify({ model, temperature: 0.5, messages })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `API HTTP ${res.status}`);
+          replyText = (data.choices?.[0]?.message?.content || '').trim();
+        }
+
+        const aiTurn = {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + 1),
+          role: 'assistant',
+          text: replyText || '(Empty response)',
+          citations: [],
+          searchQueries: [],
+          createdAt: new Date().toISOString(),
+          modelUsed: state.aiConfig.modelName
+        };
+        state.envelope.seminarHistoryByDay[key] = [...state.envelope.seminarHistoryByDay[key], aiTurn];
+        persistLocal(true);
+      } catch (err) {
+        state.envelope.seminarHistoryByDay[key] = prior;
+        state.aiError = err.message || String(err);
+      } finally {
+        state.aiThinking = false;
+        render();
+      }
+    }
+
+    // --- Narration (Web Speech API on iOS/iPadOS) ---
+    function toggleNarration() {
+      if (!('speechSynthesis' in window)) { showToast('Speech not supported in this browser'); return; }
+      if (state.isSpeaking) {
+        window.speechSynthesis.cancel();
+        state.isSpeaking = false;
+        render();
+        return;
+      }
+      const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay);
+      if (!entry) return;
+      const text = `${entry.workTitle}, by ${entry.author}. ` + (entry.textBlocks || []).map((b) => b.lines.join(' ')).join(' ');
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.94;
+      u.onend = () => { state.isSpeaking = false; render(); };
+      u.onerror = () => { state.isSpeaking = false; render(); };
+      state.isSpeaking = true;
+      window.speechSynthesis.speak(u);
+      render();
+    }
+
+    // --- Actions ---
+    function switchTab(tab) {
+      state.tab = tab;
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    function openDay(dayNumber) {
+      state.selectedDay = dayNumber;
+      state.tab = 'reader';
+      state.readerSubTab = 'passage';
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    function setReaderSubTab(sub) { state.readerSubTab = sub; render(); }
+    function toggleFocusMode() { state.focusMode = !state.focusMode; render(); }
+    function adjustPassageSize(delta) {
+      const cur = state.envelope.preferences.fontSizePoints || 18;
+      state.envelope.preferences.fontSizePoints = Math.min(28, Math.max(14, cur + delta));
+      applyThemeAndScale();
+      persistLocal(true);
+      render();
+    }
+    function setTheme(theme) {
+      state.envelope.preferences.theme = theme;
+      applyThemeAndScale();
+      persistLocal(true);
+      render();
+    }
+    function selectQuizOption(dayNumber, qId, optKey) {
+      if (!state.quizDrafts[dayNumber]) state.quizDrafts[dayNumber] = {};
+      state.quizDrafts[dayNumber][qId] = optKey;
+      render();
+    }
+    function submitDailyQuiz(dayNumber) {
+      const entry = state.envelope.readings.find((r) => r.dayNumber === dayNumber);
+      if (!entry) return;
+      const answers = state.quizDrafts[dayNumber] || {};
+      let score = 0;
+      (entry.quiz || []).forEach((q) => { if (answers[q.id] === q.correctKey) score++; });
+      entry.completed = true;
+      entry.completedAtISO = new Date().toISOString();
+      entry.userAnswers = { ...answers };
+      entry.score = score;
+      persistLocal(true);
+      showToast(`Day ${dayNumber} completed · Score ${score}/${entry.quiz.length}`);
+      render();
+    }
+    function toggleVocabMastered(dayNumber, word) {
+      const entry = state.envelope.readings.find((r) => r.dayNumber === dayNumber);
+      if (!entry) return;
+      const item = (entry.vocabulary || []).find((v) => v.word === word);
+      if (!item) return;
+      item.mastered = !item.mastered;
+      item.reviewCount = (item.reviewCount || 0) + 1;
+      persistLocal(true);
+      render();
+    }
+    function saveReflection(dayNumber) {
+      const el = document.getElementById('reflectionInput');
+      const entry = state.envelope.readings.find((r) => r.dayNumber === dayNumber);
+      if (!entry || !el) return;
+      entry.personalReflection = el.value.trim() || null;
+      persistLocal(true);
+      showToast('Reflection saved & syncing');
+    }
+    function toggleCraftRead(noteNumber) {
+      const note = (state.envelope.craftNotes || []).find((c) => c.noteNumber === noteNumber);
+      if (!note) return;
+      note.readCompleted = !note.readCompleted;
+      persistLocal(true);
+      render();
+    }
+    function copyText(str) {
+      if (navigator.clipboard) navigator.clipboard.writeText(str);
+      showToast('Copied to clipboard');
+    }
+    function resetToFreshDayOne() {
+      if (!confirm('Reset all progress to a fresh Day 1? (Your API key and sync settings stay intact.)')) return;
+      state.envelope.readings.forEach((r) => {
+        r.completed = false; r.completedAtISO = null; r.userAnswers = null; r.score = null; r.personalReflection = null;
+        (r.vocabulary || []).forEach((v) => { v.mastered = false; v.reviewCount = 0; v.nextReviewDateBJT = null; });
+      });
+      state.envelope.craftNotes.forEach((c) => { c.readCompleted = false; });
+      state.envelope.seminarHistoryByDay = {};
+      state.selectedDay = 1;
+      persistLocal(true);
+      showToast('Reset to clean Day 1');
+      render();
+    }
+
+    // --- Views ---
+    function renderToday() {
+      const stats = computeStats();
+      const visible = getVisibleReadings();
+      const active = visible.find((r) => !r.completed) || visible[visible.length - 1];
+      const craftUnlocked = isCraftUnlockedToday() || state.envelope.preferences?.hideFutureSpoilers === false;
+      const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber) || state.envelope.craftNotes[0];
+
+      return `
+        <div class="card">
+          <div class="space-between" style="margin-bottom:10px;">
+            <span class="pill">🔥 ${stats.streak}-Day Streak</span>
+            <span class="pill subtle">${stats.completedCount}/${stats.totalCount} Days · Avg ${stats.avgScore}/3</span>
+          </div>
+          <h1 style="font-size:1.55rem;">${active ? escHTML(active.workTitle) : 'Daily Reading'}</h1>
+          <div class="sub" style="margin-bottom:10px;">${active ? `Day ${active.dayNumber} · ${escHTML(active.author)} (${escHTML(active.year)}) · ${escHTML(active.estimatedMinutes)}` : ''}</div>
+          ${active ? `<button class="btn primary" style="width:100%;" onclick="openDay(${active.dayNumber})">${active.completed ? 'Review Day ' + active.dayNumber : 'Start Today’s Reading →'}</button>` : ''}
+        </div>
+
+        <div class="card">
+          <div class="space-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">Unlocked Readings</h3>
+            <span class="muted">${visible.length} unlocked</span>
+          </div>
+          <div class="strip">
+            ${visible.map((r) => `
+              <button class="day-chip ${r.dayNumber === active?.dayNumber ? 'active' : ''} ${r.completed ? 'done' : ''}" onclick="openDay(${r.dayNumber})">
+                <div style="font-weight:700;font-size:0.84rem;">Day ${r.dayNumber} ${r.completed ? '✓' : ''}</div>
+                <div class="muted" style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">${escHTML(r.author)}</div>
+              </button>
+            `).join('')}
+            ${visible.length < state.envelope.readings.length ? `
+              <div class="day-chip locked">
+                <div style="font-weight:700;font-size:0.84rem;">🔒 Day ${visible.length + 1}</div>
+                <div class="muted" style="font-size:0.72rem;">Tomorrow 06:30</div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+
+        ${tonightNote ? `
+          <div class="card">
+            <div class="space-between" style="margin-bottom:6px;">
+              <h3 style="margin:0;">Evening Craft Note · 22:30 BJT</h3>
+              <span class="pill ${craftUnlocked ? 'success' : 'subtle'}">${craftUnlocked ? 'Unlocked' : '🔒 Sealed until 22:30'}</span>
+            </div>
+            ${craftUnlocked ? `
+              <div style="font-weight:600;margin-bottom:6px;">#${tonightNote.noteNumber} ${escHTML(tonightNote.title)}</div>
+              <div class="sub">${(tonightNote.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
+            ` : `
+              <div class="sub">Spoiler-Free Cadence is active. Tonight's Literary Craft Note unlocks automatically at 22:30 Beijing Time (you can toggle this anytime in Sync & AI).</div>
+            `}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderReader() {
+      const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay) || state.envelope.readings[0];
+      if (!entry) return '<div class="card">No reading selected.</div>';
+
+      const subNav = state.focusMode ? '' : `
+        <div class="row" style="margin-bottom:12px;">
+          <button class="btn small ${state.readerSubTab === 'passage' ? 'primary' : ''}" onclick="setReaderSubTab('passage')">Passage</button>
+          <button class="btn small ${state.readerSubTab === 'quiz' ? 'primary' : ''}" onclick="setReaderSubTab('quiz')">Quiz ${entry.completed ? `(${entry.score}/3)` : ''}</button>
+          <button class="btn small ${state.readerSubTab === 'words' ? 'primary' : ''}" onclick="setReaderSubTab('words')">5 Words</button>
+          <button class="btn small ${state.readerSubTab === 'ai' ? 'primary' : ''}" onclick="setReaderSubTab('ai')">✨ AI Seminar</button>
+          <button class="btn small" style="margin-left:auto;" onclick="toggleFocusMode()">⛶ Focus</button>
+        </div>
+      `;
+
+      if (state.readerSubTab === 'passage' || state.focusMode) {
+        const blocksHTML = (entry.textBlocks || []).map((b) => {
+          const isVerse = b.type !== 'prose_paragraph';
+          return `
+            <div class="passage-block ${isVerse ? 'verse-block' : ''}">
+              ${b.speaker ? `<div class="passage-speaker">${escHTML(b.speaker)}</div>` : ''}
+              <div>${(b.lines || []).map((l) => escHTML(l)).join('<br>')}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          ${subNav}
+          <div class="card ${state.focusMode ? 'focus-borderless' : ''}">
+            <div class="space-between" style="margin-bottom:8px;">
+              <span class="pill">DAY ${entry.dayNumber} · ${escHTML(entry.unitTheme)}</span>
+              ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen'}</button>` : ''}
+            </div>
+            <h1 style="font-size:1.65rem;">${escHTML(entry.workTitle)}</h1>
+            <div class="sub" style="margin-bottom:10px;">${escHTML(entry.author)} · ${escHTML(entry.year)} · ${escHTML(entry.excerptLabel)}</div>
+            ${!state.focusMode ? `
+              <div class="row" style="margin-bottom:12px;">
+                <button class="btn small ${state.envelope.preferences.theme === 'Paper' ? 'primary' : ''}" onclick="setTheme('Paper')">Paper</button>
+                <button class="btn small ${state.envelope.preferences.theme === 'Sepia' ? 'primary' : ''}" onclick="setTheme('Sepia')">Sepia</button>
+                <button class="btn small ${state.envelope.preferences.theme === 'Dark' ? 'primary' : ''}" onclick="setTheme('Dark')">Dark</button>
+                <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
+                <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
+              </div>
+            ` : ''}
+            ${entry.isExcerpt && entry.excerptContext ? `
+              <div class="excerpt-banner">
+                <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:var(--accent);margin-bottom:4px;">CONTEXT IN THE WORK</div>
+                <div class="sub">${escHTML(entry.excerptContext)}</div>
+              </div>
+            ` : ''}
+            <div class="passage-body">${blocksHTML}</div>
+          </div>
+
+          ${!state.focusMode ? `
+            <div class="card">
+              <h3>Open Question to Sit With</h3>
+              <p style="font-family:var(--serif);font-style:italic;margin:6px 0 12px;">“${escHTML(entry.openQuestion)}”</p>
+              <textarea id="reflectionInput" placeholder="Optional private reflection (auto-syncs across Mac & iPhone)...">${escHTML(entry.personalReflection || '')}</textarea>
+              <div style="margin-top:8px;text-align:right;">
+                <button class="btn primary small" onclick="saveReflection(${entry.dayNumber})">Save Reflection</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      if (state.readerSubTab === 'quiz') {
+        const draft = state.quizDrafts[entry.dayNumber] || entry.userAnswers || {};
+        const evaluated = entry.completed;
+        return `
+          ${subNav}
+          <div class="card">
+            <div class="space-between" style="margin-bottom:12px;">
+              <h3 style="margin:0;">Quick Check · 3 Questions</h3>
+              ${evaluated ? `<span class="pill success">${entry.score}/${entry.quiz.length} Completed</span>` : ''}
+            </div>
+            ${(entry.quiz || []).map((q, idx) => {
+              const chosen = draft[q.id];
+              return `
+                <div style="margin-bottom:16px;">
+                  <div style="font-weight:600;margin-bottom:8px;">Q${idx + 1}. ${escHTML(q.prompt)}</div>
+                  ${(q.options || []).map((opt) => {
+                    let cls = '';
+                    if (evaluated) {
+                      if (opt.key === q.correctKey) cls = 'correct';
+                      else if (chosen === opt.key) cls = 'wrong';
+                    } else if (chosen === opt.key) cls = 'selected';
+                    return `
+                      <button class="quiz-option ${cls}" ${evaluated ? 'disabled' : `onclick="selectQuizOption(${entry.dayNumber}, '${q.id}', '${opt.key}')"`}>
+                        <span class="opt-key">${opt.key}</span>
+                        <span>${escHTML(opt.text)}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                  ${evaluated ? `<div class="sub" style="padding:8px 10px;background:var(--subtle);border-radius:8px;margin-top:6px;">💡 ${escHTML(q.explanation)}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+            ${!evaluated ? `<button class="btn primary" style="width:100%;" onclick="submitDailyQuiz(${entry.dayNumber})">Submit & Complete Day ${entry.dayNumber}</button>` : ''}
+          </div>
+        `;
+      }
+
+      if (state.readerSubTab === 'words') {
+        return `
+          ${subNav}
+          <div class="card">
+            <h3>5 Words to Keep</h3>
+            ${(entry.vocabulary || []).map((v) => `
+              <div class="space-between" style="padding:10px 0;border-bottom:1px solid var(--border);">
+                <div style="flex:1;">
+                  <div><strong>${escHTML(v.word)}</strong> <em class="muted">${escHTML(v.partOfSpeech)}</em></div>
+                  <div class="sub">${escHTML(v.definition)}</div>
+                </div>
+                <button class="btn small ${v.mastered ? 'primary' : ''}" onclick="toggleVocabMastered(${entry.dayNumber}, '${v.word.replace(/'/g, "\\'")}')">${v.mastered ? '✓ Mastered' : 'Mark'}</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // AI Seminar tab
+      const turns = state.envelope.seminarHistoryByDay[String(entry.dayNumber)] || [];
+      return `
+        ${subNav}
+        <div class="card">
+          <div class="space-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">✨ Socratic AI Seminar</h3>
+            <span class="pill subtle">${escHTML(state.aiConfig.modelName)}</span>
+          </div>
+          <div class="strip" style="margin-bottom:12px;">
+            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Walk me through the central tension in this passage, citing exact lines.')">Deconstruct Tension</button>
+            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'What historical conflict or debate was the author responding to?')">Historical Context</button>
+            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Pose one sharp Socratic counter-argument to test my reading.')">Challenge Me</button>
+          </div>
+          <div>
+            ${turns.length === 0 ? `<div class="muted" style="padding:10px;background:var(--subtle);border-radius:10px;margin-bottom:10px;">Ask anything about ${escHTML(entry.author)}'s rhetoric, phrasing, or historical context. Conversations auto-sync with your Mac.</div>` : ''}
+            ${turns.map((t, idx) => t.role === 'user'
+              ? `<div class="chat-bubble user">${escHTML(t.text)}</div>`
+              : `<div class="chat-bubble assistant">
+                  ${renderMarkdown(t.text)}
+                  <div class="space-between" style="margin-top:8px;padding-top:6px;border-top:1px solid var(--border);">
+                    <span class="muted" style="font-size:0.74rem;">${escHTML(t.modelUsed || '')}</span>
+                    <button class="btn small" onclick="copyText(state.envelope.seminarHistoryByDay['${entry.dayNumber}'][${idx}].text)">Copy</button>
+                  </div>
+                </div>`
+            ).join('')}
+            ${state.aiThinking ? `<div class="muted" style="padding:8px 0;">✨ Close-reading the passage...</div>` : ''}
+            ${state.aiError ? `<div style="color:var(--warn);font-size:0.84rem;padding:8px;background:var(--subtle);border-radius:8px;margin-bottom:8px;">⚠️ ${escHTML(state.aiError)}</div>` : ''}
+          </div>
+          <div class="row" style="margin-top:8px;flex-wrap:nowrap;">
+            <input id="aiDraftInput" type="text" placeholder="Ask about this passage..." onkeydown="if(event.key==='Enter'){sendSeminarMessage(${entry.dayNumber});}">
+            <button class="btn primary" onclick="sendSeminarMessage(${entry.dayNumber})" ${state.aiThinking ? 'disabled' : ''}>Send</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVocabAndCraft() {
+      const allWords = [];
+      getVisibleReadings().forEach((r) => (r.vocabulary || []).forEach((v) => allWords.push({ ...v, dayNumber: r.dayNumber })));
+      const masteredCount = allWords.filter((w) => w.mastered).length;
+      const notes = (state.envelope.craftNotes || []).slice(0, getVisibleReadings().length);
+
+      return `
+        <div class="card">
+          <div class="space-between">
+            <h3 style="margin:0;">Vocabulary Bank</h3>
+            <span class="pill success">${masteredCount}/${allWords.length} Mastered</span>
+          </div>
+          ${allWords.slice(0, 35).map((w) => `
+            <div class="space-between" style="padding:9px 0;border-bottom:1px solid var(--border);">
+              <div style="flex:1;">
+                <div><strong>${escHTML(w.word)}</strong> <span class="muted">Day ${w.dayNumber} · ${escHTML(w.partOfSpeech)}</span></div>
+                <div class="sub">${escHTML(w.definition)}</div>
+              </div>
+              <button class="btn small ${w.mastered ? 'primary' : ''}" onclick="toggleVocabMastered(${w.dayNumber}, '${w.word.replace(/'/g, "\\'")}')">${w.mastered ? '✓' : '○'}</button>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="card">
+          <h3>Literary Craft Deck</h3>
+          ${notes.map((c) => `
+            <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+              <div class="space-between">
+                <strong>#${c.noteNumber} ${escHTML(c.title)}</strong>
+                <button class="btn small ${c.readCompleted ? 'primary' : ''}" onclick="toggleCraftRead(${c.noteNumber})">${c.readCompleted ? 'Read ✓' : 'Mark Read'}</button>
+              </div>
+              <div class="sub" style="margin-top:4px;">${(c.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderProgress() {
+      const stats = computeStats();
+      return `
+        <div class="card">
+          <h2>Progress & Mistake Notebook</h2>
+          <div class="row" style="margin:10px 0;">
+            <span class="pill">🔥 ${stats.streak} Days Completed</span>
+            <span class="pill success">🎯 Avg Quiz ${stats.avgScore}/3</span>
+            <span class="pill subtle">📚 ${stats.mistakes.length} Mistakes Logged</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Mistake Notebook</h3>
+          ${stats.mistakes.length === 0 ? '<div class="sub">No missed quiz questions yet — spotless record!</div>' : stats.mistakes.map((m) => `
+            <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+              <div class="muted">Day ${m.day} · ${escHTML(m.author)} — ${escHTML(m.work)}</div>
+              <div style="font-weight:600;margin:4px 0;">${escHTML(m.q.prompt)}</div>
+              <div class="sub">You picked <strong>${m.picked}</strong> · Correct: <strong style="color:var(--success);">${m.q.correctKey}</strong></div>
+              <div class="muted" style="margin-top:4px;">${escHTML(m.q.explanation)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderSettings() {
+      const cfg = state.syncConfig;
+      const ai = state.aiConfig;
+      return `
+        <div class="card">
+          <h3>☁️ Auto Cross-Device Sync</h3>
+          <div class="sub" style="margin-bottom:10px;">Opens & changes sync automatically in the background. If you scanned your Mac's QR code, these fields are already filled!</div>
+          <label class="muted">GitHub Gist Token (only 'gist' scope)</label>
+          <input type="password" value="${escHTML(cfg.githubToken || '')}" onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
+          <label class="muted">Private Gist ID</label>
+          <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 10px;">
+          <label class="muted">Mac Home Wi-Fi URL (Fallback)</label>
+          <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin:4px 0 12px;">
+          <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
+        </div>
+
+        <div class="card">
+          <h3>✨ AI Seminar Companion (Saved Locally Only)</h3>
+          <div class="sub" style="margin-bottom:10px;">Your API key stays strictly on this device and is never uploaded to Cloud Sync.</div>
+          <label class="muted">Provider</label>
+          <select onchange="state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
+            <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search)</option>
+            <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
+          </select>
+          <label class="muted">API Key</label>
+          <input type="password" value="${escHTML(ai.apiKey || '')}" onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
+          <label class="muted">Model Name</label>
+          <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
+          <label class="muted">Endpoint URL</label>
+          <input type="text" value="${escHTML(ai.endpointURL || '')}" onchange="state.aiConfig.endpointURL=this.value.trim();saveAIConfig();" style="margin:4px 0 6px;">
+        </div>
+
+        <div class="card">
+          <h3>📖 Reading Preferences</h3>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Spoiler-Free Daily Cadence</span>
+            <button class="btn small ${state.envelope.preferences.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${state.envelope.preferences.hideFutureSpoilers !== false ? 'ON (No Spoilers)' : 'OFF (Show All 28 Days)'}</button>
+          </div>
+          <div class="space-between">
+            <span>Fresh Day 1 Start</span>
+            <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      document.getElementById('subDate').textContent = `BJT ${todayBJTString()}`;
+      document.getElementById('topbar').classList.toggle('hidden', state.focusMode);
+      document.getElementById('tabbar').classList.toggle('hidden', state.focusMode);
+      document.getElementById('focusPill').classList.toggle('hidden', !state.focusMode);
+
+      ['today', 'reader', 'vocab', 'progress', 'settings'].forEach((t) => {
+        const btn = document.getElementById('tab-' + t);
+        if (btn) btn.classList.toggle('active', state.tab === t);
+      });
+
+      const root = document.getElementById('mainContent');
+      if (state.tab === 'today') root.innerHTML = renderToday();
+      else if (state.tab === 'reader') root.innerHTML = renderReader();
+      else if (state.tab === 'vocab') root.innerHTML = renderVocabAndCraft();
+      else if (state.tab === 'progress') root.innerHTML = renderProgress();
+      else root.innerHTML = renderSettings();
+    }
+
+    async function bootstrap() {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+      }
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      const rawEnv = (await idbGet(STORAGE_KEY)) || localStorage.getItem(STORAGE_KEY);
+      state.envelope = rawEnv ? JSON.parse(rawEnv) : makeDefaultEnvelope();
+
+      const rawSync = (await idbGet(SYNC_CFG_KEY)) || localStorage.getItem(SYNC_CFG_KEY);
+      if (rawSync) state.syncConfig = { ...state.syncConfig, ...JSON.parse(rawSync) };
+
+      const rawAI = (await idbGet(AI_CFG_KEY)) || localStorage.getItem(AI_CFG_KEY);
+      if (rawAI) state.aiConfig = { ...state.aiConfig, ...JSON.parse(rawAI) };
+
+      // If opened directly from Mac LAN server, remember LAN URL automatically!
+      if (location.protocol === 'http:' && location.port && !state.syncConfig.lanURL) {
+        state.syncConfig.lanURL = location.origin;
+        saveSyncConfig();
+      }
+
+      consumePairingHashIfPresent();
+
+      const visible = getVisibleReadings();
+      const firstOpen = visible.find((r) => !r.completed) || visible[visible.length - 1];
+      if (firstOpen) state.selectedDay = firstOpen.dayNumber;
+
+      applyThemeAndScale();
+      render();
+
+      // Automatic background sync on launch, foreground return, and every 60s
+      runAutoSync(false);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') runAutoSync(false);
+        else persistLocal(false);
+      });
+      window.addEventListener('pagehide', () => persistLocal(false));
+      setInterval(() => { if (document.visibilityState === 'visible') runAutoSync(false); }, 60000);
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
+"""
+
+
+def main() -> None:
+    curriculum = load_merged_curriculum()
+    copy_icons()
+    write_manifest()
+    write_service_worker()
+    embedded = json.dumps(curriculum, ensure_ascii=False).replace("</script>", "<\\/script>")
+    html = HTML_TEMPLATE.replace("__EMBEDDED_CURRICULUM_JSON__", embedded)
+    (OUT / "index.html").write_text(html, encoding="utf-8")
+    print(f"Built PWA in {OUT}: {len(curriculum['readings'])} readings, {len(curriculum['craftNotes'])} craft notes, {len(html):,} bytes")
+
+
+if __name__ == "__main__":
+    main()

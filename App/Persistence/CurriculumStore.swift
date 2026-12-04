@@ -69,7 +69,9 @@ public final class CurriculumStore {
     public var isCritiquingReflectionByDay: [Int: Bool] = [:]
     public var connectionTestMessage: String? = nil
     public var isTestingConnection: Bool = false
+    public var onLocalDataMutated: (() -> Void)? = nil
 
+    private var isApplyingRemoteSync: Bool = false
     private var remoteChangeObserver: NSObjectProtocol?
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
     private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
@@ -343,6 +345,7 @@ public final class CurriculumStore {
             model.updatedAt = Date()
             try? context.save()
             reloadFromSwiftData()
+            notifyLocalMutation()
         }
     }
 
@@ -358,6 +361,7 @@ public final class CurriculumStore {
             match.nextReviewDateBJT = dto.nextReviewDateBJT
             try? context.save()
             reloadFromSwiftData()
+            notifyLocalMutation()
         }
     }
 
@@ -378,6 +382,7 @@ public final class CurriculumStore {
             try? context.save()
         }
         reloadFromSwiftData()
+        notifyLocalMutation()
         return result
     }
 
@@ -402,6 +407,7 @@ public final class CurriculumStore {
             try? context.save()
         }
         reloadFromSwiftData()
+        notifyLocalMutation()
         return result
     }
 
@@ -762,6 +768,144 @@ public final class CurriculumStore {
         }
     }
 
+    // MARK: - Cross-Device Sync & Clean Slate Helpers
+
+    public func notifyLocalMutation() {
+        guard !isApplyingRemoteSync else { return }
+        onLocalDataMutated?()
+    }
+
+    public func buildSyncEnvelope() -> DailyReadingSyncEnvelope {
+        let stringKeyedHistory = Dictionary(
+            uniqueKeysWithValues: seminarHistoryByDay.map { (String($0.key), $0.value) }
+        )
+        #if os(macOS)
+        let deviceName = Host.current().localizedName ?? "Mac"
+        #else
+        let deviceName = "iOS Device"
+        #endif
+        return DailyReadingSyncEnvelope(
+            schemaVersion: 1,
+            updatedAtISO: DailyReadingSyncCoder.isoString(from: Date()),
+            deviceLabel: deviceName,
+            readings: readings,
+            craftNotes: craftNotes,
+            weeklyQuizzes: weeklyQuizzes,
+            monthlyExams: monthlyExams,
+            scholarMemory: scholarMemory,
+            seminarHistoryByDay: stringKeyedHistory,
+            preferences: preferences
+        )
+    }
+
+    public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) {
+        isApplyingRemoteSync = true
+        defer { isApplyingRemoteSync = false }
+
+        let context = modelContainer.mainContext
+
+        for dto in envelope.readings {
+            persistReadingDTO(dto)
+        }
+
+        for noteDTO in envelope.craftNotes {
+            let targetNum = noteDTO.noteNumber
+            let descriptor = FetchDescriptor<CraftNote>(predicate: #Predicate { $0.noteNumber == targetNum })
+            if let existing = (try? context.fetch(descriptor))?.first {
+                existing.readCompleted = noteDTO.readCompleted
+                existing.updatedAt = Date()
+            } else {
+                context.insert(CraftNote(from: noteDTO))
+            }
+        }
+
+        for quizDTO in envelope.weeklyQuizzes {
+            let targetWeek = quizDTO.weekNumber
+            let descriptor = FetchDescriptor<WeeklyCraftQuiz>(predicate: #Predicate { $0.weekNumber == targetWeek })
+            if let existing = (try? context.fetch(descriptor))?.first {
+                existing.apply(from: quizDTO)
+            } else {
+                context.insert(WeeklyCraftQuiz(from: quizDTO))
+            }
+        }
+
+        for examDTO in envelope.monthlyExams {
+            let targetExam = examDTO.examNumber
+            let descriptor = FetchDescriptor<MonthlyExam>(predicate: #Predicate { $0.examNumber == targetExam })
+            if let existing = (try? context.fetch(descriptor))?.first {
+                existing.apply(from: examDTO)
+            } else {
+                context.insert(MonthlyExam(from: examDTO))
+            }
+        }
+
+        try? context.save()
+        reloadFromSwiftData()
+
+        self.scholarMemory = envelope.scholarMemory
+        var restoredHistory: [Int: [SeminarDialogueTurn]] = [:]
+        for (k, v) in envelope.seminarHistoryByDay {
+            if let day = Int(k) {
+                restoredHistory[day] = v
+            }
+        }
+        self.seminarHistoryByDay = restoredHistory
+        self.preferences = envelope.preferences
+    }
+
+    public func resetProgressToFreshDayOne() {
+        let context = modelContainer.mainContext
+        for dto in readings {
+            var cleared = dto
+            cleared.completed = false
+            cleared.completedAtISO = nil
+            cleared.userAnswers = nil
+            cleared.score = nil
+            cleared.personalReflection = nil
+            cleared.vocabulary = dto.vocabulary.map { v in
+                var nv = v
+                nv.mastered = false
+                nv.reviewCount = 0
+                nv.nextReviewDateBJT = nil
+                return nv
+            }
+            persistReadingDTO(cleared)
+        }
+
+        if let allNotes = try? context.fetch(FetchDescriptor<CraftNote>()) {
+            for note in allNotes {
+                note.readCompleted = false
+                note.updatedAt = Date()
+            }
+        }
+        if let allWeekly = try? context.fetch(FetchDescriptor<WeeklyCraftQuiz>()) {
+            for q in allWeekly {
+                var dto = q.toDTO()
+                dto.status = .pending
+                dto.userAnswers = nil
+                dto.score = nil
+                dto.notes = nil
+                q.apply(from: dto)
+            }
+        }
+        if let allMonthly = try? context.fetch(FetchDescriptor<MonthlyExam>()) {
+            for e in allMonthly {
+                var dto = e.toDTO()
+                dto.status = .pending
+                dto.userAnswers = nil
+                dto.score = nil
+                dto.notes = nil
+                e.apply(from: dto)
+            }
+        }
+
+        try? context.save()
+        reloadFromSwiftData()
+        seminarHistoryByDay = [:]
+        reflectionCritiqueByDay = [:]
+        notifyLocalMutation()
+    }
+
     // MARK: - Private Helpers
 
     private func persistReadingDTO(_ dto: ReadingEntryDTO) {
@@ -774,6 +918,7 @@ public final class CurriculumStore {
             context.insert(ReadingEntry(from: dto))
         }
         try? context.save()
+        notifyLocalMutation()
     }
 
     private func observeCloudKitRemoteChanges() {
@@ -800,6 +945,7 @@ public final class CurriculumStore {
         if let data = try? JSONEncoder().encode(preferences) {
             UserDefaults.standard.set(data, forKey: preferencesDefaultsKey)
         }
+        notifyLocalMutation()
     }
 
     private func saveAIConfiguration() {
@@ -812,6 +958,7 @@ public final class CurriculumStore {
         if let data = try? JSONEncoder().encode(scholarMemory) {
             UserDefaults.standard.set(data, forKey: scholarMemoryDefaultsKey)
         }
+        notifyLocalMutation()
     }
 
     private func saveSeminarHistory() {
@@ -819,6 +966,7 @@ public final class CurriculumStore {
         if let data = try? JSONEncoder().encode(stringKeyed) {
             UserDefaults.standard.set(data, forKey: seminarHistoryDefaultsKey)
         }
+        notifyLocalMutation()
     }
 
     private static func loadSavedPreferences(key: String) -> ReaderPreferences {

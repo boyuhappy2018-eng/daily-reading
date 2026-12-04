@@ -35,6 +35,7 @@ public struct SettingsAndDebugView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                CrossDeviceSyncCardView(store: store)
                 readerAppearanceCard
                 scholarMemoryCard
                 bjtScheduleAndSyncCard

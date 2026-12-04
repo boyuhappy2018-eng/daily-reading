@@ -41,6 +41,8 @@ jobs:
 
           APP_PATH=$(find build_mac/Build/Products/Release -maxdepth 2 -name "DailyReading.app" | head -n 1)
           test -n "$APP_PATH"
+          mkdir -p "$APP_PATH/Contents/Resources/PWA"
+          cp -R docs/* "$APP_PATH/Contents/Resources/PWA/"
           codesign --force --deep --sign - "$APP_PATH" || true
 
           rm -rf dmg_staging

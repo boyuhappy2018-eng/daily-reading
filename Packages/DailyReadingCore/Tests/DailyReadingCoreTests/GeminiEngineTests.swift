@@ -215,4 +215,75 @@ struct GeminiEngineTests {
         #expect(language == "swift")
         #expect(code.contains("let ethos"))
     }
+
+    @Test("DailyReadingSyncMerger merges readings, vocab mastery, seminar chat turns, and QR pairing payload without data loss")
+    func verifyCrossDeviceSyncMergerAndPairingPayload() throws {
+        let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
+
+        var macReadings = curriculum.readings
+        var iphoneReadings = curriculum.readings
+
+        // Simulate Mac completing Day 3 and mastering vocab word 0
+        if let idx = macReadings.firstIndex(where: { $0.dayNumber == 3 }) {
+            macReadings[idx].completed = true
+            macReadings[idx].score = 3
+            macReadings[idx].completedAtISO = "2026-12-03T10:00:00Z"
+            macReadings[idx].vocabulary[0].mastered = true
+            macReadings[idx].vocabulary[0].reviewCount = 2
+        }
+
+        // Simulate iPhone writing a reflection on Day 3 and mastering vocab word 1
+        if let idx = iphoneReadings.firstIndex(where: { $0.dayNumber == 3 }) {
+            iphoneReadings[idx].personalReflection = "Macbeth mistakes daring for virtue."
+            iphoneReadings[idx].vocabulary[1].mastered = true
+            iphoneReadings[idx].vocabulary[1].reviewCount = 3
+        }
+
+        let turn1 = SeminarDialogueTurn(role: .user, text: "Mac question", createdAt: Date(timeIntervalSince1970: 1000))
+        let turn2 = SeminarDialogueTurn(role: .assistant, text: "iPhone reply", createdAt: Date(timeIntervalSince1970: 2000))
+
+        let localEnv = DailyReadingSyncEnvelope(
+            updatedAtISO: "2026-12-03T10:00:00Z",
+            deviceLabel: "MacBook",
+            readings: macReadings,
+            craftNotes: curriculum.craftNotes,
+            weeklyQuizzes: curriculum.weeklyCraftQuizzes,
+            monthlyExams: curriculum.monthlyExams,
+            scholarMemory: ScholarMemoryProfile(pinnedMemories: ["Loves Shakespeare"], updatedAt: Date(timeIntervalSince1970: 1000)),
+            seminarHistoryByDay: ["3": [turn1]],
+            preferences: ReaderPreferences()
+        )
+
+        let remoteEnv = DailyReadingSyncEnvelope(
+            updatedAtISO: "2026-12-03T10:05:00Z",
+            deviceLabel: "iPhone",
+            readings: iphoneReadings,
+            craftNotes: curriculum.craftNotes,
+            weeklyQuizzes: curriculum.weeklyCraftQuizzes,
+            monthlyExams: curriculum.monthlyExams,
+            scholarMemory: ScholarMemoryProfile(pinnedMemories: ["Prefers concise bullets"], updatedAt: Date(timeIntervalSince1970: 2000)),
+            seminarHistoryByDay: ["3": [turn2]],
+            preferences: ReaderPreferences()
+        )
+
+        let merged = DailyReadingSyncMerger.merge(local: localEnv, remote: remoteEnv, deviceLabel: "MacBook")
+        let mergedDay3 = try #require(merged.readings.first { $0.dayNumber == 3 })
+        #expect(mergedDay3.completed == true)
+        #expect(mergedDay3.score == 3)
+        #expect(mergedDay3.personalReflection == "Macbeth mistakes daring for virtue.")
+        #expect(mergedDay3.vocabulary[0].mastered == true)
+        #expect(mergedDay3.vocabulary[1].mastered == true)
+        #expect(merged.seminarHistoryByDay["3"]?.count == 2)
+        #expect(merged.scholarMemory.pinnedMemories.count == 2)
+
+        let pair = DailyReadingPairingPayload(
+            gistId: "abc123def456",
+            githubToken: "ghp_sampleToken",
+            lanURL: "http://192.168.1.42:8765",
+            deviceName: "MacBook"
+        )
+        let encoded = try #require(DailyReadingSyncCoder.encodePairingFragment(pair))
+        let decoded = try #require(DailyReadingSyncCoder.decodePairingFragment(encoded))
+        #expect(decoded == pair)
+    }
 }
