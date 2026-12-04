@@ -7,6 +7,7 @@ public struct RichMarkdownView: View {
     public let baseFontSize: Double
 
     @Environment(\.uiFontScale) private var uiFontScale
+    @State private var measuredWidth: CGFloat = 0
 
     public init(
         markdown: String,
@@ -33,6 +34,17 @@ public struct RichMarkdownView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear {
+                        measuredWidth = proxy.size.width
+                    }
+                    .onChange(of: proxy.size.width) { _, newWidth in
+                        measuredWidth = newWidth
+                    }
+            }
+        )
         .textSelection(.enabled)
     }
 
@@ -119,7 +131,8 @@ public struct RichMarkdownView: View {
                 language: language,
                 code: code,
                 palette: palette,
-                fontSize: scaledBaseSize * 0.9
+                fontSize: scaledBaseSize * 0.9,
+                maxWidth: measuredWidth > 0 ? measuredWidth : nil
             )
 
         case .table(_, let headers, let alignments, let rows):
@@ -127,79 +140,121 @@ public struct RichMarkdownView: View {
         }
     }
 
+    @ViewBuilder
     private func renderTable(
         headers: [String],
         alignments: [MarkdownTableAlignment],
         rows: [[String]]
     ) -> some View {
-        let minCol = LiteraryTypography.scaled(96, by: max(1.0, uiFontScale))
-        let maxCol = LiteraryTypography.scaled(240, by: max(1.0, uiFontScale))
-        return ScrollView(.horizontal, showsIndicators: true) {
-            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+        let colCount = max(1, headers.count)
+        let canWrapInline = (colCount <= 3) || (measuredWidth > 0 && measuredWidth >= CGFloat(colCount) * 95)
+
+        if canWrapInline {
+            tableGrid(
+                headers: headers,
+                alignments: alignments,
+                rows: rows,
+                fixedCellMinWidth: nil
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+        } else {
+            let boundedWidth = measuredWidth > 0 ? measuredWidth : 280
+            ScrollView(.horizontal, showsIndicators: true) {
+                tableGrid(
+                    headers: headers,
+                    alignments: alignments,
+                    rows: rows,
+                    fixedCellMinWidth: 112
+                )
+            }
+            .frame(width: boundedWidth, alignment: .leading)
+            .clipped()
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func tableGrid(
+        headers: [String],
+        alignments: [MarkdownTableAlignment],
+        rows: [[String]],
+        fixedCellMinWidth: CGFloat?
+    ) -> some View {
+        let hPad = LiteraryTypography.scaled(8, by: uiFontScale)
+        let vPad = LiteraryTypography.scaled(7, by: uiFontScale)
+        return Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
+            GridRow {
+                ForEach(Array(headers.enumerated()), id: \.offset) { colIndex, header in
+                    let colAlign = colIndex < alignments.count ? alignments[colIndex] : .leading
+                    inlineMarkdownText(header)
+                        .font(.system(size: scaledBaseSize * 0.89, weight: .semibold))
+                        .foregroundStyle(palette.primaryInk)
+                        .multilineTextAlignment(textAlignment(for: colAlign))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(
+                            minWidth: fixedCellMinWidth,
+                            maxWidth: fixedCellMinWidth == nil ? .infinity : 190,
+                            alignment: frameAlignment(for: colAlign)
+                        )
+                        .padding(.horizontal, hPad)
+                        .padding(.vertical, vPad)
+                        .background(palette.accentSoftFill)
+                        .overlay(alignment: .trailing) {
+                            if colIndex < headers.count - 1 {
+                                Rectangle()
+                                    .fill(palette.borderHairline.opacity(0.7))
+                                    .frame(width: 1)
+                            }
+                        }
+                }
+            }
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(palette.borderHairline)
+                    .frame(height: 1)
+            }
+
+            ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                 GridRow {
-                    ForEach(Array(headers.enumerated()), id: \.offset) { colIndex, header in
+                    ForEach(Array(row.enumerated()), id: \.offset) { colIndex, cell in
                         let colAlign = colIndex < alignments.count ? alignments[colIndex] : .leading
-                        inlineMarkdownText(header)
-                            .font(.system(size: scaledBaseSize * 0.92, weight: .semibold))
+                        inlineMarkdownText(cell)
+                            .font(.system(size: scaledBaseSize * 0.88, weight: .regular))
                             .foregroundStyle(palette.primaryInk)
                             .multilineTextAlignment(textAlignment(for: colAlign))
-                            .frame(minWidth: minCol, maxWidth: maxCol, alignment: frameAlignment(for: colAlign))
-                            .padding(.horizontal, LiteraryTypography.scaled(10, by: uiFontScale))
-                            .padding(.vertical, LiteraryTypography.scaled(8, by: uiFontScale))
-                            .background(palette.accentSoftFill)
+                            .lineSpacing(2.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(
+                                minWidth: fixedCellMinWidth,
+                                maxWidth: fixedCellMinWidth == nil ? .infinity : 190,
+                                alignment: frameAlignment(for: colAlign)
+                            )
+                            .padding(.horizontal, hPad)
+                            .padding(.vertical, vPad)
+                            .background(rowIndex.isMultiple(of: 2) ? palette.elevatedCard.opacity(0.75) : palette.subtleSurface.opacity(0.45))
                             .overlay(alignment: .trailing) {
-                                if colIndex < headers.count - 1 {
+                                if colIndex < row.count - 1 {
                                     Rectangle()
-                                        .fill(palette.borderHairline.opacity(0.7))
+                                        .fill(palette.borderHairline.opacity(0.55))
                                         .frame(width: 1)
                                 }
                             }
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    Rectangle()
-                        .fill(palette.borderHairline)
-                        .frame(height: 1)
-                }
-
-                ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
-                    GridRow {
-                        ForEach(Array(row.enumerated()), id: \.offset) { colIndex, cell in
-                            let colAlign = colIndex < alignments.count ? alignments[colIndex] : .leading
-                            inlineMarkdownText(cell)
-                                .font(.system(size: scaledBaseSize * 0.91, weight: .regular))
-                                .foregroundStyle(palette.primaryInk)
-                                .multilineTextAlignment(textAlignment(for: colAlign))
-                                .lineSpacing(2.5)
-                                .frame(minWidth: minCol, maxWidth: maxCol, alignment: frameAlignment(for: colAlign))
-                                .padding(.horizontal, LiteraryTypography.scaled(10, by: uiFontScale))
-                                .padding(.vertical, LiteraryTypography.scaled(7, by: uiFontScale))
-                                .background(rowIndex.isMultiple(of: 2) ? palette.elevatedCard.opacity(0.65) : palette.subtleSurface.opacity(0.45))
-                                .overlay(alignment: .trailing) {
-                                    if colIndex < row.count - 1 {
-                                        Rectangle()
-                                            .fill(palette.borderHairline.opacity(0.55))
-                                            .frame(width: 1)
-                                    }
-                                }
-                        }
-                    }
-                    .overlay(alignment: .bottom) {
-                        if rowIndex < rows.count - 1 {
-                            Rectangle()
-                                .fill(palette.borderHairline.opacity(0.55))
-                                .frame(height: 1)
-                        }
+                    if rowIndex < rows.count - 1 {
+                        Rectangle()
+                            .fill(palette.borderHairline.opacity(0.55))
+                            .frame(height: 1)
                     }
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(palette.borderHairline, lineWidth: 1)
-            )
         }
-        .padding(.vertical, 2)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(palette.borderHairline, lineWidth: 1)
+        )
     }
 
     private func headingFont(for level: Int) -> Font {
@@ -247,6 +302,7 @@ private struct MarkdownCodeBlockCard: View {
     let code: String
     let palette: ThemePalette
     let fontSize: CGFloat
+    let maxWidth: CGFloat?
 
     @Environment(\.uiFontScale) private var uiFontScale
     @State private var copied: Bool = false
@@ -273,6 +329,7 @@ private struct MarkdownCodeBlockCard: View {
                 .buttonStyle(.plain)
             }
 
+            let innerCodeWidth = maxWidth.map { max(160, $0 - LiteraryTypography.scaled(20, by: uiFontScale)) }
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(code)
                     .font(.system(size: fontSize, weight: .regular, design: .monospaced))
@@ -280,6 +337,8 @@ private struct MarkdownCodeBlockCard: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: true)
             }
+            .frame(maxWidth: innerCodeWidth ?? .infinity, alignment: .leading)
+            .clipped()
         }
         .padding(LiteraryTypography.scaled(10, by: uiFontScale))
         .frame(maxWidth: .infinity, alignment: .leading)

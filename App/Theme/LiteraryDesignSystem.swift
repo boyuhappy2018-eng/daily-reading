@@ -156,3 +156,103 @@ public extension View {
             )
     }
 }
+
+public struct ResizableSplitDivider: View {
+    @Binding public var width: CGFloat
+    public let minWidth: CGFloat
+    public let maxWidth: CGFloat
+    public let defaultWidth: CGFloat
+    public let growsFromTrailingEdge: Bool
+    public let palette: ThemePalette
+
+    @State private var dragStartWidth: CGFloat? = nil
+    @State private var isHovering: Bool = false
+    @State private var isDragging: Bool = false
+    #if os(macOS)
+    @State private var cursorPushed: Bool = false
+    #endif
+
+    public init(
+        width: Binding<CGFloat>,
+        minWidth: CGFloat,
+        maxWidth: CGFloat,
+        defaultWidth: CGFloat,
+        growsFromTrailingEdge: Bool,
+        palette: ThemePalette
+    ) {
+        self._width = width
+        self.minWidth = minWidth
+        self.maxWidth = maxWidth
+        self.defaultWidth = defaultWidth
+        self.growsFromTrailingEdge = growsFromTrailingEdge
+        self.palette = palette
+    }
+
+    public var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(
+                    (isHovering || isDragging)
+                        ? palette.accent.opacity(0.65)
+                        : palette.borderHairline.opacity(0.9)
+                )
+                .frame(width: (isHovering || isDragging) ? 2 : 1)
+
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(
+                    (isHovering || isDragging)
+                        ? palette.accent
+                        : palette.mutedInk.opacity(0.45)
+                )
+                .frame(width: 3, height: (isHovering || isDragging) ? 38 : 26)
+                .opacity((isHovering || isDragging) ? 0.95 : 0.45)
+        }
+        .frame(width: 8)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.12)) {
+                isHovering = hovering
+            }
+            #if os(macOS)
+            if hovering && !cursorPushed {
+                NSCursor.resizeLeftRight.push()
+                cursorPushed = true
+            } else if !hovering && cursorPushed {
+                NSCursor.pop()
+                cursorPushed = false
+            }
+            #endif
+        }
+        .onDisappear {
+            #if os(macOS)
+            if cursorPushed {
+                NSCursor.pop()
+                cursorPushed = false
+            }
+            #endif
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .onChanged { value in
+                    if dragStartWidth == nil {
+                        dragStartWidth = width
+                    }
+                    isDragging = true
+                    let base = dragStartWidth ?? width
+                    let delta = growsFromTrailingEdge ? -value.translation.width : value.translation.width
+                    width = min(maxWidth, max(minWidth, (base + delta).rounded()))
+                }
+                .onEnded { _ in
+                    dragStartWidth = nil
+                    isDragging = false
+                }
+        )
+        .onTapGesture(count: 2) {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                width = min(maxWidth, max(minWidth, defaultWidth))
+            }
+        }
+        .help("Drag to resize panel width (double-click to reset)")
+    }
+}

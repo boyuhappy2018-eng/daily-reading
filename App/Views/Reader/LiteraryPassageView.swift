@@ -8,6 +8,7 @@ public struct LiteraryPassageView: View {
     public var useTwoColumnSpread: Bool
 
     @State private var narration = PassageNarrationService.shared
+    @State private var availableReadingWidth: CGFloat = 1000
 
     public init(
         entry: ReadingEntryDTO,
@@ -30,7 +31,7 @@ public struct LiteraryPassageView: View {
     }
 
     private var shouldRenderTwoColumns: Bool {
-        guard isFocusMode && useTwoColumnSpread else { return false }
+        guard isFocusMode && useTwoColumnSpread && availableReadingWidth >= 720 else { return false }
         let totalLines = layout.blocks.reduce(0) { $0 + $1.lines.count }
         let isPrimarilyVerse = layout.blocks.contains { $0.type != .proseParagraph }
         return isPrimarilyVerse && totalLines >= 14
@@ -74,6 +75,17 @@ public struct LiteraryPassageView: View {
             }
         }
         .frame(maxWidth: maxColumnWidth, alignment: .leading)
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear {
+                        availableReadingWidth = proxy.size.width
+                    }
+                    .onChange(of: proxy.size.width) { _, newWidth in
+                        availableReadingWidth = newWidth
+                    }
+            }
+        )
     }
 
     private var narrationPlayerBar: some View {

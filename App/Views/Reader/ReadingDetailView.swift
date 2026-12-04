@@ -18,10 +18,13 @@ public struct ReadingDetailView: View {
 
     @State private var showInspector: Bool = true
     @State private var inspectorTab: InspectorStudyTab = .quiz
-    @State private var savedInspectorBeforeFocus: Bool = true
+    @State private var showFocusAI: Bool = false
     @State private var useTwoColumnInFocus: Bool = true
     @State private var isHoveringFocusPill: Bool = false
     @State private var narration = PassageNarrationService.shared
+
+    @AppStorage("DailyReading.rightInspectorWidth.v1") private var storedInspectorWidth: Double = 390
+    @AppStorage("DailyReading.focusAIWidth.v1") private var storedFocusAIWidth: Double = 420
 
     public init(
         dayNumber: Int,
@@ -53,6 +56,20 @@ public struct ReadingDetailView: View {
         return CGFloat(base)
     }
 
+    private var inspectorWidthBinding: Binding<CGFloat> {
+        Binding(
+            get: { min(780, max(290, CGFloat(storedInspectorWidth))) },
+            set: { storedInspectorWidth = Double(min(780, max(290, $0))) }
+        )
+    }
+
+    private var focusAIWidthBinding: Binding<CGFloat> {
+        Binding(
+            get: { min(760, max(300, CGFloat(storedFocusAIWidth))) },
+            set: { storedFocusAIWidth = Double(min(760, max(300, $0))) }
+        )
+    }
+
     public var body: some View {
         Group {
             if let entry = resolvedEntry {
@@ -67,17 +84,17 @@ public struct ReadingDetailView: View {
         }
         .background(palette.canvasBackground.ignoresSafeArea())
         .onChange(of: isFocusMode) { _, nowFocused in
-            if nowFocused {
-                savedInspectorBeforeFocus = showInspector
-                showInspector = false
-            } else {
-                showInspector = savedInspectorBeforeFocus
+            if !nowFocused {
+                showFocusAI = false
             }
         }
     }
 
     @ViewBuilder
     private func readerBody(for entry: ReadingEntryDTO) -> some View {
+        let scale = store.preferences.globalFontScale
+        let defaultInspectorWidth = LiteraryTypography.scaled(390, by: max(0.95, scale))
+
         let contentScroll = ZStack(alignment: .topTrailing) {
             ScrollView {
                 VStack(alignment: .center, spacing: isFocusMode ? 32 : 26) {
@@ -97,11 +114,12 @@ public struct ReadingDetailView: View {
                         .frame(maxWidth: activeColumnMaxWidth)
                     }
 
-                    // In Focus Mode, show ONLY the pure borderless passage (plus optional quiet reflection at bottom)
                     if isFocusMode {
-                        OpenQuestionReflectionCardView(entry: entry, store: store)
-                            .frame(maxWidth: 760)
-                            .padding(.top, 16)
+                        if !showFocusAI {
+                            OpenQuestionReflectionCardView(entry: entry, store: store)
+                                .frame(maxWidth: 760)
+                                .padding(.top, 16)
+                        }
                     } else if !allowRightInspector || !showInspector {
                         VStack(alignment: .leading, spacing: 22) {
                             VocabularyFiveCardView(entry: entry, store: store)
@@ -117,7 +135,7 @@ public struct ReadingDetailView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, isFocusMode ? 52 : 20)
+                .padding(.horizontal, isFocusMode ? (showFocusAI ? 36 : 52) : 20)
                 .padding(.top, isFocusMode ? 44 : 24)
                 .padding(.bottom, 40)
             }
@@ -128,6 +146,7 @@ public struct ReadingDetailView: View {
                     .padding(.trailing, 20)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(isFocusMode ? "" : "Day \(entry.dayNumber) · \(entry.author)")
         .inlineNavigationBarIfIOS()
         #if os(macOS)
@@ -154,7 +173,9 @@ public struct ReadingDetailView: View {
 
                 if allowRightInspector && !isFocusMode {
                     Button {
-                        showInspector.toggle()
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            showInspector.toggle()
+                        }
                     } label: {
                         Label(
                             showInspector ? "Hide Study Inspector" : "Show Study Inspector",
@@ -167,19 +188,45 @@ public struct ReadingDetailView: View {
         }
 
         if allowRightInspector {
-            let scale = store.preferences.globalFontScale
-            let widthFactor = max(0.95, scale)
-            contentScroll
-                .inspector(isPresented: $showInspector) {
-                    inspectorColumn(for: entry)
-                        .inspectorColumnWidth(
-                            min: LiteraryTypography.scaled(320, by: widthFactor),
-                            ideal: LiteraryTypography.scaled(380, by: widthFactor),
-                            max: LiteraryTypography.scaled(520, by: widthFactor)
-                        )
+            HStack(spacing: 0) {
+                contentScroll
+
+                if isFocusMode && showFocusAI {
+                    let aiWidth = focusAIWidthBinding.wrappedValue
+                    ResizableSplitDivider(
+                        width: focusAIWidthBinding,
+                        minWidth: 300,
+                        maxWidth: 760,
+                        defaultWidth: LiteraryTypography.scaled(420, by: max(0.95, scale)),
+                        growsFromTrailingEdge: true,
+                        palette: palette
+                    )
+
+                    focusAIColumn(for: entry, paneWidth: aiWidth)
+                        .frame(width: aiWidth)
+                        .frame(maxHeight: .infinity)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                } else if !isFocusMode && showInspector {
+                    let paneWidth = inspectorWidthBinding.wrappedValue
+                    ResizableSplitDivider(
+                        width: inspectorWidthBinding,
+                        minWidth: 290,
+                        maxWidth: 780,
+                        defaultWidth: defaultInspectorWidth,
+                        growsFromTrailingEdge: true,
+                        palette: palette
+                    )
+
+                    inspectorColumn(for: entry, paneWidth: paneWidth)
+                        .frame(width: paneWidth)
+                        .frame(maxHeight: .infinity)
                 }
+            }
         } else {
             contentScroll
+                .sheet(isPresented: $showFocusAI) {
+                    focusAIColumn(for: entry, paneWidth: 380)
+                }
         }
     }
 
@@ -200,6 +247,30 @@ public struct ReadingDetailView: View {
             }
             .buttonStyle(.plain)
             .help("Listen with AI Studio Voice")
+
+            Divider().frame(height: 12)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    showFocusAI.toggle()
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: showFocusAI ? "sparkles.rectangle.stack.fill" : "sparkles")
+                        .font(.caption.weight(.semibold))
+                    Text("AI")
+                        .font(.caption2.weight(.bold))
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(showFocusAI ? palette.accentSoftFill : Color.clear)
+                .foregroundStyle(showFocusAI ? palette.accent : palette.primaryInk)
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+            .help("Toggle Socratic AI Companion alongside full-screen reading (Cmd+Shift+A)")
+            .accessibilityIdentifier("focus_toggle_ai_button")
 
             Divider().frame(height: 12)
 
@@ -230,6 +301,7 @@ public struct ReadingDetailView: View {
 
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
+                    showFocusAI = false
                     isFocusMode = false
                 }
             } label: {
@@ -247,7 +319,7 @@ public struct ReadingDetailView: View {
         .foregroundStyle(palette.primaryInk)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(palette.elevatedCard.opacity(isHoveringFocusPill ? 0.96 : 0.65))
+        .background(palette.elevatedCard.opacity(isHoveringFocusPill ? 0.96 : 0.72))
         .clipShape(Capsule())
         .overlay(
             Capsule()
@@ -261,8 +333,51 @@ public struct ReadingDetailView: View {
         }
     }
 
-    private func inspectorColumn(for entry: ReadingEntryDTO) -> some View {
+    private func focusAIColumn(for entry: ReadingEntryDTO, paneWidth: CGFloat) -> some View {
         let scale = store.preferences.globalFontScale
+        let pad = LiteraryTypography.scaled(14, by: scale)
+        let innerWidth = max(240, paneWidth - pad * 2)
+
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("Focus AI Seminar", systemImage: "sparkles")
+                    .font(LiteraryTypography.uiFont(14, weight: .semibold, design: .serif, scale: scale))
+                    .foregroundStyle(palette.primaryInk)
+
+                Spacer()
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        showFocusAI = false
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(LiteraryTypography.uiFont(16, scale: scale))
+                        .foregroundStyle(palette.mutedInk)
+                }
+                .buttonStyle(.plain)
+                .help("Hide Focus AI Companion")
+            }
+            .padding(.horizontal, pad)
+            .padding(.vertical, LiteraryTypography.scaled(11, by: scale))
+
+            Divider()
+
+            ScrollView {
+                GeminiSeminarTutorView(entry: entry, store: store)
+                    .frame(width: innerWidth, alignment: .leading)
+                    .padding(pad)
+            }
+            .clipped()
+        }
+        .background(palette.canvasBackground)
+    }
+
+    private func inspectorColumn(for entry: ReadingEntryDTO, paneWidth: CGFloat) -> some View {
+        let scale = store.preferences.globalFontScale
+        let pad = LiteraryTypography.scaled(14, by: scale)
+        let innerWidth = max(240, paneWidth - pad * 2)
+
         return VStack(spacing: 0) {
             HStack(spacing: LiteraryTypography.scaled(4, by: scale)) {
                 ForEach(InspectorStudyTab.allCases) { tab in
@@ -310,8 +425,10 @@ public struct ReadingDetailView: View {
                         OpenQuestionReflectionCardView(entry: entry, store: store)
                     }
                 }
-                .padding(LiteraryTypography.scaled(14, by: scale))
+                .frame(width: innerWidth, alignment: .leading)
+                .padding(pad)
             }
+            .clipped()
         }
         .background(palette.canvasBackground)
     }

@@ -46,7 +46,9 @@ public struct RootAdaptiveView: View {
     @State private var selectedPhoneTab: CompactPhoneTab = .today
     @State private var showingPhoneSettingsSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var showLeftSidebar: Bool = true
     @State private var isFocusMode: Bool = false
+    @AppStorage("DailyReading.leftSidebarWidth.v1") private var storedLeftSidebarWidth: Double = 265
     @ObservedObject private var notificationManager = NotificationManager.shared
 
     public init(
@@ -57,6 +59,13 @@ public struct RootAdaptiveView: View {
         self.store = store
         self._selectedSidebar = selectedSidebar
         self._selectedReadingDay = selectedReadingDay
+    }
+
+    private var leftSidebarWidthBinding: Binding<CGFloat> {
+        Binding(
+            get: { min(540, max(185, CGFloat(storedLeftSidebarWidth))) },
+            set: { storedLeftSidebarWidth = Double(min(540, max(185, $0))) }
+        )
     }
 
     private var palette: ThemePalette {
@@ -174,113 +183,108 @@ public struct RootAdaptiveView: View {
 
     // MARK: - macOS & iPadOS Adaptive Split View
 
-    private func splitWorkspaceLayout(allowRightInspector: Bool) -> some View {
+    @ViewBuilder
+    private var sidebarMenuList: some View {
         let scale = store.preferences.globalFontScale
-        let widthFactor = max(0.92, scale)
-        return NavigationSplitView(columnVisibility: $columnVisibility) {
-            List {
-                Section {
-                    ForEach(SidebarDestination.allCases) { item in
-                        let isSelected = (selectedReadingDay == nil && selectedSidebar == item)
-                        Button {
-                            selectedReadingDay = nil
-                            selectedSidebar = item
-                        } label: {
-                            HStack(spacing: LiteraryTypography.scaled(9, by: scale)) {
-                                Image(systemName: item.sfSymbol)
-                                    .font(LiteraryTypography.uiFont(13.5, weight: .medium, scale: scale))
-                                    .frame(width: LiteraryTypography.scaled(20, by: scale), alignment: .center)
-                                    .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
+        List {
+            Section {
+                ForEach(SidebarDestination.allCases) { item in
+                    let isSelected = (selectedReadingDay == nil && selectedSidebar == item)
+                    Button {
+                        selectedReadingDay = nil
+                        selectedSidebar = item
+                    } label: {
+                        HStack(spacing: LiteraryTypography.scaled(9, by: scale)) {
+                            Image(systemName: item.sfSymbol)
+                                .font(LiteraryTypography.uiFont(13.5, weight: .medium, scale: scale))
+                                .frame(width: LiteraryTypography.scaled(20, by: scale), alignment: .center)
+                                .foregroundStyle(isSelected ? palette.accent : palette.secondaryInk)
 
-                                Text(item.rawValue)
-                                    .font(LiteraryTypography.uiFont(13.5, weight: isSelected ? .semibold : .regular, scale: scale))
-                                    .foregroundStyle(isSelected ? palette.accent : palette.primaryInk)
-                                    .lineLimit(2)
+                            Text(item.rawValue)
+                                .font(LiteraryTypography.uiFont(13.5, weight: isSelected ? .semibold : .regular, scale: scale))
+                                .foregroundStyle(isSelected ? palette.accent : palette.primaryInk)
+                                .lineLimit(2)
 
-                                Spacer(minLength: 4)
+                            Spacer(minLength: 4)
 
-                                if item == .today && !store.preferences.minimalistMode {
-                                    Text("\(store.summaryStats.currentStreakDays)d")
-                                        .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale).monospacedDigit())
-                                        .padding(.horizontal, LiteraryTypography.scaled(7, by: scale))
-                                        .padding(.vertical, LiteraryTypography.scaled(2, by: scale))
-                                        .background(palette.accentSoftFill)
-                                        .foregroundStyle(palette.accent)
-                                        .clipShape(Capsule())
-                                }
+                            if item == .today && !store.preferences.minimalistMode {
+                                Text("\(store.summaryStats.currentStreakDays)d")
+                                    .font(LiteraryTypography.uiFont(10.5, weight: .bold, scale: scale).monospacedDigit())
+                                    .padding(.horizontal, LiteraryTypography.scaled(7, by: scale))
+                                    .padding(.vertical, LiteraryTypography.scaled(2, by: scale))
+                                    .background(palette.accentSoftFill)
+                                    .foregroundStyle(palette.accent)
+                                    .clipShape(Capsule())
                             }
-                            .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("sidebar_\(item.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))")
-                    }
-                } header: {
-                    Text("Seminar Workspace")
-                        .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
-                }
-
-                Section {
-                    ForEach(store.visibleReadings) { entry in
-                        let isSelectedDay = (selectedReadingDay == entry.dayNumber)
-                        Button {
-                            selectedReadingDay = entry.dayNumber
-                        } label: {
-                            HStack(spacing: LiteraryTypography.scaled(8, by: scale)) {
-                                Image(systemName: entry.completed ? "checkmark.circle.fill" : "book")
-                                    .font(LiteraryTypography.uiFont(12.5, scale: scale))
-                                    .foregroundStyle(entry.completed ? palette.success : palette.secondaryInk)
-                                VStack(alignment: .leading, spacing: LiteraryTypography.scaled(2, by: scale)) {
-                                    Text("Day \(entry.dayNumber) · \(entry.author)")
-                                        .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
-                                        .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
-                                        .lineLimit(2)
-                                    Text(entry.workTitle)
-                                        .font(LiteraryTypography.uiFont(11, scale: scale))
-                                        .foregroundStyle(palette.mutedInk)
-                                        .lineLimit(2)
-                                }
-                                Spacer(minLength: 4)
-                                if let score = entry.score, entry.completed {
-                                    Text("\(score)/3")
-                                        .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale).monospacedDigit())
-                                        .foregroundStyle(palette.success)
-                                }
-                            }
-                            .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("sidebar_day_\(entry.dayNumber)")
-                    }
-
-                    if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
-                        HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
-                            Image(systemName: "lock.fill")
-                                .font(LiteraryTypography.uiFont(11, scale: scale))
-                                .foregroundStyle(palette.mutedInk)
-                            Text("Next drop unlocks tomorrow \(String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute))")
-                                .font(LiteraryTypography.uiFont(11, scale: scale))
-                                .foregroundStyle(palette.mutedInk)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                        .contentShape(Rectangle())
                     }
-                } header: {
-                    Text(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days")
-                        .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_\(item.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))")
                 }
+            } header: {
+                Text("Seminar Workspace")
+                    .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
             }
-            .navigationTitle("Daily Reading")
-            #if os(macOS)
-            .navigationSplitViewColumnWidth(
-                min: LiteraryTypography.scaled(225, by: widthFactor),
-                ideal: LiteraryTypography.scaled(260, by: widthFactor),
-                max: LiteraryTypography.scaled(360, by: widthFactor)
-            )
-            #endif
-        } detail: {
-            NavigationStack {
+
+            Section {
+                ForEach(store.visibleReadings) { entry in
+                    let isSelectedDay = (selectedReadingDay == entry.dayNumber)
+                    Button {
+                        selectedReadingDay = entry.dayNumber
+                    } label: {
+                        HStack(spacing: LiteraryTypography.scaled(8, by: scale)) {
+                            Image(systemName: entry.completed ? "checkmark.circle.fill" : "book")
+                                .font(LiteraryTypography.uiFont(12.5, scale: scale))
+                                .foregroundStyle(entry.completed ? palette.success : palette.secondaryInk)
+                            VStack(alignment: .leading, spacing: LiteraryTypography.scaled(2, by: scale)) {
+                                Text("Day \(entry.dayNumber) · \(entry.author)")
+                                    .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
+                                    .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
+                                    .lineLimit(2)
+                                Text(entry.workTitle)
+                                    .font(LiteraryTypography.uiFont(11, scale: scale))
+                                    .foregroundStyle(palette.mutedInk)
+                                    .lineLimit(2)
+                            }
+                            Spacer(minLength: 4)
+                            if let score = entry.score, entry.completed {
+                                Text("\(score)/3")
+                                    .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale).monospacedDigit())
+                                    .foregroundStyle(palette.success)
+                            }
+                        }
+                        .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sidebar_day_\(entry.dayNumber)")
+                }
+
+                if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
+                    HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
+                        Image(systemName: "lock.fill")
+                            .font(LiteraryTypography.uiFont(11, scale: scale))
+                            .foregroundStyle(palette.mutedInk)
+                        Text("Next drop unlocks tomorrow \(String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute))")
+                            .font(LiteraryTypography.uiFont(11, scale: scale))
+                            .foregroundStyle(palette.mutedInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                }
+            } header: {
+                Text(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days")
+                    .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func detailWorkspaceContent(allowRightInspector: Bool) -> some View {
+        NavigationStack {
+            Group {
                 if let activeDay = selectedReadingDay {
                     ReadingDetailView(
                         dayNumber: activeDay,
@@ -318,30 +322,101 @@ public struct RootAdaptiveView: View {
                     }
                 }
             }
-        }
-        // Keyboard shortcuts for iPadOS / macOS (`Cmd+1..5` + `Cmd+Shift+F` Focus Mode)
-        .background {
-            Group {
-                Button("") { selectedReadingDay = nil; selectedSidebar = .today }
-                    .keyboardShortcut("1", modifiers: .command)
-                Button("") { selectedReadingDay = nil; selectedSidebar = .readingArchive }
-                    .keyboardShortcut("2", modifiers: .command)
-                Button("") { selectedReadingDay = nil; selectedSidebar = .craftDeck }
-                    .keyboardShortcut("3", modifiers: .command)
-                Button("") { selectedReadingDay = nil; selectedSidebar = .vocabularyBank }
-                    .keyboardShortcut("4", modifiers: .command)
-                Button("") { selectedReadingDay = nil; selectedSidebar = .progressAndStreaks }
-                    .keyboardShortcut("5", modifiers: .command)
-                Button("") {
-                    if selectedReadingDay != nil {
-                        isFocusMode.toggle()
+            #if os(macOS)
+            .toolbar {
+                if !isFocusMode {
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                showLeftSidebar.toggle()
+                            }
+                        } label: {
+                            Label(
+                                showLeftSidebar ? "Hide Sidebar" : "Show Sidebar",
+                                systemImage: "sidebar.left"
+                            )
+                        }
+                        .help("Toggle Left Seminar Sidebar")
                     }
                 }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
             }
-            .opacity(0)
-            .allowsHitTesting(false)
+            #endif
         }
+    }
+
+    @ViewBuilder
+    private func splitWorkspaceLayout(allowRightInspector: Bool) -> some View {
+        let scale = store.preferences.globalFontScale
+        let widthFactor = max(0.92, scale)
+
+        #if os(macOS)
+        HStack(spacing: 0) {
+            if !isFocusMode && showLeftSidebar {
+                let leftWidth = leftSidebarWidthBinding.wrappedValue
+                sidebarMenuList
+                    .listStyle(.sidebar)
+                    .scrollContentBackground(.hidden)
+                    .background(palette.subtleSurface.opacity(0.45))
+                    .frame(width: leftWidth)
+                    .frame(maxHeight: .infinity)
+
+                ResizableSplitDivider(
+                    width: leftSidebarWidthBinding,
+                    minWidth: 185,
+                    maxWidth: 540,
+                    defaultWidth: LiteraryTypography.scaled(265, by: widthFactor),
+                    growsFromTrailingEdge: false,
+                    palette: palette
+                )
+            }
+
+            detailWorkspaceContent(allowRightInspector: allowRightInspector)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background {
+            keyboardShortcutsOverlay
+        }
+        #else
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebarMenuList
+                .navigationTitle("Daily Reading")
+                .navigationSplitViewColumnWidth(
+                    min: 185,
+                    ideal: LiteraryTypography.scaled(265, by: widthFactor),
+                    max: 540
+                )
+        } detail: {
+            detailWorkspaceContent(allowRightInspector: allowRightInspector)
+        }
+        .background {
+            keyboardShortcutsOverlay
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var keyboardShortcutsOverlay: some View {
+        // Keyboard shortcuts for iPadOS / macOS (`Cmd+1..5` + `Cmd+Shift+F` Focus Mode)
+        Group {
+            Button("") { selectedReadingDay = nil; selectedSidebar = .today }
+                .keyboardShortcut("1", modifiers: .command)
+            Button("") { selectedReadingDay = nil; selectedSidebar = .readingArchive }
+                .keyboardShortcut("2", modifiers: .command)
+            Button("") { selectedReadingDay = nil; selectedSidebar = .craftDeck }
+                .keyboardShortcut("3", modifiers: .command)
+            Button("") { selectedReadingDay = nil; selectedSidebar = .vocabularyBank }
+                .keyboardShortcut("4", modifiers: .command)
+            Button("") { selectedReadingDay = nil; selectedSidebar = .progressAndStreaks }
+                .keyboardShortcut("5", modifiers: .command)
+            Button("") {
+                if selectedReadingDay != nil {
+                    isFocusMode.toggle()
+                }
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
     }
 
     // MARK: - iPhone Clean 4-Tab Bar Layout
