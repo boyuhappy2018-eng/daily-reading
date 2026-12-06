@@ -361,3 +361,83 @@ public enum BJTScheduler {
         return extras
     }
 }
+
+public enum ReadingCadenceGate {
+    /// Strict completion-gated unlock rule:
+    /// - Completed readings & Special Editions are always visible.
+    /// - Tomorrow's (or any subsequent) reading NEVER unlocks until ALL prior standard readings are completed,
+    ///   AND its scheduled BJT date has arrived (`dateBJT <= effectiveDateBJT`).
+    public static func isReadingUnlocked(
+        _ entry: ReadingEntryDTO,
+        allReadings: [ReadingEntryDTO],
+        effectiveDateBJT: String,
+        spoilerProtectionActive: Bool
+    ) -> Bool {
+        if !spoilerProtectionActive { return true }
+        if entry.completed { return true }
+        if entry.unitTheme.hasPrefix("Special Edition") { return true }
+
+        let standardReadings = allReadings
+            .filter { !$0.unitTheme.hasPrefix("Special Edition") }
+            .sorted { $0.dayNumber < $1.dayNumber }
+
+        guard let firstUnfinished = standardReadings.first(where: { !$0.completed }) else {
+            return false
+        }
+        guard entry.dayNumber == firstUnfinished.dayNumber else {
+            return false
+        }
+
+        if standardReadings.allSatisfy({ !$0.completed }) && entry.dayNumber == standardReadings.first?.dayNumber {
+            return true
+        }
+        return entry.dateBJT <= effectiveDateBJT
+    }
+
+    public static func visibleReadings(
+        allReadings: [ReadingEntryDTO],
+        effectiveDateBJT: String,
+        spoilerProtectionActive: Bool
+    ) -> [ReadingEntryDTO] {
+        guard spoilerProtectionActive else { return allReadings }
+        let unlocked = allReadings.filter {
+            isReadingUnlocked(
+                $0,
+                allReadings: allReadings,
+                effectiveDateBJT: effectiveDateBJT,
+                spoilerProtectionActive: true
+            )
+        }
+        return unlocked.isEmpty ? Array(allReadings.prefix(1)) : unlocked
+    }
+
+    public static func activeReadingForSchedule(
+        readings: [ReadingEntryDTO],
+        effectiveDateBJT: String
+    ) -> ReadingEntryDTO? {
+        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        if let firstUnfinishedDue = sorted.first(where: { !$0.completed && $0.dateBJT <= effectiveDateBJT }) {
+            return firstUnfinishedDue
+        }
+        return sorted.first(where: { $0.dateBJT == effectiveDateBJT })
+            ?? sorted.first(where: { !$0.completed })
+            ?? sorted.last
+    }
+
+    public static func lockNotice(
+        allReadings: [ReadingEntryDTO],
+        effectiveDateBJT: String,
+        morningHour: Int,
+        morningMinute: Int
+    ) -> String {
+        let standard = allReadings
+            .filter { !$0.unitTheme.hasPrefix("Special Edition") }
+            .sorted { $0.dayNumber < $1.dayNumber }
+        if let firstUnfinished = standard.first(where: { !$0.completed }),
+           firstUnfinished.dateBJT <= effectiveDateBJT {
+            return "Complete Day \(firstUnfinished.dayNumber) check-in to unlock Day \(firstUnfinished.dayNumber + 1)"
+        }
+        return "Next drop unlocks tomorrow \(String(format: "%02d:%02d", morningHour, morningMinute))"
+    }
+}
+

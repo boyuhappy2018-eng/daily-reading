@@ -267,7 +267,7 @@ public struct RootAdaptiveView: View {
                         Image(systemName: "lock.fill")
                             .font(LiteraryTypography.uiFont(11, scale: scale))
                             .foregroundStyle(palette.mutedInk)
-                        Text("Next drop unlocks tomorrow \(String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute))")
+                        Text(store.sidebarLockNotice)
                             .font(LiteraryTypography.uiFont(11, scale: scale))
                             .foregroundStyle(palette.mutedInk)
                             .fixedSize(horizontal: false, vertical: true)

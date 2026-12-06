@@ -800,19 +800,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.documentElement.style.setProperty('--ui-scale', String(prefs.globalFontScale || 1.0));
     }
 
-    // --- Spoiler-Free Cadence ---
+    // --- Completion-Gated & Spoiler-Free Cadence ---
     function getVisibleReadings() {
-      const all = state.envelope.readings || [];
+      const all = (state.envelope.readings || []).slice().sort((a, b) => a.dayNumber - b.dayNumber);
       if (state.envelope.preferences?.hideFutureSpoilers === false) return all;
       const today = todayBJTString();
-      const unlocked = all.filter((r) => r.completed || r.dateBJT <= today);
-      if (unlocked.length === 0 && all.length > 0) return [all[0]];
-      const highestCompleted = Math.max(0, ...all.filter((r) => r.completed).map((r) => r.dayNumber));
-      const nextDay = all.find((r) => r.dayNumber === highestCompleted + 1);
-      if (nextDay && !unlocked.some((u) => u.dayNumber === nextDay.dayNumber)) {
-        unlocked.push(nextDay);
-      }
-      return unlocked.sort((a, b) => a.dayNumber - b.dayNumber);
+      const standard = all.filter((r) => !(r.unitTheme || '').startsWith('Special Edition'));
+      const firstUnfinished = standard.find((r) => !r.completed) || null;
+      const allIncomplete = standard.every((r) => !r.completed);
+
+      const unlocked = all.filter((r) => {
+        if (r.completed) return true;
+        if ((r.unitTheme || '').startsWith('Special Edition')) return true;
+        if (!firstUnfinished || r.dayNumber !== firstUnfinished.dayNumber) return false;
+        if (allIncomplete && r.dayNumber === standard[0]?.dayNumber) return true;
+        return r.dateBJT <= today;
+      });
+      return unlocked.length ? unlocked : (all.length ? [all[0]] : []);
     }
 
     function computeStats() {
@@ -1155,7 +1159,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             ${visible.length < state.envelope.readings.length ? `
               <div class="day-chip locked">
                 <div style="font-weight:700;font-size:0.84rem;">🔒 Day ${visible.length + 1}</div>
-                <div class="muted" style="font-size:0.72rem;">Tomorrow 06:30</div>
+                <div class="muted" style="font-size:0.72rem;">${active && !active.completed ? `Finish Day ${active.dayNumber}` : 'Tomorrow 06:30'}</div>
               </div>
             ` : ''}
           </div>

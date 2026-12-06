@@ -129,4 +129,44 @@ struct AdaptiveMemoryAndNotificationsTests {
         #expect(decodedPrefs.readingColumnWidth == .standard)
         #expect(decodedPrefs.enableExamCountdownAlerts == true)
     }
+
+    @Test("ReadingCadenceGate locks tomorrow and all subsequent days until earlier check-ins are completed")
+    func verifyCompletionGatedCadence() throws {
+        var curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-06")
+        // Seed Days 1-2 are completed; Day 3 (2026-12-03) is NOT completed.
+        // Even when effectiveDateBJT is 2026-12-06, Days 4, 5, 6 must remain LOCKED until Day 3 is completed.
+        let visibleBeforeDay3 = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            spoilerProtectionActive: true
+        )
+        #expect(visibleBeforeDay3.map(\.dayNumber) == [1, 2, 3])
+        let noticeBeforeDay3 = ReadingCadenceGate.lockNotice(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            morningHour: 6,
+            morningMinute: 30
+        )
+        #expect(noticeBeforeDay3.contains("Complete Day 3"))
+
+        // Complete Days 3, 4, 5, 6 -> Day 7 (2026-12-07) still stays locked on 2026-12-06 until tomorrow!
+        for day in 3...6 {
+            if let idx = curriculum.readings.firstIndex(where: { $0.dayNumber == day }) {
+                curriculum.readings[idx].completed = true
+            }
+        }
+        let visibleAfterDay6 = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            spoilerProtectionActive: true
+        )
+        #expect(visibleAfterDay6.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
+        let noticeAfterDay6 = ReadingCadenceGate.lockNotice(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            morningHour: 6,
+            morningMinute: 30
+        )
+        #expect(noticeAfterDay6.contains("tomorrow 06:30"))
+    }
 }

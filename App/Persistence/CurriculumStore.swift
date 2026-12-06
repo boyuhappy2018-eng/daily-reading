@@ -108,14 +108,29 @@ public final class CurriculumStore {
     }
 
     public func isReadingUnlocked(_ entry: ReadingEntryDTO) -> Bool {
-        if !isSpoilerProtectionActive { return true }
-        return entry.completed || entry.dateBJT <= effectiveDateBJT || entry.unitTheme.hasPrefix("Special Edition")
+        ReadingCadenceGate.isReadingUnlocked(
+            entry,
+            allReadings: readings,
+            effectiveDateBJT: effectiveDateBJT,
+            spoilerProtectionActive: isSpoilerProtectionActive
+        )
     }
 
     public var visibleReadings: [ReadingEntryDTO] {
-        guard isSpoilerProtectionActive else { return readings }
-        let unlocked = readings.filter { isReadingUnlocked($0) }
-        return unlocked.isEmpty ? Array(readings.prefix(1)) : unlocked
+        ReadingCadenceGate.visibleReadings(
+            allReadings: readings,
+            effectiveDateBJT: effectiveDateBJT,
+            spoilerProtectionActive: isSpoilerProtectionActive
+        )
+    }
+
+    public var sidebarLockNotice: String {
+        ReadingCadenceGate.lockNotice(
+            allReadings: readings,
+            effectiveDateBJT: effectiveDateBJT,
+            morningHour: preferences.morningDropHour,
+            morningMinute: preferences.morningDropMinute
+        )
     }
 
     public var isEveningCraftUnlockedNow: Bool {
@@ -144,9 +159,13 @@ public final class CurriculumStore {
 
     public var visibleCraftNotes: [CraftNoteDTO] {
         guard isSpoilerProtectionActive else { return craftNotes }
+        let unlockedDays = Set(visibleReadings.map(\.dayNumber))
         let today = effectiveDateBJT
         return craftNotes.filter { note in
             if note.readCompleted { return true }
+            if let linked = note.linkedReadingDay, !unlockedDays.contains(linked) {
+                return false
+            }
             if note.dateBJT < today { return true }
             if note.dateBJT == today { return isEveningCraftUnlockedNow }
             return false
@@ -170,13 +189,10 @@ public final class CurriculumStore {
     }
 
     public var primaryTodayReading: ReadingEntryDTO? {
-        if let exactToday = readings.first(where: { $0.dateBJT == effectiveDateBJT && !$0.completed }) {
-            return exactToday
-        }
-        if let nextUnfinished = readings.first(where: { !$0.completed }) {
-            return nextUnfinished
-        }
-        return readings.last
+        ReadingCadenceGate.activeReadingForSchedule(
+            readings: readings,
+            effectiveDateBJT: effectiveDateBJT
+        )
     }
 
     public var activeOwlEvaluation: OwlCheckInEvaluation {
