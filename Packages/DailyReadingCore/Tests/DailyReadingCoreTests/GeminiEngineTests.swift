@@ -127,6 +127,11 @@ struct GeminiEngineTests {
         """
         let extracted = AICurriculumService.extractOutermostJSONObject(AICurriculumService.stripMarkdownCodeFence(wrapped))
         #expect(extracted == "{\"readings\": [], \"craftNotes\": []}")
+
+        let groqNormalized = GeminiClient.buildOpenAIChatURL(from: "http://api.groq.com/openai/v1/")
+        #expect(groqNormalized?.absoluteString == "https://api.groq.com/openai/v1/chat/completions")
+        let groqExact = GeminiClient.buildOpenAIChatURL(from: "https://api.groq.com/openai/v1/chat/completions")
+        #expect(groqExact?.absoluteString == "https://api.groq.com/openai/v1/chat/completions")
     }
 
     @Test("MarkdownDocumentParser parses headings, blockquotes, lists, tables, dividers, and code blocks")

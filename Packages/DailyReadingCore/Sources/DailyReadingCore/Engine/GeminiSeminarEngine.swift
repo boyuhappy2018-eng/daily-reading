@@ -86,6 +86,30 @@ public enum GeminiClient {
         return URL(string: "\(versionedBase)/models/\(modelName):generateContent")
     }
 
+    public static func buildOpenAIChatURL(from rawEndpoint: String) -> URL? {
+        var clean = rawEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        if clean.hasPrefix("http://") && !clean.contains("localhost") && !clean.contains("127.0.0.1") {
+            clean = "https://" + clean.dropFirst("http://".count)
+        }
+        while clean.hasSuffix("/") {
+            clean.removeLast()
+        }
+        if clean.hasSuffix("/v1") || clean.hasSuffix("/openai/v1") {
+            clean += "/chat/completions"
+        }
+        return URL(string: clean)
+    }
+
+    private static func makeFreshAPISession() -> URLSession {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.urlCache = nil
+        cfg.timeoutIntervalForRequest = 90
+        cfg.timeoutIntervalForResource = 120
+        return URLSession(configuration: cfg)
+    }
+
     public static func generateContent(
         config: AICompanionConfiguration,
         systemInstruction: String,
@@ -175,11 +199,15 @@ public enum GeminiClient {
         request.httpMethod = "POST"
         request.timeoutInterval = 90
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("DailyReading-Apple/1.0", forHTTPHeaderField: "User-Agent")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let session = makeFreshAPISession()
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 let message = extractGeminiAPIError(from: data) ?? String(decoding: data, as: UTF8.self)
                 throw CurriculumExpansionError.networkFailure("Gemini HTTP \(http.statusCode): \(message.prefix(260))")
@@ -199,10 +227,10 @@ public enum GeminiClient {
         turns: [SeminarDialogueTurn],
         temperature: Double,
         responseMimeType: String?,
-        allowToolFailureRetry: Bool = true
+        allowToolFailureRetry: Bool = true,
+        userAgentOverride: String? = nil
     ) async throws -> GeminiClientResponse {
-        let cleanEndpoint = config.endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanEndpoint.isEmpty, let url = URL(string: cleanEndpoint) else {
+        guard let url = buildOpenAIChatURL(from: config.endpointURL) else {
             throw CurriculumExpansionError.missingEndpointOrKey
         }
 
@@ -232,13 +260,32 @@ public enum GeminiClient {
         request.httpMethod = "POST"
         request.timeoutInterval = 90
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(
+            userAgentOverride ?? "OpenAI/Swift DailyReading/1.0",
+            forHTTPHeaderField: "User-Agent"
+        )
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let session = makeFreshAPISession()
+            defer { session.finishTasksAndInvalidate() }
+            let (data, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 let errText = String(decoding: data, as: UTF8.self)
+                if http.statusCode == 403 && userAgentOverride == nil {
+                    return try await callOpenAICompatible(
+                        config: config,
+                        apiKey: apiKey,
+                        systemInstruction: systemInstruction,
+                        turns: turns,
+                        temperature: temperature,
+                        responseMimeType: responseMimeType,
+                        allowToolFailureRetry: allowToolFailureRetry,
+                        userAgentOverride: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+                    )
+                }
                 if allowToolFailureRetry &&
                     http.statusCode == 400 &&
                     (errText.contains("tool_use_failed") || errText.localizedCaseInsensitiveContains("Tool choice is none")) {
@@ -250,7 +297,19 @@ public enum GeminiClient {
                         turns: turns,
                         temperature: min(temperature, 0.4),
                         responseMimeType: responseMimeType,
-                        allowToolFailureRetry: false
+                        allowToolFailureRetry: false,
+                        userAgentOverride: userAgentOverride
+                    )
+                }
+                if http.statusCode == 403 {
+                    let host = url.host?.lowercased() ?? ""
+                    if host.contains("groq.com") {
+                        throw CurriculumExpansionError.networkFailure(
+                            "Groq HTTP 403 Forbidden: Your current IP/VPN exit (e.g. Hong Kong or direct China IP) is geo-blocked by Groq before evaluating your key, or this model is restricted in your Groq org. Switch your VPN node to US / Singapore / Japan, or switch AI Provider to Google Gemini in Settings."
+                        )
+                    }
+                    throw CurriculumExpansionError.networkFailure(
+                        "API HTTP 403 Forbidden: Access blocked by provider edge/firewall or restricted model permission (\(errText.prefix(160))). Try switching VPN region (US/SG/JP) or verifying your key & endpoint."
                     )
                 }
                 throw CurriculumExpansionError.networkFailure("API HTTP \(http.statusCode): \(errText.prefix(220))")

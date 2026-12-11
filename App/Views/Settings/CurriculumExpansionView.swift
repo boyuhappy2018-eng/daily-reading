@@ -152,9 +152,29 @@ public struct CurriculumExpansionView: View {
                             .foregroundStyle(palette.primaryInk)
                     }
                 } else {
-                    TextField("OpenAI-Compatible Endpoint URL", text: $bindableStore.aiConfiguration.endpointURL)
+                    TextField("OpenAI-Compatible Endpoint URL (e.g. https://api.groq.com/openai/v1/chat/completions)", text: $bindableStore.aiConfiguration.endpointURL)
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Button("Preset: Groq (gpt-oss-120b)") {
+                                store.aiConfiguration.endpointURL = "https://api.groq.com/openai/v1/chat/completions"
+                                store.aiConfiguration.modelName = "openai/gpt-oss-120b"
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+
+                            Button("Preset: Groq (llama-3.3-70b)") {
+                                store.aiConfiguration.endpointURL = "https://api.groq.com/openai/v1/chat/completions"
+                                store.aiConfiguration.modelName = "llama-3.3-70b-versatile"
+                            }
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                    }
                 }
 
                 HStack(spacing: 8) {
