@@ -86,7 +86,8 @@ def write_manifest() -> None:
 
 
 def write_service_worker() -> None:
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v1';
+    (OUT / ".nojekyll").write_text("", encoding="utf-8")
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -115,16 +116,20 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
+  // Cache-first with background revalidation: opens instantaneously on iPhone/iPad even offline or on flaky 5G
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached || caches.match('./index.html'));
+      return cached || networkFetch;
+    })
   );
 });
 """
@@ -800,23 +805,52 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.documentElement.style.setProperty('--ui-scale', String(prefs.globalFontScale || 1.0));
     }
 
-    // --- Completion-Gated & Spoiler-Free Cadence ---
+    // --- Completion-Gated & Spoiler-Free Cadence (with Manual Override) ---
     function getVisibleReadings() {
       const all = (state.envelope.readings || []).slice().sort((a, b) => a.dayNumber - b.dayNumber);
-      if (state.envelope.preferences?.hideFutureSpoilers === false) return all;
+      const prefs = state.envelope.preferences || {};
+      if (prefs.hideFutureSpoilers === false) return all;
       const today = todayBJTString();
+      const manual = Array.isArray(prefs.manuallyUnlockedDays) ? prefs.manuallyUnlockedDays : [];
+      const requireDone = prefs.requireCompletionBeforeAdvancing !== false;
       const standard = all.filter((r) => !(r.unitTheme || '').startsWith('Special Edition'));
-      const firstUnfinished = standard.find((r) => !r.completed) || null;
+      const firstUnfinished = standard.find((r) => !r.completed && !manual.includes(r.dayNumber)) || standard.find((r) => !r.completed) || null;
       const allIncomplete = standard.every((r) => !r.completed);
 
       const unlocked = all.filter((r) => {
         if (r.completed) return true;
         if ((r.unitTheme || '').startsWith('Special Edition')) return true;
+        if (manual.includes(r.dayNumber)) return true;
+        if (!requireDone) return r.dateBJT <= today;
         if (!firstUnfinished || r.dayNumber !== firstUnfinished.dayNumber) return false;
         if (allIncomplete && r.dayNumber === standard[0]?.dayNumber) return true;
         return r.dateBJT <= today;
       });
       return unlocked.length ? unlocked : (all.length ? [all[0]] : []);
+    }
+
+    function getNextLockedDay() {
+      const visibleSet = new Set(getVisibleReadings().map((r) => r.dayNumber));
+      const standard = (state.envelope.readings || [])
+        .filter((r) => !(r.unitTheme || '').startsWith('Special Edition'))
+        .sort((a, b) => a.dayNumber - b.dayNumber);
+      const next = standard.find((r) => !visibleSet.has(r.dayNumber));
+      return next ? next.dayNumber : null;
+    }
+
+    function unlockNextDayAnyway() {
+      const nextDay = getNextLockedDay();
+      if (!nextDay) return;
+      if (!Array.isArray(state.envelope.preferences.manuallyUnlockedDays)) {
+        state.envelope.preferences.manuallyUnlockedDays = [];
+      }
+      if (!state.envelope.preferences.manuallyUnlockedDays.includes(nextDay)) {
+        state.envelope.preferences.manuallyUnlockedDays.push(nextDay);
+        state.envelope.preferences.manuallyUnlockedDays.sort((a, b) => a - b);
+      }
+      persistLocal(true);
+      showToast(`Day ${nextDay} unlocked!`);
+      openDay(nextDay);
     }
 
     function computeStats() {
@@ -1165,11 +1199,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <div class="muted" style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">${escHTML(r.author)}</div>
               </button>
             `).join('')}
-            ${visible.length < state.envelope.readings.length ? `
-              <div class="day-chip locked">
-                <div style="font-weight:700;font-size:0.84rem;">🔒 Day ${visible.length + 1}</div>
-                <div class="muted" style="font-size:0.72rem;">${active && !active.completed ? `Finish Day ${active.dayNumber}` : 'Tomorrow 06:30'}</div>
-              </div>
+            ${getNextLockedDay() ? `
+              <button class="day-chip locked" style="cursor:pointer;" onclick="unlockNextDayAnyway()">
+                <div style="font-weight:700;font-size:0.84rem;">🔓 Unlock Day ${getNextLockedDay()}</div>
+                <div class="muted" style="font-size:0.72rem;">${active && !active.completed ? `Tap to skip Day ${active.dayNumber}` : 'Tap to read early'}</div>
+              </button>
             ` : ''}
           </div>
         </div>
@@ -1450,6 +1484,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <span>Spoiler-Free Daily Cadence</span>
             <button class="btn small ${state.envelope.preferences.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${state.envelope.preferences.hideFutureSpoilers !== false ? 'ON (No Spoilers)' : 'OFF (Show All 28 Days)'}</button>
           </div>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Wait for Previous Check-In</span>
+            <button class="btn small ${state.envelope.preferences.requireCompletionBeforeAdvancing !== false ? 'primary' : ''}" onclick="state.envelope.preferences.requireCompletionBeforeAdvancing = (state.envelope.preferences.requireCompletionBeforeAdvancing === false); persistLocal(true); render();">${state.envelope.preferences.requireCompletionBeforeAdvancing !== false ? 'ON (Default)' : 'OFF (Unlock by Date)'}</button>
+          </div>
+          ${getNextLockedDay() ? `
+            <div class="space-between" style="margin-bottom:12px;">
+              <span class="muted">Want to unlock the next reading anyway?</span>
+              <button class="btn small" onclick="unlockNextDayAnyway()">🔓 Unlock Day ${getNextLockedDay()}</button>
+            </div>
+          ` : ''}
           <details style="margin-top:8px;">
             <summary class="muted" style="cursor:pointer;font-weight:600;">⚠️ Danger Zone · Clean-Slate Day 1 Reset</summary>
             <div class="space-between" style="margin-top:10px;">

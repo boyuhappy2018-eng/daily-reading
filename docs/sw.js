@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daily-reading-pwa-v1';
+const CACHE_NAME = 'daily-reading-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -27,15 +27,19 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
+  // Cache-first with background revalidation: opens instantaneously on iPhone/iPad even offline or on flaky 5G
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res && res.status === 200) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached || caches.match('./index.html'));
+      return cached || networkFetch;
+    })
   );
 });

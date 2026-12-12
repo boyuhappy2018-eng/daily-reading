@@ -292,6 +292,28 @@ public struct SettingsAndDebugView: View {
             Toggle("Spoiler-Free Daily Cadence (Hide tomorrow's reading & seal Craft Note until 22:30)", isOn: $bindableStore.preferences.hideFutureSpoilers)
                 .font(.caption.weight(.medium))
 
+            if store.preferences.hideFutureSpoilers {
+                Toggle("Pause Next Day Until Previous Check-In Is Completed (Recommended)", isOn: $bindableStore.preferences.requireCompletionBeforeAdvancing)
+                    .font(.caption)
+
+                if let nextDay = store.nextManuallyUnlockableDay {
+                    HStack {
+                        Text("Need to read ahead or skip ahead today?")
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryInk)
+                        Spacer()
+                        Button {
+                            store.unlockNextDayAnyway()
+                        } label: {
+                            Label("Unlock Day \(nextDay) Now", systemImage: "lock.open.fill")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
+                }
+            }
+
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Preloaded Full Syllabus Inspector")

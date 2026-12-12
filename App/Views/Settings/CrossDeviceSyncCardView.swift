@@ -6,7 +6,7 @@ public struct CrossDeviceSyncCardView: View {
 
     @State private var cloudSync = CloudGistSyncService.shared
     @State private var lanServer = LanSyncServer.shared
-    @State private var preferPublicHTTPSPWA: Bool = false
+    @State private var preferPublicHTTPSPWA: Bool = true
     @State private var showDangerZone: Bool = false
     @State private var showResetConfirm: Bool = false
     @State private var resetConfirmationInput: String = ""

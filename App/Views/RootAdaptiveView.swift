@@ -263,14 +263,29 @@ public struct RootAdaptiveView: View {
                 }
 
                 if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
-                    HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
-                        Image(systemName: "lock.fill")
-                            .font(LiteraryTypography.uiFont(11, scale: scale))
-                            .foregroundStyle(palette.mutedInk)
-                        Text(store.sidebarLockNotice)
-                            .font(LiteraryTypography.uiFont(11, scale: scale))
-                            .foregroundStyle(palette.mutedInk)
-                            .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: LiteraryTypography.scaled(6, by: scale)) {
+                        HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
+                            Image(systemName: "lock.fill")
+                                .font(LiteraryTypography.uiFont(11, scale: scale))
+                                .foregroundStyle(palette.mutedInk)
+                            Text(store.sidebarLockNotice)
+                                .font(LiteraryTypography.uiFont(11, scale: scale))
+                                .foregroundStyle(palette.mutedInk)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        if let nextDay = store.nextManuallyUnlockableDay {
+                            Button {
+                                store.unlockNextDayAnyway()
+                                selectedReadingDay = nextDay
+                            } label: {
+                                Label("Unlock Day \(nextDay) Anyway", systemImage: "lock.open.fill")
+                                    .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
+                                    .foregroundStyle(palette.accent)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
                     }
                     .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
                 }

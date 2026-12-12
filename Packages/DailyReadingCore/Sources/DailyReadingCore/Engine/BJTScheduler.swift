@@ -363,25 +363,33 @@ public enum BJTScheduler {
 }
 
 public enum ReadingCadenceGate {
-    /// Strict completion-gated unlock rule:
-    /// - Completed readings & Special Editions are always visible.
-    /// - Tomorrow's (or any subsequent) reading NEVER unlocks until ALL prior standard readings are completed,
-    ///   AND its scheduled BJT date has arrived (`dateBJT <= effectiveDateBJT`).
+    /// Completion-gated unlock rule (with optional manual override):
+    /// - Completed readings, Special Editions, and manually unlocked days are always visible.
+    /// - When `requireCompletionBeforeAdvancing == true` (default), tomorrow's reading waits until
+    ///   all earlier standard readings are completed, UNLESS the user taps "Unlock Next Day Anyway".
     public static func isReadingUnlocked(
         _ entry: ReadingEntryDTO,
         allReadings: [ReadingEntryDTO],
         effectiveDateBJT: String,
-        spoilerProtectionActive: Bool
+        spoilerProtectionActive: Bool,
+        requireCompletionBeforeAdvancing: Bool = true,
+        manuallyUnlockedDays: [Int] = []
     ) -> Bool {
         if !spoilerProtectionActive { return true }
         if entry.completed { return true }
         if entry.unitTheme.hasPrefix("Special Edition") { return true }
+        if manuallyUnlockedDays.contains(entry.dayNumber) { return true }
+
+        if !requireCompletionBeforeAdvancing {
+            return entry.dateBJT <= effectiveDateBJT
+        }
 
         let standardReadings = allReadings
             .filter { !$0.unitTheme.hasPrefix("Special Edition") }
             .sorted { $0.dayNumber < $1.dayNumber }
 
-        guard let firstUnfinished = standardReadings.first(where: { !$0.completed }) else {
+        guard let firstUnfinished = standardReadings.first(where: { !$0.completed && !manuallyUnlockedDays.contains($0.dayNumber) })
+                ?? standardReadings.first(where: { !$0.completed }) else {
             return false
         }
         guard entry.dayNumber == firstUnfinished.dayNumber else {
@@ -397,7 +405,9 @@ public enum ReadingCadenceGate {
     public static func visibleReadings(
         allReadings: [ReadingEntryDTO],
         effectiveDateBJT: String,
-        spoilerProtectionActive: Bool
+        spoilerProtectionActive: Bool,
+        requireCompletionBeforeAdvancing: Bool = true,
+        manuallyUnlockedDays: [Int] = []
     ) -> [ReadingEntryDTO] {
         guard spoilerProtectionActive else { return allReadings }
         let unlocked = allReadings.filter {
@@ -405,10 +415,37 @@ public enum ReadingCadenceGate {
                 $0,
                 allReadings: allReadings,
                 effectiveDateBJT: effectiveDateBJT,
-                spoilerProtectionActive: true
+                spoilerProtectionActive: true,
+                requireCompletionBeforeAdvancing: requireCompletionBeforeAdvancing,
+                manuallyUnlockedDays: manuallyUnlockedDays
             )
         }
         return unlocked.isEmpty ? Array(allReadings.prefix(1)) : unlocked
+    }
+
+    /// Returns the next locked standard reading day that the user can choose to unlock manually.
+    public static func nextManuallyUnlockableDay(
+        allReadings: [ReadingEntryDTO],
+        effectiveDateBJT: String,
+        spoilerProtectionActive: Bool,
+        requireCompletionBeforeAdvancing: Bool = true,
+        manuallyUnlockedDays: [Int] = []
+    ) -> Int? {
+        guard spoilerProtectionActive else { return nil }
+        let standard = allReadings
+            .filter { !$0.unitTheme.hasPrefix("Special Edition") }
+            .sorted { $0.dayNumber < $1.dayNumber }
+        let nextLocked = standard.first { entry in
+            !isReadingUnlocked(
+                entry,
+                allReadings: allReadings,
+                effectiveDateBJT: effectiveDateBJT,
+                spoilerProtectionActive: true,
+                requireCompletionBeforeAdvancing: requireCompletionBeforeAdvancing,
+                manuallyUnlockedDays: manuallyUnlockedDays
+            )
+        }
+        return nextLocked?.dayNumber
     }
 
     public static func activeReadingForSchedule(
@@ -428,12 +465,15 @@ public enum ReadingCadenceGate {
         allReadings: [ReadingEntryDTO],
         effectiveDateBJT: String,
         morningHour: Int,
-        morningMinute: Int
+        morningMinute: Int,
+        requireCompletionBeforeAdvancing: Bool = true,
+        manuallyUnlockedDays: [Int] = []
     ) -> String {
         let standard = allReadings
             .filter { !$0.unitTheme.hasPrefix("Special Edition") }
             .sorted { $0.dayNumber < $1.dayNumber }
-        if let firstUnfinished = standard.first(where: { !$0.completed }),
+        if requireCompletionBeforeAdvancing,
+           let firstUnfinished = standard.first(where: { !$0.completed && !manuallyUnlockedDays.contains($0.dayNumber) }),
            firstUnfinished.dateBJT <= effectiveDateBJT {
             return "Complete Day \(firstUnfinished.dayNumber) check-in to unlock Day \(firstUnfinished.dayNumber + 1)"
         }

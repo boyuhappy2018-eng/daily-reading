@@ -149,6 +149,25 @@ struct AdaptiveMemoryAndNotificationsTests {
         )
         #expect(noticeBeforeDay3.contains("Complete Day 3"))
 
+        // Manual override unlocks Day 4 immediately even while Day 3 is incomplete
+        let visibleWithManualDay4 = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: true,
+            manuallyUnlockedDays: [4]
+        )
+        #expect(visibleWithManualDay4.map(\.dayNumber) == [1, 2, 3, 4])
+
+        // Turning off requireCompletionBeforeAdvancing unlocks all days up to effectiveDateBJT
+        let visibleDateOnly = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: "2026-12-06",
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: false
+        )
+        #expect(visibleDateOnly.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
+
         // Complete Days 3, 4, 5, 6 -> Day 7 (2026-12-07) still stays locked on 2026-12-06 until tomorrow!
         for day in 3...6 {
             if let idx = curriculum.readings.firstIndex(where: { $0.dayNumber == day }) {

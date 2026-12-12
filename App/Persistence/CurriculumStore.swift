@@ -112,7 +112,9 @@ public final class CurriculumStore {
             entry,
             allReadings: readings,
             effectiveDateBJT: effectiveDateBJT,
-            spoilerProtectionActive: isSpoilerProtectionActive
+            spoilerProtectionActive: isSpoilerProtectionActive,
+            requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
         )
     }
 
@@ -120,8 +122,28 @@ public final class CurriculumStore {
         ReadingCadenceGate.visibleReadings(
             allReadings: readings,
             effectiveDateBJT: effectiveDateBJT,
-            spoilerProtectionActive: isSpoilerProtectionActive
+            spoilerProtectionActive: isSpoilerProtectionActive,
+            requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
         )
+    }
+
+    public var nextManuallyUnlockableDay: Int? {
+        ReadingCadenceGate.nextManuallyUnlockableDay(
+            allReadings: readings,
+            effectiveDateBJT: effectiveDateBJT,
+            spoilerProtectionActive: isSpoilerProtectionActive,
+            requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+        )
+    }
+
+    public func unlockNextDayAnyway() {
+        guard let nextDay = nextManuallyUnlockableDay else { return }
+        if !preferences.manuallyUnlockedDays.contains(nextDay) {
+            preferences.manuallyUnlockedDays.append(nextDay)
+            preferences.manuallyUnlockedDays.sort()
+        }
     }
 
     public var sidebarLockNotice: String {
@@ -129,7 +151,9 @@ public final class CurriculumStore {
             allReadings: readings,
             effectiveDateBJT: effectiveDateBJT,
             morningHour: preferences.morningDropHour,
-            morningMinute: preferences.morningDropMinute
+            morningMinute: preferences.morningDropMinute,
+            requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
         )
     }
 
@@ -287,31 +311,58 @@ public final class CurriculumStore {
     }
 
     public func reloadFromSwiftData() {
-        let context = modelContainer.mainContext
-        let fetchedReadings = (try? context.fetch(
-            FetchDescriptor<ReadingEntry>(sortBy: [SortDescriptor(\.dayNumber, order: .forward)])
-        )) ?? []
-        let allWords = (try? context.fetch(FetchDescriptor<VocabWord>())) ?? []
-        let wordsByDay = Dictionary(grouping: allWords, by: \.dayNumber)
+        let primaryContext = modelContainer.mainContext
+        var activeContext = primaryContext
 
-        self.readings = fetchedReadings.map { model in
-            model.toDTO(overridingVocab: wordsByDay[model.dayNumber])
+        var fetchedReadings: [ReadingEntry] = []
+        if let primary = try? primaryContext.fetch(
+            FetchDescriptor<ReadingEntry>(sortBy: [SortDescriptor(\.dayNumber, order: .forward)])
+        ), !primary.isEmpty {
+            fetchedReadings = primary
+        } else {
+            // After long macOS idle/sleep, mainContext can temporarily return empty or throw;
+            // retry with a fresh ModelContext before ever touching in-memory state.
+            let freshContext = ModelContext(modelContainer)
+            if let recovered = try? freshContext.fetch(
+                FetchDescriptor<ReadingEntry>(sortBy: [SortDescriptor(\.dayNumber, order: .forward)])
+            ), !recovered.isEmpty {
+                fetchedReadings = recovered
+                activeContext = freshContext
+            } else if self.readings.isEmpty {
+                bootstrapIfNeeded()
+                if let postBoot = try? primaryContext.fetch(
+                    FetchDescriptor<ReadingEntry>(sortBy: [SortDescriptor(\.dayNumber, order: .forward)])
+                ), !postBoot.isEmpty {
+                    fetchedReadings = postBoot
+                }
+            }
         }
 
-        let fetchedNotes = (try? context.fetch(
+        if !fetchedReadings.isEmpty {
+            let allWords = (try? activeContext.fetch(FetchDescriptor<VocabWord>())) ?? []
+            let wordsByDay = Dictionary(grouping: allWords, by: \.dayNumber)
+            self.readings = fetchedReadings.map { model in
+                model.toDTO(overridingVocab: wordsByDay[model.dayNumber])
+            }
+        }
+
+        if let fetchedNotes = try? activeContext.fetch(
             FetchDescriptor<CraftNote>(sortBy: [SortDescriptor(\.noteNumber, order: .forward)])
-        )) ?? []
-        self.craftNotes = fetchedNotes.map { $0.toDTO() }
+        ), (!fetchedNotes.isEmpty || self.craftNotes.isEmpty) {
+            self.craftNotes = fetchedNotes.map { $0.toDTO() }
+        }
 
-        let fetchedWeekly = (try? context.fetch(
+        if let fetchedWeekly = try? activeContext.fetch(
             FetchDescriptor<WeeklyCraftQuiz>(sortBy: [SortDescriptor(\.weekNumber, order: .forward)])
-        )) ?? []
-        self.weeklyQuizzes = fetchedWeekly.map { $0.toDTO() }
+        ), (!fetchedWeekly.isEmpty || self.weeklyQuizzes.isEmpty) {
+            self.weeklyQuizzes = fetchedWeekly.map { $0.toDTO() }
+        }
 
-        let fetchedMonthly = (try? context.fetch(
+        if let fetchedMonthly = try? activeContext.fetch(
             FetchDescriptor<MonthlyExam>(sortBy: [SortDescriptor(\.examNumber, order: .forward)])
-        )) ?? []
-        self.monthlyExams = fetchedMonthly.map { $0.toDTO() }
+        ), (!fetchedMonthly.isEmpty || self.monthlyExams.isEmpty) {
+            self.monthlyExams = fetchedMonthly.map { $0.toDTO() }
+        }
     }
 
     // MARK: - User Actions & Mutations
@@ -815,6 +866,7 @@ public final class CurriculumStore {
     }
 
     public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) {
+        guard !envelope.readings.isEmpty else { return }
         isApplyingRemoteSync = true
         defer { isApplyingRemoteSync = false }
 

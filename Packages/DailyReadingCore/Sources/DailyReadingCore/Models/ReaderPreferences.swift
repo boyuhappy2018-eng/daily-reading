@@ -123,6 +123,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var enableMistakeReviewAlerts: Bool
     public var enableAfternoonSparkAlert: Bool
     public var hideFutureSpoilers: Bool
+    public var requireCompletionBeforeAdvancing: Bool
+    public var manuallyUnlockedDays: [Int]
     public var preferredNarrationVoice: String
 
     public init(
@@ -147,6 +149,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         enableMistakeReviewAlerts: Bool = true,
         enableAfternoonSparkAlert: Bool = false,
         hideFutureSpoilers: Bool = true,
+        requireCompletionBeforeAdvancing: Bool = true,
+        manuallyUnlockedDays: [Int] = [],
         preferredNarrationVoice: String = "Charon"
     ) {
         self.theme = theme
@@ -170,6 +174,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.enableMistakeReviewAlerts = enableMistakeReviewAlerts
         self.enableAfternoonSparkAlert = enableAfternoonSparkAlert
         self.hideFutureSpoilers = hideFutureSpoilers
+        self.requireCompletionBeforeAdvancing = requireCompletionBeforeAdvancing
+        self.manuallyUnlockedDays = manuallyUnlockedDays
         self.preferredNarrationVoice = preferredNarrationVoice
     }
 
@@ -195,6 +201,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case enableMistakeReviewAlerts
         case enableAfternoonSparkAlert
         case hideFutureSpoilers
+        case requireCompletionBeforeAdvancing
+        case manuallyUnlockedDays
         case preferredNarrationVoice
     }
 
@@ -221,6 +229,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.enableMistakeReviewAlerts = try c.decodeIfPresent(Bool.self, forKey: .enableMistakeReviewAlerts) ?? true
         self.enableAfternoonSparkAlert = try c.decodeIfPresent(Bool.self, forKey: .enableAfternoonSparkAlert) ?? false
         self.hideFutureSpoilers = try c.decodeIfPresent(Bool.self, forKey: .hideFutureSpoilers) ?? true
+        self.requireCompletionBeforeAdvancing = try c.decodeIfPresent(Bool.self, forKey: .requireCompletionBeforeAdvancing) ?? true
+        self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
     }
 }
