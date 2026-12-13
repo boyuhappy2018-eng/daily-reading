@@ -54,4 +54,46 @@ struct SwiftDataIntegrationTests {
         #expect(exportBundle.csvByTab.count == 5)
         #expect(exportBundle.csvByTab[.readingLog]?.contains("Vaulting ambition") == true)
     }
+
+    @Test("CurriculumStore persists disk snapshots, recovers wiped SwiftData (including VocabWord mastery), and cleanly resets without resurrection")
+    func verifyDiskSnapshotAutoRecoveryAndReset() throws {
+        let vaultDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("DailyReadingStoreVault-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+
+        // Session 1: Complete Day 3, save reflection, master Day 3's first vocab word
+        do {
+            let outcome1 = try ModelContainerFactory.makeProductionContainer(inMemory: true)
+            let store1 = CurriculumStore(containerOutcome: outcome1, snapshotDirectoryURL: vaultDir)
+            store1.simulatedDateOverrideBJT = "2026-12-03"
+            _ = store1.submitDailyQuiz(dayNumber: 3, answers: ["Q1": "A", "Q2": "B", "Q3": "B"])
+            store1.savePersonalReflection(dayNumber: 3, reflection: "Recovered across SQLite rebuild.")
+            let day3FirstWord = try #require(store1.readings.first { $0.dayNumber == 3 }?.vocabulary.first?.word)
+            store1.gradeVocabReview(dayNumber: 3, word: day3FirstWord, grade: .good)
+        }
+
+        // Session 2: Simulate wiped/fresh SwiftData database pointing at same snapshot vault
+        let outcome2 = try ModelContainerFactory.makeProductionContainer(inMemory: true)
+        let store2 = CurriculumStore(containerOutcome: outcome2, snapshotDirectoryURL: vaultDir)
+        let recoveredDay3 = try #require(store2.readings.first { $0.dayNumber == 3 })
+        #expect(recoveredDay3.completed == true)
+        #expect(recoveredDay3.score == 3)
+        #expect(recoveredDay3.personalReflection == "Recovered across SQLite rebuild.")
+        #expect(recoveredDay3.vocabulary.first?.mastered == true)
+
+        // Reset -> clears SwiftData, VocabWord rows, and overwrites state.json + state.bak.json
+        store2.resetProgressToFreshDayOne()
+        store2.reloadFromSwiftData()
+        let resetDay3 = try #require(store2.readings.first { $0.dayNumber == 3 })
+        #expect(resetDay3.completed == false)
+        #expect(resetDay3.personalReflection == nil)
+        #expect(resetDay3.vocabulary.first?.mastered == false)
+
+        // Session 3: Relaunching from same snapshot directory must stay reset to clean Day 1
+        let outcome3 = try ModelContainerFactory.makeProductionContainer(inMemory: true)
+        let store3 = CurriculumStore(containerOutcome: outcome3, snapshotDirectoryURL: vaultDir)
+        let cleanDay3 = try #require(store3.readings.first { $0.dayNumber == 3 })
+        #expect(cleanDay3.completed == false)
+        #expect(cleanDay3.vocabulary.first?.mastered == false)
+    }
 }

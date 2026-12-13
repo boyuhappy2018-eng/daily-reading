@@ -6,6 +6,7 @@ import Foundation
 public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
     public var schemaVersion: Int
     public var updatedAtISO: String
+    public var lastResetAtISO: String?
     public var deviceLabel: String
     public var readings: [ReadingEntryDTO]
     public var craftNotes: [CraftNoteDTO]
@@ -25,10 +26,12 @@ public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
         monthlyExams: [MonthlyExamDTO],
         scholarMemory: ScholarMemoryProfile,
         seminarHistoryByDay: [String: [SeminarDialogueTurn]],
-        preferences: ReaderPreferences
+        preferences: ReaderPreferences,
+        lastResetAtISO: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.updatedAtISO = updatedAtISO
+        self.lastResetAtISO = lastResetAtISO
         self.deviceLabel = deviceLabel
         self.readings = readings
         self.craftNotes = craftNotes
@@ -37,6 +40,35 @@ public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
         self.scholarMemory = scholarMemory
         self.seminarHistoryByDay = seminarHistoryByDay
         self.preferences = preferences
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case updatedAtISO
+        case lastResetAtISO
+        case deviceLabel
+        case readings
+        case craftNotes
+        case weeklyQuizzes
+        case monthlyExams
+        case scholarMemory
+        case seminarHistoryByDay
+        case preferences
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        self.updatedAtISO = try c.decodeIfPresent(String.self, forKey: .updatedAtISO) ?? "2026-12-02T00:00:00.000Z"
+        self.lastResetAtISO = try c.decodeIfPresent(String.self, forKey: .lastResetAtISO)
+        self.deviceLabel = try c.decodeIfPresent(String.self, forKey: .deviceLabel) ?? "DailyReading"
+        self.readings = try c.decodeIfPresent([ReadingEntryDTO].self, forKey: .readings) ?? []
+        self.craftNotes = try c.decodeIfPresent([CraftNoteDTO].self, forKey: .craftNotes) ?? []
+        self.weeklyQuizzes = try c.decodeIfPresent([WeeklyCraftQuizDTO].self, forKey: .weeklyQuizzes) ?? []
+        self.monthlyExams = try c.decodeIfPresent([MonthlyExamDTO].self, forKey: .monthlyExams) ?? []
+        self.scholarMemory = try c.decodeIfPresent(ScholarMemoryProfile.self, forKey: .scholarMemory) ?? ScholarMemoryProfile()
+        self.seminarHistoryByDay = try c.decodeIfPresent([String: [SeminarDialogueTurn]].self, forKey: .seminarHistoryByDay) ?? [:]
+        self.preferences = try c.decodeIfPresent(ReaderPreferences.self, forKey: .preferences) ?? ReaderPreferences()
     }
 }
 
@@ -115,27 +147,113 @@ public enum DailyReadingSyncCoder {
 }
 
 public enum DailyReadingSyncMerger {
+    public static func strippingProgressForReset(
+        _ envelope: DailyReadingSyncEnvelope,
+        resetAtISO: String
+    ) -> DailyReadingSyncEnvelope {
+        var clean = envelope
+        clean.updatedAtISO = resetAtISO
+        clean.lastResetAtISO = resetAtISO
+        clean.readings = envelope.readings.map { r in
+            var nr = r
+            nr.completed = false
+            nr.completedAtISO = nil
+            nr.userAnswers = nil
+            nr.score = nil
+            nr.personalReflection = nil
+            nr.vocabulary = r.vocabulary.map { v in
+                var nv = v
+                nv.mastered = false
+                nv.reviewCount = 0
+                nv.nextReviewDateBJT = nil
+                return nv
+            }
+            return nr
+        }
+        clean.craftNotes = envelope.craftNotes.map { note in
+            var nn = note
+            nn.readCompleted = false
+            return nn
+        }
+        clean.weeklyQuizzes = envelope.weeklyQuizzes.map { q in
+            var nq = q
+            nq.status = .pending
+            nq.userAnswers = nil
+            nq.score = nil
+            nq.notes = nil
+            return nq
+        }
+        clean.monthlyExams = envelope.monthlyExams.map { e in
+            var ne = e
+            ne.status = .pending
+            ne.userAnswers = nil
+            ne.score = nil
+            ne.notes = nil
+            return ne
+        }
+        clean.seminarHistoryByDay = [:]
+        clean.preferences.manuallyUnlockedDays = []
+        return clean
+    }
+
     public static func merge(
         local: DailyReadingSyncEnvelope,
         remote: DailyReadingSyncEnvelope,
         deviceLabel: String = "DailyReading"
     ) -> DailyReadingSyncEnvelope {
-        let localDate = DailyReadingSyncCoder.parseISO(local.updatedAtISO) ?? .distantPast
-        let remoteDate = DailyReadingSyncCoder.parseISO(remote.updatedAtISO) ?? .distantPast
+        let rawLocalDate = DailyReadingSyncCoder.parseISO(local.updatedAtISO) ?? .distantPast
+        let rawRemoteDate = DailyReadingSyncCoder.parseISO(remote.updatedAtISO) ?? .distantPast
+        let localResetDate = DailyReadingSyncCoder.parseISO(local.lastResetAtISO)
+        let remoteResetDate = DailyReadingSyncCoder.parseISO(remote.lastResetAtISO)
+
+        // Prevent pre-reset progress on a stale device from resurrecting after a Clean-Slate Reset
+        let effectiveLocal: DailyReadingSyncEnvelope
+        if let rReset = remoteResetDate, rReset > rawLocalDate, let rResetISO = remote.lastResetAtISO {
+            effectiveLocal = strippingProgressForReset(local, resetAtISO: rResetISO)
+        } else {
+            effectiveLocal = local
+        }
+
+        let effectiveRemote: DailyReadingSyncEnvelope
+        if let lReset = localResetDate, lReset > rawRemoteDate, let lResetISO = local.lastResetAtISO {
+            effectiveRemote = strippingProgressForReset(remote, resetAtISO: lResetISO)
+        } else {
+            effectiveRemote = remote
+        }
+
+        let localDate = DailyReadingSyncCoder.parseISO(effectiveLocal.updatedAtISO) ?? .distantPast
+        let remoteDate = DailyReadingSyncCoder.parseISO(effectiveRemote.updatedAtISO) ?? .distantPast
         let remoteIsNewer = remoteDate > localDate
 
-        let mergedReadings = mergeReadings(local: local.readings, remote: remote.readings, remoteIsNewer: remoteIsNewer)
-        let mergedCraftNotes = mergeCraftNotes(local: local.craftNotes, remote: remote.craftNotes)
-        let mergedWeekly = mergeWeeklyQuizzes(local: local.weeklyQuizzes, remote: remote.weeklyQuizzes, remoteIsNewer: remoteIsNewer)
-        let mergedMonthly = mergeMonthlyExams(local: local.monthlyExams, remote: remote.monthlyExams, remoteIsNewer: remoteIsNewer)
-        let mergedMemory = mergeScholarMemory(local: local.scholarMemory, remote: remote.scholarMemory)
-        let mergedSeminar = mergeSeminarHistories(local: local.seminarHistoryByDay, remote: remote.seminarHistoryByDay)
-        let mergedPrefs = remoteIsNewer ? remote.preferences : local.preferences
+        let mergedReadings = mergeReadings(local: effectiveLocal.readings, remote: effectiveRemote.readings, remoteIsNewer: remoteIsNewer)
+        let mergedCraftNotes = mergeCraftNotes(local: effectiveLocal.craftNotes, remote: effectiveRemote.craftNotes)
+        let mergedWeekly = mergeWeeklyQuizzes(local: effectiveLocal.weeklyQuizzes, remote: effectiveRemote.weeklyQuizzes, remoteIsNewer: remoteIsNewer)
+        let mergedMonthly = mergeMonthlyExams(local: effectiveLocal.monthlyExams, remote: effectiveRemote.monthlyExams, remoteIsNewer: remoteIsNewer)
+        let mergedMemory = mergeScholarMemory(local: effectiveLocal.scholarMemory, remote: effectiveRemote.scholarMemory)
+        let mergedSeminar = mergeSeminarHistories(local: effectiveLocal.seminarHistoryByDay, remote: effectiveRemote.seminarHistoryByDay)
 
-        let newestISO = DailyReadingSyncCoder.isoString(from: max(max(localDate, remoteDate), Date()))
+        var mergedPrefs = remoteIsNewer ? effectiveRemote.preferences : effectiveLocal.preferences
+        let combinedManualDays = Set(effectiveLocal.preferences.manuallyUnlockedDays)
+            .union(effectiveRemote.preferences.manuallyUnlockedDays)
+            .sorted()
+        mergedPrefs.manuallyUnlockedDays = combinedManualDays
+
+        let mergedResetDate: Date? = {
+            switch (localResetDate, remoteResetDate) {
+            case let (l?, r?): return max(l, r)
+            case let (l?, nil): return l
+            case let (nil, r?): return r
+            case (nil, nil): return nil
+            }
+        }()
+        let mergedResetISO = mergedResetDate.map { DailyReadingSyncCoder.isoString(from: $0) }
+
+        let newestDateCandidate = max(localDate, remoteDate)
+        let newestDate = max(newestDateCandidate > .distantPast ? newestDateCandidate : Date(), mergedResetDate ?? .distantPast)
+        let newestISO = DailyReadingSyncCoder.isoString(from: newestDate)
 
         return DailyReadingSyncEnvelope(
-            schemaVersion: max(local.schemaVersion, remote.schemaVersion),
+            schemaVersion: max(effectiveLocal.schemaVersion, effectiveRemote.schemaVersion),
             updatedAtISO: newestISO,
             deviceLabel: deviceLabel,
             readings: mergedReadings,
@@ -144,7 +262,8 @@ public enum DailyReadingSyncMerger {
             monthlyExams: mergedMonthly,
             scholarMemory: mergedMemory,
             seminarHistoryByDay: mergedSeminar,
-            preferences: mergedPrefs
+            preferences: mergedPrefs,
+            lastResetAtISO: mergedResetISO
         )
     }
 
@@ -341,3 +460,148 @@ public enum DailyReadingSyncMerger {
         return result
     }
 }
+
+/// Atomic dual-file local disk vault (`state.json` + validated `state.bak.json` rotation)
+/// inspired by zero-data-loss desktop architectures, guaranteeing recovery if SwiftData/SQLite
+/// ever experiences an unexpected empty read, crash, or macOS idle glitch.
+public enum DiskSnapshotVault {
+    public static let primaryFilename = "state.json"
+    public static let backupFilename = "state.bak.json"
+
+    public static func defaultApplicationSupportDirectory() -> URL? {
+        FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?
+            .appendingPathComponent("DailyReading", isDirectory: true)
+    }
+
+    public static func stateFileURL(in directory: URL) -> URL {
+        directory.appendingPathComponent(primaryFilename)
+    }
+
+    public static func backupFileURL(in directory: URL) -> URL {
+        directory.appendingPathComponent(backupFilename)
+    }
+
+    public static func saveSnapshot(
+        _ envelope: DailyReadingSyncEnvelope,
+        to directory: URL,
+        overwriteBackupToo: Bool = false
+    ) throws {
+        guard !envelope.readings.isEmpty else { return }
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let primaryURL = stateFileURL(in: directory)
+        let backupURL = backupFileURL(in: directory)
+        let encoded = try DailyReadingSyncCoder.makeEncoder().encode(envelope)
+
+        if overwriteBackupToo {
+            try encoded.write(to: backupURL, options: .atomic)
+            try encoded.write(to: primaryURL, options: .atomic)
+            return
+        }
+
+        // Only rotate the previous primary snapshot into `.bak.json` when it decodes cleanly,
+        // so a truncated/corrupt primary can never overwrite a healthy backup.
+        if let existingData = try? Data(contentsOf: primaryURL),
+           let decodedPrior = try? DailyReadingSyncCoder.makeDecoder().decode(DailyReadingSyncEnvelope.self, from: existingData),
+           !decodedPrior.readings.isEmpty {
+            try existingData.write(to: backupURL, options: .atomic)
+        }
+
+        try encoded.write(to: primaryURL, options: .atomic)
+    }
+
+    public static func loadLatestValidSnapshot(
+        from directory: URL
+    ) -> (envelope: DailyReadingSyncEnvelope, sourceFilename: String)? {
+        let decoder = DailyReadingSyncCoder.makeDecoder()
+        for (url, name) in [
+            (stateFileURL(in: directory), primaryFilename),
+            (backupFileURL(in: directory), backupFilename)
+        ] {
+            guard let data = try? Data(contentsOf: url),
+                  let decoded = try? decoder.decode(DailyReadingSyncEnvelope.self, from: data),
+                  !decoded.readings.isEmpty else {
+                continue
+            }
+            return (decoded, name)
+        }
+        return nil
+    }
+
+    public static func snapshotBringsUnmergedChanges(
+        current: DailyReadingSyncEnvelope,
+        snapshot: DailyReadingSyncEnvelope
+    ) -> Bool {
+        let currentDate = DailyReadingSyncCoder.parseISO(current.updatedAtISO) ?? .distantPast
+        let snapshotDate = DailyReadingSyncCoder.parseISO(snapshot.updatedAtISO) ?? .distantPast
+        if let currentReset = DailyReadingSyncCoder.parseISO(current.lastResetAtISO),
+           currentReset >= snapshotDate {
+            return false
+        }
+        if let snapshotReset = DailyReadingSyncCoder.parseISO(snapshot.lastResetAtISO),
+           snapshotReset > currentDate {
+            return true
+        }
+
+        let currentByDay = Dictionary(uniqueKeysWithValues: current.readings.map { ($0.dayNumber, $0) })
+        for snapReading in snapshot.readings {
+            guard let cur = currentByDay[snapReading.dayNumber] else { return true }
+            if snapReading.completed && !cur.completed { return true }
+            if snapReading.completed && cur.completed && (snapReading.score ?? 0) > (cur.score ?? 0) {
+                return true
+            }
+            let snapRef = (snapReading.personalReflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let curRef = (cur.personalReflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !snapRef.isEmpty && curRef.isEmpty { return true }
+
+            let curVocabByWord = Dictionary(uniqueKeysWithValues: cur.vocabulary.map { ($0.word.lowercased(), $0) })
+            for sv in snapReading.vocabulary where sv.mastered == true {
+                if curVocabByWord[sv.word.lowercased()]?.mastered != true {
+                    return true
+                }
+            }
+        }
+
+        let curNotes = Dictionary(uniqueKeysWithValues: current.craftNotes.map { ($0.noteNumber, $0) })
+        for sn in snapshot.craftNotes where sn.readCompleted {
+            if curNotes[sn.noteNumber]?.readCompleted != true { return true }
+        }
+
+        let curWeekly = Dictionary(uniqueKeysWithValues: current.weeklyQuizzes.map { ($0.weekNumber, $0) })
+        for sw in snapshot.weeklyQuizzes where sw.status == .completed {
+            if curWeekly[sw.weekNumber]?.status != .completed { return true }
+        }
+
+        let curMonthly = Dictionary(uniqueKeysWithValues: current.monthlyExams.map { ($0.examNumber, $0) })
+        for sm in snapshot.monthlyExams where sm.status == .completed {
+            if curMonthly[sm.examNumber]?.status != .completed { return true }
+        }
+
+        for (dayKey, snapTurns) in snapshot.seminarHistoryByDay {
+            let curIds = Set((current.seminarHistoryByDay[dayKey] ?? []).map(\.id))
+            if snapTurns.contains(where: { !curIds.contains($0.id) }) {
+                return true
+            }
+        }
+
+        let curPins = Set(current.scholarMemory.pinnedMemories.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        for pin in snapshot.scholarMemory.pinnedMemories {
+            let trimmed = pin.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !trimmed.isEmpty && !curPins.contains(trimmed) {
+                return true
+            }
+        }
+        if snapshot.scholarMemory.updatedAt > current.scholarMemory.updatedAt
+            && snapshot.scholarMemory != current.scholarMemory {
+            return true
+        }
+        if snapshotDate > currentDate && snapshot.preferences != current.preferences {
+            return true
+        }
+
+        return false
+    }
+}
+

@@ -41,7 +41,7 @@ def load_merged_curriculum() -> dict:
 
     weekly_by_num: dict[int, dict] = {}
     for src in (unit1, m2_4, seed):
-        for w in src.get("weeklyQuizzes", []):
+        for w in src.get("weeklyCraftQuizzes", src.get("weeklyQuizzes", [])):
             weekly_by_num[w["weekNumber"]] = w
 
     monthly_by_num: dict[int, dict] = {}
@@ -87,7 +87,7 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v2';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -111,17 +111,43 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
-  // Cache-first with background revalidation: opens instantaneously on iPhone/iPad even offline or on flaky 5G
+
+  // Instant 0ms offline-first navigation shell; never stall on flaky cellular or poison with captive portals
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      caches.match('./index.html', { ignoreSearch: true }).then((cachedShell) => {
+        const bgUpdate = fetch('./index.html', { cache: 'no-cache' })
+          .then((res) => {
+            const ctype = (res.headers.get('content-type') || '').toLowerCase();
+            if (res && res.ok && !res.redirected && ctype.includes('text/html')) {
+              const copy = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            }
+            return res;
+          })
+          .catch(() => cachedShell);
+        return cachedShell || bgUpdate;
+      })
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       const networkFetch = fetch(event.request)
         .then((res) => {
-          if (res && res.status === 200) {
+          if (res && res.ok && !res.redirected) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
@@ -474,8 +500,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       aiError: null,
       syncBusy: false,
       lastSyncText: 'Local',
-      isSpeaking: false
+      isSpeaking: false,
+      pairingShareURL: ''
     };
+
+    const SEED_BASELINE_ISO = '2026-12-02T00:00:00.000Z';
+
+    function safeParseJSON(raw, fallback = null) {
+      if (!raw || typeof raw !== 'string') return fallback;
+      try { return JSON.parse(raw); } catch (_) { return fallback; }
+    }
+    function isStandaloneApp() {
+      return Boolean(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+    }
 
     // --- Date & BJT Helpers ---
     function nowBJT() {
@@ -499,7 +536,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
     // --- 3-Layer Persistence (IndexedDB + localStorage) ---
@@ -536,7 +573,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function makeDefaultEnvelope() {
       return {
         schemaVersion: 1,
-        updatedAtISO: new Date().toISOString(),
+        updatedAtISO: SEED_BASELINE_ISO,
+        lastResetAtISO: null,
         deviceLabel: /iPad/i.test(navigator.userAgent) ? 'iPad' : (/iPhone/i.test(navigator.userAgent) ? 'iPhone' : 'Web PWA'),
         readings: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.readings)),
         craftNotes: JSON.parse(JSON.stringify(EMBEDDED_CURRICULUM.craftNotes)),
@@ -549,7 +587,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           preferredDifficulty: 'IB / Honors Seminar',
           pinnedMemories: [],
           longFormPreferenceNotes: '',
-          updatedAt: new Date().toISOString()
+          updatedAt: SEED_BASELINE_ISO
         },
         seminarHistoryByDay: {},
         preferences: {
@@ -557,17 +595,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           fontFamily: 'New York',
           fontSizePoints: 18,
           globalFontScale: 1.0,
-          hideFutureSpoilers: true
+          hideFutureSpoilers: true,
+          requireCompletionBeforeAdvancing: true,
+          manuallyUnlockedDays: []
         }
       };
     }
 
-    function persistLocal(triggerSync = true) {
-      state.envelope.updatedAtISO = new Date().toISOString();
+    function persistLocal(isUserMutation = true) {
+      if (isUserMutation) {
+        state.envelope.updatedAtISO = new Date().toISOString();
+      }
       const raw = JSON.stringify(state.envelope);
       try { localStorage.setItem(STORAGE_KEY, raw); } catch (_) {}
       idbSet(STORAGE_KEY, raw);
-      if (triggerSync) scheduleAutoSync();
+      if (isUserMutation) scheduleAutoSync();
     }
 
     function saveSyncConfig() {
@@ -580,16 +622,88 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     // --- Conflict-Free Merge Engine (matches DailyReadingSyncMerger in Swift) ---
+    function stripProgressForReset(env, resetISO) {
+      const clean = JSON.parse(JSON.stringify(env));
+      clean.updatedAtISO = resetISO;
+      clean.lastResetAtISO = resetISO;
+      clean.readings = (clean.readings || []).map((r) => ({
+        ...r,
+        completed: false,
+        completedAtISO: null,
+        userAnswers: null,
+        score: null,
+        personalReflection: null,
+        vocabulary: (r.vocabulary || []).map((v) => ({
+          ...v,
+          mastered: false,
+          reviewCount: 0,
+          nextReviewDateBJT: null
+        }))
+      }));
+      clean.craftNotes = (clean.craftNotes || []).map((c) => ({ ...c, readCompleted: false }));
+      clean.weeklyQuizzes = (clean.weeklyQuizzes || []).map((w) => ({
+        ...w,
+        status: 'Pending',
+        userAnswers: null,
+        score: null,
+        notes: null
+      }));
+      clean.monthlyExams = (clean.monthlyExams || []).map((m) => ({
+        ...m,
+        status: 'Pending',
+        userAnswers: null,
+        score: null,
+        notes: null
+      }));
+      clean.seminarHistoryByDay = {};
+      if (!clean.preferences) clean.preferences = {};
+      clean.preferences.manuallyUnlockedDays = [];
+      return clean;
+    }
+
+    function mergeAssessmentList(localList, remoteList, keyField, remoteNewer) {
+      const map = new Map();
+      (localList || []).forEach((item) => map.set(item[keyField], JSON.parse(JSON.stringify(item))));
+      (remoteList || []).forEach((r) => {
+        const l = map.get(r[keyField]);
+        if (!l) { map.set(r[keyField], JSON.parse(JSON.stringify(r))); return; }
+        const lDone = l.status === 'Completed' || l.status === 'completed';
+        const rDone = r.status === 'Completed' || r.status === 'completed';
+        if (rDone && !lDone) {
+          map.set(r[keyField], JSON.parse(JSON.stringify(r)));
+        } else if (rDone && lDone) {
+          const rs = r.score || 0;
+          const ls = l.score || 0;
+          if (rs > ls || (rs === ls && remoteNewer)) {
+            map.set(r[keyField], JSON.parse(JSON.stringify(r)));
+          }
+        }
+      });
+      return Array.from(map.values()).sort((a, b) => (a[keyField] || 0) - (b[keyField] || 0));
+    }
+
     function mergeEnvelopes(local, remote) {
-      if (!remote || !Array.isArray(remote.readings)) return local;
-      const localDate = Date.parse(local.updatedAtISO || 0) || 0;
-      const remoteDate = Date.parse(remote.updatedAtISO || 0) || 0;
+      if (!remote || !Array.isArray(remote.readings) || remote.readings.length === 0) return local;
+      const rawLocalDate = Date.parse(local.updatedAtISO || 0) || 0;
+      const rawRemoteDate = Date.parse(remote.updatedAtISO || 0) || 0;
+      const localResetDate = Date.parse(local.lastResetAtISO || 0) || 0;
+      const remoteResetDate = Date.parse(remote.lastResetAtISO || 0) || 0;
+
+      const effectiveLocal = (remoteResetDate && remoteResetDate > rawLocalDate)
+        ? stripProgressForReset(local, remote.lastResetAtISO)
+        : local;
+      const effectiveRemote = (localResetDate && localResetDate > rawRemoteDate)
+        ? stripProgressForReset(remote, local.lastResetAtISO)
+        : remote;
+
+      const localDate = Date.parse(effectiveLocal.updatedAtISO || 0) || 0;
+      const remoteDate = Date.parse(effectiveRemote.updatedAtISO || 0) || 0;
       const remoteNewer = remoteDate > localDate;
 
       // Readings union
       const byDay = new Map();
-      (local.readings || []).forEach((r) => byDay.set(r.dayNumber, JSON.parse(JSON.stringify(r))));
-      (remote.readings || []).forEach((r) => {
+      (effectiveLocal.readings || []).forEach((r) => byDay.set(r.dayNumber, JSON.parse(JSON.stringify(r))));
+      (effectiveRemote.readings || []).forEach((r) => {
         const l = byDay.get(r.dayNumber);
         if (!l) { byDay.set(r.dayNumber, JSON.parse(JSON.stringify(r))); return; }
         if (r.completed && !l.completed) {
@@ -623,45 +737,64 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       // Craft notes
       const craftMap = new Map();
-      (local.craftNotes || []).forEach((c) => craftMap.set(c.noteNumber, { ...c }));
-      (remote.craftNotes || []).forEach((c) => {
+      (effectiveLocal.craftNotes || []).forEach((c) => craftMap.set(c.noteNumber, { ...c }));
+      (effectiveRemote.craftNotes || []).forEach((c) => {
         const ex = craftMap.get(c.noteNumber);
         if (ex) ex.readCompleted = Boolean(ex.readCompleted) || Boolean(c.readCompleted);
         else craftMap.set(c.noteNumber, { ...c });
       });
 
       // Seminar chat union by turn.id
-      const semKeys = new Set([...Object.keys(local.seminarHistoryByDay || {}), ...Object.keys(remote.seminarHistoryByDay || {})]);
+      const semKeys = new Set([
+        ...Object.keys(effectiveLocal.seminarHistoryByDay || {}),
+        ...Object.keys(effectiveRemote.seminarHistoryByDay || {})
+      ]);
       const mergedSem = {};
       semKeys.forEach((k) => {
         const byId = new Map();
-        (local.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
-        (remote.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
+        (effectiveLocal.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
+        (effectiveRemote.seminarHistoryByDay?.[k] || []).forEach((t) => byId.set(t.id, t));
         mergedSem[k] = Array.from(byId.values()).sort((a, b) => (Date.parse(a.createdAt || 0) || 0) - (Date.parse(b.createdAt || 0) || 0));
       });
 
       // Scholar Memory
-      const lMem = local.scholarMemory || {};
-      const rMem = remote.scholarMemory || {};
+      const lMem = effectiveLocal.scholarMemory || {};
+      const rMem = effectiveRemote.scholarMemory || {};
       const lmt = Date.parse(lMem.updatedAt || 0) || 0;
       const rmt = Date.parse(rMem.updatedAt || 0) || 0;
       const baseMem = rmt > lmt ? { ...rMem } : { ...lMem };
       const pinSet = new Set();
       baseMem.pinnedMemories = [...(baseMem.pinnedMemories || []), ...((rmt > lmt ? lMem.pinnedMemories : rMem.pinnedMemories) || [])]
         .filter((p) => { const k = String(p).trim().toLowerCase(); if (!k || pinSet.has(k)) return false; pinSet.add(k); return true; });
-      baseMem.updatedAt = new Date(Math.max(lmt, rmt, Date.now())).toISOString();
+      const maxMemTime = Math.max(lmt, rmt);
+      baseMem.updatedAt = new Date(maxMemTime > 0 ? maxMemTime : Date.parse(SEED_BASELINE_ISO)).toISOString();
+
+      const mergedManualDays = Array.from(new Set([
+        ...(effectiveLocal.preferences?.manuallyUnlockedDays || []),
+        ...(effectiveRemote.preferences?.manuallyUnlockedDays || [])
+      ])).sort((a, b) => a - b);
+
+      const basePrefs = remoteNewer && effectiveRemote.preferences
+        ? { ...effectiveLocal.preferences, ...effectiveRemote.preferences }
+        : { ...(effectiveRemote.preferences || {}), ...(effectiveLocal.preferences || {}) };
+      basePrefs.manuallyUnlockedDays = mergedManualDays;
+
+      const maxResetTime = Math.max(localResetDate, remoteResetDate);
+      const mergedResetISO = maxResetTime > 0 ? new Date(maxResetTime).toISOString() : null;
+      const newestTime = Math.max(localDate, remoteDate, maxResetTime);
 
       return {
-        schemaVersion: Math.max(local.schemaVersion || 1, remote.schemaVersion || 1),
-        updatedAtISO: new Date(Math.max(localDate, remoteDate, Date.now())).toISOString(),
-        deviceLabel: local.deviceLabel || 'iPhone / iPad',
+        schemaVersion: Math.max(effectiveLocal.schemaVersion || 1, effectiveRemote.schemaVersion || 1),
+        updatedAtISO: new Date(newestTime > 0 ? newestTime : Date.now()).toISOString(),
+        lastResetAtISO: mergedResetISO,
+        deviceLabel: effectiveLocal.deviceLabel || 'iPhone / iPad',
         readings: Array.from(byDay.values()).sort((a, b) => a.dayNumber - b.dayNumber),
         craftNotes: Array.from(craftMap.values()).sort((a, b) => a.noteNumber - b.noteNumber),
-        weeklyQuizzes: remoteNewer && remote.weeklyQuizzes?.length ? remote.weeklyQuizzes : (local.weeklyQuizzes || []),
-        monthlyExams: remoteNewer && remote.monthlyExams?.length ? remote.monthlyExams : (local.monthlyExams || []),
+        weeklyQuizzes: mergeAssessmentList(effectiveLocal.weeklyQuizzes, effectiveRemote.weeklyQuizzes, 'weekNumber', remoteNewer),
+        monthlyExams: mergeAssessmentList(effectiveLocal.monthlyExams, effectiveRemote.monthlyExams, 'examNumber', remoteNewer),
         scholarMemory: baseMem,
         seminarHistoryByDay: mergedSem,
-        preferences: remoteNewer && remote.preferences ? { ...local.preferences, ...remote.preferences } : local.preferences
+        preferences: basePrefs
       };
     }
 
@@ -711,7 +844,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               const rawContent = fileObj.truncated && fileObj.raw_url
                 ? await (await fetch(fileObj.raw_url, { headers: { 'Authorization': `Bearer ${githubToken}` } })).text()
                 : fileObj.content;
-              try { remoteEnvelope = JSON.parse(rawContent); } catch (_) {}
+              remoteEnvelope = safeParseJSON(rawContent, null);
             }
             const merged = mergeEnvelopes(state.envelope, remoteEnvelope);
             state.envelope = merged;
@@ -776,10 +909,76 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function triggerManualSync() { runAutoSync(true); }
 
-    // --- QR Code Pairing Hash Parser (#pair=...) ---
+    // --- QR Code & 1-Tap Pairing Link Helpers (#pair=...) ---
+    function applyPairingInput(rawInput) {
+      const trimmed = String(rawInput || '').trim();
+      if (!trimmed) return false;
+
+      if (/^https?:\/\/[^#]+$/i.test(trimmed) && !trimmed.includes('#pair=')) {
+        state.syncConfig.lanURL = trimmed.replace(/\/+$/, '');
+        saveSyncConfig();
+        showToast('Saved Mac Wi-Fi address! Syncing…');
+        render();
+        runAutoSync(true);
+        return true;
+      }
+
+      let fragment = trimmed;
+      const idx = trimmed.indexOf('#pair=');
+      if (idx >= 0) fragment = trimmed.slice(idx + 6);
+      else if (trimmed.startsWith('pair=')) fragment = trimmed.slice(5);
+
+      try {
+        let b64 = fragment.replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const parsed = JSON.parse(atob(b64));
+        if (!parsed.gistId && !parsed.lanURL) return false;
+        if (parsed.gistId) state.syncConfig.gistId = parsed.gistId;
+        if (parsed.githubToken) state.syncConfig.githubToken = parsed.githubToken;
+        if (parsed.lanURL) state.syncConfig.lanURL = parsed.lanURL;
+        saveSyncConfig();
+        showToast('Paired! Auto cloud sync enabled.');
+        render();
+        runAutoSync(true);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function pastePairingFromClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clip = await navigator.clipboard.readText();
+          if (applyPairingInput(clip)) return;
+        }
+      } catch (_) {}
+      switchTab('settings');
+      setTimeout(() => {
+        const el = document.getElementById('pairingLinkInput');
+        if (el) el.focus();
+      }, 120);
+      showToast('Paste your Pairing Link in Settings below');
+    }
+
+    function copyCurrentPairingLink() {
+      const payload = {
+        gistId: state.syncConfig.gistId || undefined,
+        githubToken: state.syncConfig.githubToken || undefined,
+        lanURL: state.syncConfig.lanURL || undefined,
+        deviceName: state.envelope?.deviceLabel || 'DailyReading'
+      };
+      const json = JSON.stringify(payload);
+      const b64 = btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const fullURL = state.pairingShareURL || `${location.origin}${location.pathname}#pair=${b64}`;
+      copyText(fullURL);
+      showToast('Pairing Link copied — now tap Share → Add to Home Screen');
+    }
+
     function consumePairingHashIfPresent() {
       const hash = window.location.hash || '';
       if (!hash.startsWith('#pair=')) return false;
+      state.pairingShareURL = window.location.href;
       try {
         let b64 = hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
         while (b64.length % 4) b64 += '=';
@@ -794,6 +993,53 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       } catch (_) {
         return false;
       }
+    }
+
+    // --- Offline Backup (.json) Export & Conflict-Free Import (AirDrop / Files) ---
+    async function exportBackupJSON() {
+      const filename = `DailyReading-Backup-${todayBJTString()}.json`;
+      const payload = JSON.stringify(state.envelope, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      try {
+        const file = new File([blob], filename, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'Daily Reading Backup', files: [file] });
+          showToast('Backup ready to save or AirDrop');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Exported ${filename}`);
+    }
+
+    function importBackupFile(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = safeParseJSON(String(reader.result || ''), null);
+        if (!parsed || !Array.isArray(parsed.readings) || parsed.readings.length === 0) {
+          showToast('Invalid backup .json file');
+          return;
+        }
+        state.envelope = mergeEnvelopes(state.envelope, parsed);
+        persistLocal(true);
+        applyThemeAndScale();
+        render();
+        showToast('Merged backup! Syncing…');
+        runAutoSync(true);
+      };
+      reader.readAsText(file);
+      inputEl.value = '';
     }
 
     // --- Theme & Scale ---
@@ -1156,16 +1402,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         showToast('Reset cancelled (must type RESET exactly)');
         return;
       }
+      const prevTime = Date.parse(state.envelope.updatedAtISO || 0) || 0;
+      const resetISO = new Date(Math.max(Date.now(), prevTime + 1000)).toISOString();
       state.envelope.readings.forEach((r) => {
         r.completed = false; r.completedAtISO = null; r.userAnswers = null; r.score = null; r.personalReflection = null;
         (r.vocabulary || []).forEach((v) => { v.mastered = false; v.reviewCount = 0; v.nextReviewDateBJT = null; });
       });
-      state.envelope.craftNotes.forEach((c) => { c.readCompleted = false; });
+      (state.envelope.craftNotes || []).forEach((c) => { c.readCompleted = false; });
+      (state.envelope.weeklyQuizzes || []).forEach((w) => { w.status = 'Pending'; w.userAnswers = null; w.score = null; w.notes = null; });
+      (state.envelope.monthlyExams || []).forEach((m) => { m.status = 'Pending'; m.userAnswers = null; m.score = null; m.notes = null; });
       state.envelope.seminarHistoryByDay = {};
+      if (state.envelope.preferences) state.envelope.preferences.manuallyUnlockedDays = [];
+      state.envelope.lastResetAtISO = resetISO;
+      state.envelope.updatedAtISO = resetISO;
       state.selectedDay = 1;
-      persistLocal(true);
+      persistLocal(false);
       showToast('Reset to clean Day 1');
       render();
+      runAutoSync(true);
     }
 
     // --- Views ---
@@ -1175,8 +1429,26 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const active = visible.find((r) => !r.completed) || visible[visible.length - 1];
       const craftUnlocked = isCraftUnlockedToday() || state.envelope.preferences?.hideFutureSpoilers === false;
       const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber) || state.envelope.craftNotes[0];
+      const hasSyncConfigured = Boolean((state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
+      const pairingPromptHTML = (!isStandaloneApp() && state.pairingShareURL)
+        ? `<div class="card" style="border-color:var(--accent);background:var(--accent-soft);">
+            <div style="font-weight:700;margin-bottom:4px;">📱 Paired in Safari · Finish Installing on Home Screen</div>
+            <div class="sub" style="margin-bottom:10px;">Tap Safari Share ⬆️ → <strong>Add to Home Screen</strong>. Tap Copy first just in case iOS asks to re-pair inside the Home Screen app:</div>
+            <button class="btn small primary" onclick="copyCurrentPairingLink()">📋 Copy Pairing Link</button>
+          </div>`
+        : (!hasSyncConfigured
+          ? `<div class="card" style="border-color:var(--accent);">
+              <div style="font-weight:700;margin-bottom:4px;">🔗 Finish Mac Sync Setup in 1 Tap</div>
+              <div class="sub" style="margin-bottom:10px;">Tap below after copying your Pairing Link from Mac or Safari — no tokens to type!</div>
+              <div class="row">
+                <button class="btn small primary" onclick="pastePairingFromClipboard()">📋 Paste Pairing Link</button>
+                <button class="btn small" onclick="switchTab('settings')">Open Sync & AI</button>
+              </div>
+            </div>`
+          : '');
 
       return `
+        ${pairingPromptHTML}
         <div class="card">
           <div class="space-between" style="margin-bottom:10px;">
             <span class="pill">🔥 ${stats.streak}-Day Streak</span>
@@ -1446,25 +1718,58 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       `;
     }
 
+    function applyModelPreset(provider, model, endpoint) {
+      state.aiConfig.provider = provider;
+      state.aiConfig.modelName = model;
+      state.aiConfig.endpointURL = endpoint;
+      saveAIConfig();
+      render();
+      showToast(`Switched AI preset: ${model}`);
+    }
+
     function renderSettings() {
       const cfg = state.syncConfig;
       const ai = state.aiConfig;
       return `
         <div class="card">
           <h3>☁️ Auto Cross-Device Sync</h3>
-          <div class="sub" style="margin-bottom:10px;">Opens & changes sync automatically in the background. If you scanned your Mac's QR code, these fields are already filled!</div>
+          <div class="sub" style="margin-bottom:10px;">Opens & changes sync automatically in the background. Paste your Mac Pairing Link once below or edit sync fields directly.</div>
+          <label class="muted">Quick Pair (Paste Mac Pairing Link or #pair=…)</label>
+          <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
+            <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#pair=...">
+            <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
+            <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
+          </div>
           <label class="muted">GitHub Gist Token (only 'gist' scope)</label>
           <input type="password" value="${escHTML(cfg.githubToken || '')}" onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
           <label class="muted">Private Gist ID</label>
           <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 10px;">
           <label class="muted">Mac Home Wi-Fi URL (Fallback)</label>
           <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin:4px 0 12px;">
-          <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
+          <div class="row">
+            <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
+            <button class="btn" onclick="copyCurrentPairingLink()">Copy Pairing Link</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>💾 Offline Backup & AirDrop (.json)</h3>
+          <div class="sub" style="margin-bottom:10px;">Secret-free backup containing all readings, quizzes, notes, and AI chats (never includes API keys). Merge safely even if older.</div>
+          <div class="row">
+            <button class="btn primary" onclick="exportBackupJSON()">📤 Export / AirDrop (.json)</button>
+            <button class="btn" onclick="document.getElementById('backupImportInput').click()">📥 Import & Merge (.json)</button>
+            <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
+          </div>
         </div>
 
         <div class="card">
           <h3>✨ AI Seminar Companion (Saved Locally Only)</h3>
           <div class="sub" style="margin-bottom:10px;">Your API key stays strictly on this device and is never uploaded to Cloud Sync.</div>
+          <div class="strip" style="margin-bottom:10px;">
+            <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+            <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
+            <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
+          </div>
           <label class="muted">Provider</label>
           <select onchange="state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
             <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search)</option>
@@ -1528,18 +1833,24 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       if (navigator.storage && navigator.storage.persist) {
         navigator.storage.persist().catch(() => {});
       }
+      let swReg = null;
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        try { swReg = await navigator.serviceWorker.register('./sw.js'); } catch (_) {}
       }
 
       const rawEnv = (await idbGet(STORAGE_KEY)) || localStorage.getItem(STORAGE_KEY);
-      state.envelope = rawEnv ? JSON.parse(rawEnv) : makeDefaultEnvelope();
+      const parsedEnv = safeParseJSON(rawEnv, null);
+      state.envelope = (parsedEnv && Array.isArray(parsedEnv.readings) && parsedEnv.readings.length > 0)
+        ? parsedEnv
+        : makeDefaultEnvelope();
 
       const rawSync = (await idbGet(SYNC_CFG_KEY)) || localStorage.getItem(SYNC_CFG_KEY);
-      if (rawSync) state.syncConfig = { ...state.syncConfig, ...JSON.parse(rawSync) };
+      const parsedSync = safeParseJSON(rawSync, null);
+      if (parsedSync && typeof parsedSync === 'object') state.syncConfig = { ...state.syncConfig, ...parsedSync };
 
       const rawAI = (await idbGet(AI_CFG_KEY)) || localStorage.getItem(AI_CFG_KEY);
-      if (rawAI) state.aiConfig = { ...state.aiConfig, ...JSON.parse(rawAI) };
+      const parsedAI = safeParseJSON(rawAI, null);
+      if (parsedAI && typeof parsedAI === 'object') state.aiConfig = { ...state.aiConfig, ...parsedAI };
 
       // If opened directly from Mac LAN server, remember LAN URL automatically!
       if (location.protocol === 'http:' && location.port && !state.syncConfig.lanURL) {
@@ -1559,8 +1870,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       // Automatic background sync on launch, foreground return, and every 60s
       runAutoSync(false);
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') runAutoSync(false);
-        else persistLocal(false);
+        if (document.visibilityState === 'visible') {
+          if (swReg) swReg.update().catch(() => {});
+          runAutoSync(false);
+        } else {
+          persistLocal(false);
+        }
       });
       window.addEventListener('pagehide', () => persistLocal(false));
       setInterval(() => { if (document.visibilityState === 'visible') runAutoSync(false); }, 60000);

@@ -1,5 +1,27 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import DailyReadingCore
+#if os(macOS)
+import AppKit
+#endif
+
+private struct DailyReadingBackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+
+    var data: Data
+
+    init(envelope: DailyReadingSyncEnvelope) throws {
+        self.data = try DailyReadingSyncCoder.makeEncoder().encode(envelope)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
 
 public struct CrossDeviceSyncCardView: View {
     public let store: CurriculumStore
@@ -11,6 +33,11 @@ public struct CrossDeviceSyncCardView: View {
     @State private var showResetConfirm: Bool = false
     @State private var resetConfirmationInput: String = ""
     @State private var copiedLinkMessage: Bool = false
+    @State private var showBackupExporter: Bool = false
+    @State private var showBackupImporter: Bool = false
+    @State private var exportBackupDocument: DailyReadingBackupDocument? = nil
+    @State private var backupStatusMessage: String? = nil
+    @State private var backupStatusIsError: Bool = false
 
     public init(store: CurriculumStore) {
         self.store = store
@@ -173,7 +200,7 @@ public struct CrossDeviceSyncCardView: View {
                             .font(LiteraryTypography.uiFont(12.5, weight: .semibold, scale: scale))
                             .foregroundStyle(palette.primaryInk)
 
-                        Text("1. Point your iPhone or iPad Camera at this QR code and tap the Safari link.\n2. Your sync vault pairs automatically — no typing required.\n3. Tap Safari's Share icon → Add to Home Screen for a permanent full-screen app that never expires.")
+                        Text("1. Point your iPhone or iPad Camera at this QR code and tap the Safari link.\n2. Tap Safari's Share icon → Add to Home Screen for a permanent full-screen app that never expires.\n3. Open the Home Screen app — if its top-right still says Local, tap Copy Pairing Link below (or in Safari) and paste once inside the app.")
                             .font(LiteraryTypography.uiFont(11.5, scale: scale))
                             .foregroundStyle(palette.secondaryInk)
                             .lineSpacing(3)
@@ -212,6 +239,79 @@ public struct CrossDeviceSyncCardView: View {
             .background(palette.subtleSurface.opacity(0.55))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             #endif
+
+            // MARK: - Section C: Offline Backup (.json) & Dual-File Local Snapshot Vault
+            VStack(alignment: .leading, spacing: 10) {
+                Label("3. Offline Backup, AirDrop & Local Safety Vault (.json)", systemImage: "externaldrive.fill.badge.checkmark")
+                    .font(LiteraryTypography.uiFont(13, weight: .semibold, scale: scale))
+                    .foregroundStyle(palette.primaryInk)
+
+                Text("Export a secret-free .json backup to AirDrop between Mac & iPhone offline, or merge an older backup without losing newer progress.")
+                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
+                    .foregroundStyle(palette.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    Button {
+                        do {
+                            exportBackupDocument = try DailyReadingBackupDocument(envelope: store.buildSyncEnvelope())
+                            backupStatusIsError = false
+                            showBackupExporter = true
+                        } catch {
+                            backupStatusIsError = true
+                            backupStatusMessage = "Could not create backup: \(error.localizedDescription)"
+                        }
+                    } label: {
+                        Label("Export Backup (.json)", systemImage: "square.and.arrow.up")
+                            .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    Button {
+                        showBackupImporter = true
+                    } label: {
+                        Label("Import & Merge (.json)", systemImage: "square.and.arrow.down")
+                            .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+
+                    #if os(macOS)
+                    if let stateURL = store.diskSnapshotStateFileURL {
+                        Button {
+                            if FileManager.default.fileExists(atPath: stateURL.path) {
+                                NSWorkspace.shared.activateFileViewerSelecting([stateURL])
+                            } else {
+                                NSWorkspace.shared.open(stateURL.deletingLastPathComponent())
+                            }
+                        } label: {
+                            Label("Open Vault", systemImage: "folder")
+                                .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                    #endif
+                }
+
+                if let vaultMsg = store.lastDiskSnapshotStatus {
+                    Text("Local vault guard: \(vaultMsg)")
+                        .font(LiteraryTypography.uiFont(10.5, scale: scale))
+                        .foregroundStyle(palette.mutedInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let backupStatusMessage {
+                    Text(backupStatusMessage)
+                        .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
+                        .foregroundStyle(backupStatusIsError ? palette.warning : palette.success)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(12)
+            .background(palette.subtleSurface.opacity(0.55))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             // MARK: - Danger Zone: Optional Clean Slate Reset (3-Layer Anti-Accidental Protection)
             DisclosureGroup(isExpanded: $showDangerZone) {
@@ -284,5 +384,59 @@ public struct CrossDeviceSyncCardView: View {
         .padding(18)
         .literaryCard(palette: palette, cornerRadius: 16)
         .accessibilityIdentifier("cross_device_sync_card")
+        .fileExporter(
+            isPresented: $showBackupExporter,
+            document: exportBackupDocument,
+            contentType: .json,
+            defaultFilename: "DailyReading-Backup-\(store.effectiveDateBJT).json"
+        ) { result in
+            switch result {
+            case .success(let url):
+                backupStatusIsError = false
+                backupStatusMessage = "Exported backup to \(url.lastPathComponent) (no API keys included)."
+            case .failure(let error):
+                backupStatusIsError = true
+                backupStatusMessage = "Backup export cancelled or failed: \(error.localizedDescription)"
+            }
+        }
+        .fileImporter(
+            isPresented: $showBackupImporter,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let didStartAccess = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didStartAccess {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+                do {
+                    let raw = try Data(contentsOf: url)
+                    let decoded = try DailyReadingSyncCoder.makeDecoder().decode(DailyReadingSyncEnvelope.self, from: raw)
+                    guard !decoded.readings.isEmpty else {
+                        backupStatusIsError = true
+                        backupStatusMessage = "This JSON file does not contain Daily Reading backup data."
+                        return
+                    }
+                    let summary = store.importBackupEnvelope(decoded)
+                    backupStatusIsError = false
+                    backupStatusMessage = summary
+                    if cloudSync.isConfigured {
+                        Task {
+                            await cloudSync.syncNow(reason: "import-backup")
+                        }
+                    }
+                } catch {
+                    backupStatusIsError = true
+                    backupStatusMessage = "Invalid backup JSON: \(error.localizedDescription)"
+                }
+            case .failure(let error):
+                backupStatusIsError = true
+                backupStatusMessage = "Import failed: \(error.localizedDescription)"
+            }
+        }
     }
 }

@@ -70,24 +70,51 @@ public final class CurriculumStore {
     public var connectionTestMessage: String? = nil
     public var isTestingConnection: Bool = false
     public var onLocalDataMutated: (() -> Void)? = nil
+    public private(set) var lastDiskSnapshotStatus: String? = nil
+    public let snapshotDirectoryURL: URL?
 
     private var isApplyingRemoteSync: Bool = false
+    private var lastContentMutationAt: Date = CurriculumStore.seedBaselineDate
+    private var lastResetAtISO: String? = nil
     private var remoteChangeObserver: NSObjectProtocol?
+
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
     private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
     private let scholarMemoryDefaultsKey = "DailyReading.scholarMemory.v1"
     private let seminarHistoryDefaultsKey = "DailyReading.seminarHistoryByDay.v1"
+    private let lastMutationDefaultsKey = "DailyReading.lastMutationAtISO.v1"
+    private let lastResetDefaultsKey = "DailyReading.lastResetAtISO.v1"
+    private static let seedBaselineDate = DailyReadingSyncCoder.parseISO("2026-12-02T00:00:00.000Z") ?? Date(timeIntervalSince1970: 1_764_633_600)
 
-    public init(containerOutcome: ContainerCreationOutcome) {
+    public init(containerOutcome: ContainerCreationOutcome, snapshotDirectoryURL: URL? = nil) {
         self.modelContainer = containerOutcome.container
         self.syncMode = containerOutcome.syncMode
+        if let snapshotDirectoryURL {
+            self.snapshotDirectoryURL = snapshotDirectoryURL
+        } else if containerOutcome.syncMode == .inMemoryTesting {
+            self.snapshotDirectoryURL = nil
+        } else {
+            self.snapshotDirectoryURL = DiskSnapshotVault.defaultApplicationSupportDirectory()
+        }
+
         self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
         self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
         self.scholarMemory = Self.loadSavedScholarMemory(key: scholarMemoryDefaultsKey)
         self.seminarHistoryByDay = Self.loadSavedSeminarHistory(key: seminarHistoryDefaultsKey)
+        self.lastResetAtISO = UserDefaults.standard.string(forKey: lastResetDefaultsKey)
 
         bootstrapIfNeeded()
         reloadFromSwiftData()
+
+        if let storedMutationISO = UserDefaults.standard.string(forKey: lastMutationDefaultsKey),
+           let parsedMutation = DailyReadingSyncCoder.parseISO(storedMutationISO) {
+            self.lastContentMutationAt = parsedMutation
+        } else {
+            self.lastContentMutationAt = computeDerivedBaselineMutationDate()
+        }
+
+        recoverFromDiskSnapshotIfNeeded()
+        ensureInitialDiskSnapshotExists()
         observeCloudKitRemoteChanges()
     }
 
@@ -580,6 +607,9 @@ public final class CurriculumStore {
 
         try? context.save()
         reloadFromSwiftData()
+        if addedDays > 0 || addedNotes > 0 || addedQuizzes > 0 || addedExams > 0 {
+            notifyLocalMutation()
+        }
 
         let summary = "Imported +\(addedDays) readings, +\(addedNotes) Craft Notes, +\(addedQuizzes) Weekly Quizzes, +\(addedExams) Monthly Exams (Total loaded: \(readings.count) days)."
         expansionStatusMessage = summary
@@ -835,10 +865,23 @@ public final class CurriculumStore {
         }
     }
 
-    // MARK: - Cross-Device Sync & Clean Slate Helpers
+    // MARK: - Cross-Device Sync, Disk Snapshot & Clean Slate Helpers
+
+    public var diskSnapshotStateFileURL: URL? {
+        guard let dir = snapshotDirectoryURL else { return nil }
+        return DiskSnapshotVault.stateFileURL(in: dir)
+    }
 
     public func notifyLocalMutation() {
         guard !isApplyingRemoteSync else { return }
+        lastContentMutationAt = Date()
+        if syncMode != .inMemoryTesting {
+            UserDefaults.standard.set(
+                DailyReadingSyncCoder.isoString(from: lastContentMutationAt),
+                forKey: lastMutationDefaultsKey
+            )
+        }
+        saveDiskSnapshot(overwriteBackupToo: false)
         onLocalDataMutated?()
     }
 
@@ -853,7 +896,7 @@ public final class CurriculumStore {
         #endif
         return DailyReadingSyncEnvelope(
             schemaVersion: 1,
-            updatedAtISO: DailyReadingSyncCoder.isoString(from: Date()),
+            updatedAtISO: DailyReadingSyncCoder.isoString(from: lastContentMutationAt),
             deviceLabel: deviceName,
             readings: readings,
             craftNotes: craftNotes,
@@ -861,19 +904,18 @@ public final class CurriculumStore {
             monthlyExams: monthlyExams,
             scholarMemory: scholarMemory,
             seminarHistoryByDay: stringKeyedHistory,
-            preferences: preferences
+            preferences: preferences,
+            lastResetAtISO: lastResetAtISO
         )
     }
 
     public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) {
         guard !envelope.readings.isEmpty else { return }
         isApplyingRemoteSync = true
-        defer { isApplyingRemoteSync = false }
 
         let context = modelContainer.mainContext
-
         for dto in envelope.readings {
-            persistReadingDTO(dto)
+            persistReadingDTO(dto, commitSave: false)
         }
 
         for noteDTO in envelope.craftNotes {
@@ -919,10 +961,59 @@ public final class CurriculumStore {
         }
         self.seminarHistoryByDay = restoredHistory
         self.preferences = envelope.preferences
+
+        if let incomingUpdated = DailyReadingSyncCoder.parseISO(envelope.updatedAtISO),
+           incomingUpdated > lastContentMutationAt {
+            lastContentMutationAt = incomingUpdated
+            if syncMode != .inMemoryTesting {
+                UserDefaults.standard.set(envelope.updatedAtISO, forKey: lastMutationDefaultsKey)
+            }
+        }
+        if let incomingResetISO = envelope.lastResetAtISO,
+           let incomingResetDate = DailyReadingSyncCoder.parseISO(incomingResetISO) {
+            let currentResetDate = DailyReadingSyncCoder.parseISO(lastResetAtISO) ?? .distantPast
+            if incomingResetDate >= currentResetDate {
+                lastResetAtISO = incomingResetISO
+                if syncMode != .inMemoryTesting {
+                    UserDefaults.standard.set(incomingResetISO, forKey: lastResetDefaultsKey)
+                }
+            }
+        }
+
+        isApplyingRemoteSync = false
+        let resetApplied = DailyReadingSyncCoder.parseISO(envelope.lastResetAtISO) ?? .distantPast
+        saveDiskSnapshot(overwriteBackupToo: resetApplied >= lastContentMutationAt && resetApplied > .distantPast)
+    }
+
+    @discardableResult
+    public func importBackupEnvelope(_ imported: DailyReadingSyncEnvelope) -> String {
+        let local = buildSyncEnvelope()
+        let merged = DailyReadingSyncMerger.merge(
+            local: local,
+            remote: imported,
+            deviceLabel: local.deviceLabel
+        )
+        applyMergedSyncEnvelope(merged)
+        // Ensure imported changes bump local mutation & push cleanly to Cloud Gist
+        lastContentMutationAt = max(Date(), DailyReadingSyncCoder.parseISO(merged.updatedAtISO) ?? Date())
+        if syncMode != .inMemoryTesting {
+            UserDefaults.standard.set(
+                DailyReadingSyncCoder.isoString(from: lastContentMutationAt),
+                forKey: lastMutationDefaultsKey
+            )
+        }
+        saveDiskSnapshot(overwriteBackupToo: false)
+        onLocalDataMutated?()
+
+        let completedCount = readings.filter(\.completed).count
+        let chatTurns = seminarHistoryByDay.values.reduce(0) { $0 + $1.count }
+        return "Merged backup from \(imported.deviceLabel): \(completedCount)/\(readings.count) days completed, \(chatTurns) AI chat turns."
     }
 
     public func resetProgressToFreshDayOne() {
+        isApplyingRemoteSync = true
         let context = modelContainer.mainContext
+
         for dto in readings {
             var cleared = dto
             cleared.completed = false
@@ -937,7 +1028,7 @@ public final class CurriculumStore {
                 nv.nextReviewDateBJT = nil
                 return nv
             }
-            persistReadingDTO(cleared)
+            persistReadingDTO(cleared, commitSave: false)
         }
 
         if let allNotes = try? context.fetch(FetchDescriptor<CraftNote>()) {
@@ -969,24 +1060,135 @@ public final class CurriculumStore {
 
         try? context.save()
         reloadFromSwiftData()
+
         seminarHistoryByDay = [:]
         reflectionCritiqueByDay = [:]
-        notifyLocalMutation()
+        if !preferences.manuallyUnlockedDays.isEmpty {
+            preferences.manuallyUnlockedDays = []
+        }
+
+        isApplyingRemoteSync = false
+
+        // Guarantee reset timestamp beats any pre-reset clock skew so completed items stay cleared
+        let resetDate = max(Date(), lastContentMutationAt.addingTimeInterval(1))
+        let resetISO = DailyReadingSyncCoder.isoString(from: resetDate)
+        lastResetAtISO = resetISO
+        lastContentMutationAt = resetDate
+        if syncMode != .inMemoryTesting {
+            UserDefaults.standard.set(resetISO, forKey: lastResetDefaultsKey)
+            UserDefaults.standard.set(resetISO, forKey: lastMutationDefaultsKey)
+        }
+
+        saveDiskSnapshot(overwriteBackupToo: true)
+        onLocalDataMutated?()
     }
 
     // MARK: - Private Helpers
 
-    private func persistReadingDTO(_ dto: ReadingEntryDTO) {
+    private func persistReadingDTO(_ dto: ReadingEntryDTO, commitSave: Bool = true) {
         let context = modelContainer.mainContext
         let targetDay = dto.dayNumber
         let descriptor = FetchDescriptor<ReadingEntry>(predicate: #Predicate { $0.dayNumber == targetDay })
+        let parentModel: ReadingEntry
         if let existing = (try? context.fetch(descriptor))?.first {
             existing.apply(from: dto)
+            parentModel = existing
         } else {
-            context.insert(ReadingEntry(from: dto))
+            let inserted = ReadingEntry(from: dto)
+            context.insert(inserted)
+            parentModel = inserted
         }
-        try? context.save()
-        notifyLocalMutation()
+
+        // Keep VocabWord SwiftData relationship rows synchronized with DTO vocabulary mastery
+        let wordDescriptor = FetchDescriptor<VocabWord>(predicate: #Predicate { $0.dayNumber == targetDay })
+        let existingWords = (try? context.fetch(wordDescriptor)) ?? []
+        var existingByWord: [String: VocabWord] = [:]
+        for w in existingWords {
+            existingByWord[w.word.lowercased()] = w
+        }
+        for (idx, vocabDTO) in dto.vocabulary.enumerated() {
+            let key = vocabDTO.word.lowercased()
+            if let existingWord = existingByWord[key] {
+                existingWord.sortIndex = idx
+                existingWord.partOfSpeech = vocabDTO.partOfSpeech
+                existingWord.definition = vocabDTO.definition
+                existingWord.mastered = vocabDTO.mastered ?? false
+                existingWord.reviewCount = vocabDTO.reviewCount ?? 0
+                existingWord.nextReviewDateBJT = vocabDTO.nextReviewDateBJT
+                if existingWord.readingEntry == nil {
+                    existingWord.readingEntry = parentModel
+                }
+            } else {
+                var normalized = vocabDTO
+                if normalized.dayNumber == nil {
+                    normalized.dayNumber = targetDay
+                }
+                let created = VocabWord(from: normalized, dayNumber: targetDay, sortIndex: idx, parent: parentModel)
+                context.insert(created)
+            }
+        }
+
+        if commitSave {
+            try? context.save()
+            notifyLocalMutation()
+        }
+    }
+
+    private func recoverFromDiskSnapshotIfNeeded() {
+        guard let dir = snapshotDirectoryURL,
+              let loaded = DiskSnapshotVault.loadLatestValidSnapshot(from: dir) else {
+            return
+        }
+        let current = buildSyncEnvelope()
+        guard DiskSnapshotVault.snapshotBringsUnmergedChanges(current: current, snapshot: loaded.envelope) else {
+            return
+        }
+        let merged = DailyReadingSyncMerger.merge(
+            local: current,
+            remote: loaded.envelope,
+            deviceLabel: current.deviceLabel
+        )
+        applyMergedSyncEnvelope(merged)
+        lastDiskSnapshotStatus = "Recovered data from local vault (\(loaded.sourceFilename))"
+    }
+
+    private func ensureInitialDiskSnapshotExists() {
+        guard let dir = snapshotDirectoryURL else { return }
+        let primaryURL = DiskSnapshotVault.stateFileURL(in: dir)
+        if !FileManager.default.fileExists(atPath: primaryURL.path) {
+            saveDiskSnapshot(overwriteBackupToo: false)
+        }
+    }
+
+    private func saveDiskSnapshot(overwriteBackupToo: Bool) {
+        guard let dir = snapshotDirectoryURL else { return }
+        let envelope = buildSyncEnvelope()
+        do {
+            try DiskSnapshotVault.saveSnapshot(envelope, to: dir, overwriteBackupToo: overwriteBackupToo)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "HH:mm:ss"
+            lastDiskSnapshotStatus = "Auto-saved state.json + state.bak.json at \(formatter.string(from: Date()))"
+        } catch {
+            // Keep UI smooth even if temporary filesystem permissions restrict Application Support
+        }
+    }
+
+    private func computeDerivedBaselineMutationDate() -> Date {
+        let nonSeedCompleted = readings.contains { $0.dayNumber > 2 && $0.completed }
+        let hasExtraHistory = !seminarHistoryByDay.isEmpty || craftNotes.contains { $0.noteNumber > 2 && $0.readCompleted }
+        if !nonSeedCompleted && !hasExtraHistory {
+            return Self.seedBaselineDate
+        }
+        var latest = Self.seedBaselineDate
+        for reading in readings {
+            if let iso = reading.completedAtISO, let parsed = DailyReadingSyncCoder.parseISO(iso) {
+                latest = max(latest, parsed)
+            }
+        }
+        if scholarMemory.updatedAt > Self.seedBaselineDate {
+            latest = max(latest, scholarMemory.updatedAt)
+        }
+        return latest
     }
 
     private func observeCloudKitRemoteChanges() {
@@ -1056,7 +1258,7 @@ public final class CurriculumStore {
     private static func loadSavedScholarMemory(key: String) -> ScholarMemoryProfile {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode(ScholarMemoryProfile.self, from: data) else {
-            return ScholarMemoryProfile()
+            return ScholarMemoryProfile(updatedAt: seedBaselineDate)
         }
         return decoded
     }
