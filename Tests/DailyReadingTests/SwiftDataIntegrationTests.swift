@@ -69,7 +69,7 @@ struct SwiftDataIntegrationTests {
             _ = store1.submitDailyQuiz(dayNumber: 3, answers: ["Q1": "A", "Q2": "B", "Q3": "B"])
             store1.savePersonalReflection(dayNumber: 3, reflection: "Recovered across SQLite rebuild.")
             let day3FirstWord = try #require(store1.readings.first { $0.dayNumber == 3 }?.vocabulary.first?.word)
-            store1.gradeVocabReview(dayNumber: 3, word: day3FirstWord, grade: .good)
+            store1.gradeVocabReview(dayNumber: 3, word: day3FirstWord, grade: .mastered)
         }
 
         // Session 2: Simulate wiped/fresh SwiftData database pointing at same snapshot vault

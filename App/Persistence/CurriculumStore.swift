@@ -97,16 +97,25 @@ public final class CurriculumStore {
             self.snapshotDirectoryURL = DiskSnapshotVault.defaultApplicationSupportDirectory()
         }
 
-        self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
-        self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
-        self.scholarMemory = Self.loadSavedScholarMemory(key: scholarMemoryDefaultsKey)
-        self.seminarHistoryByDay = Self.loadSavedSeminarHistory(key: seminarHistoryDefaultsKey)
-        self.lastResetAtISO = UserDefaults.standard.string(forKey: lastResetDefaultsKey)
+        if containerOutcome.syncMode != .inMemoryTesting {
+            self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
+            self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
+            self.scholarMemory = Self.loadSavedScholarMemory(key: scholarMemoryDefaultsKey)
+            self.seminarHistoryByDay = Self.loadSavedSeminarHistory(key: seminarHistoryDefaultsKey)
+            self.lastResetAtISO = UserDefaults.standard.string(forKey: lastResetDefaultsKey)
+        } else {
+            self.preferences = ReaderPreferences()
+            self.aiConfiguration = AICompanionConfiguration()
+            self.scholarMemory = ScholarMemoryProfile(updatedAt: Self.seedBaselineDate)
+            self.seminarHistoryByDay = [:]
+            self.lastResetAtISO = nil
+        }
 
         bootstrapIfNeeded()
         reloadFromSwiftData()
 
-        if let storedMutationISO = UserDefaults.standard.string(forKey: lastMutationDefaultsKey),
+        if containerOutcome.syncMode != .inMemoryTesting,
+           let storedMutationISO = UserDefaults.standard.string(forKey: lastMutationDefaultsKey),
            let parsedMutation = DailyReadingSyncCoder.parseISO(storedMutationISO) {
             self.lastContentMutationAt = parsedMutation
         } else {
@@ -1212,29 +1221,31 @@ public final class CurriculumStore {
     }
 
     private func savePreferences() {
-        if let data = try? JSONEncoder().encode(preferences) {
+        if syncMode != .inMemoryTesting, let data = try? JSONEncoder().encode(preferences) {
             UserDefaults.standard.set(data, forKey: preferencesDefaultsKey)
         }
         notifyLocalMutation()
     }
 
     private func saveAIConfiguration() {
-        if let data = try? JSONEncoder().encode(aiConfiguration) {
+        if syncMode != .inMemoryTesting, let data = try? JSONEncoder().encode(aiConfiguration) {
             UserDefaults.standard.set(data, forKey: aiConfigDefaultsKey)
         }
     }
 
     private func saveScholarMemory() {
-        if let data = try? JSONEncoder().encode(scholarMemory) {
+        if syncMode != .inMemoryTesting, let data = try? JSONEncoder().encode(scholarMemory) {
             UserDefaults.standard.set(data, forKey: scholarMemoryDefaultsKey)
         }
         notifyLocalMutation()
     }
 
     private func saveSeminarHistory() {
-        let stringKeyed = Dictionary(uniqueKeysWithValues: seminarHistoryByDay.map { (String($0.key), $0.value) })
-        if let data = try? JSONEncoder().encode(stringKeyed) {
-            UserDefaults.standard.set(data, forKey: seminarHistoryDefaultsKey)
+        if syncMode != .inMemoryTesting {
+            let stringKeyed = Dictionary(uniqueKeysWithValues: seminarHistoryByDay.map { (String($0.key), $0.value) })
+            if let data = try? JSONEncoder().encode(stringKeyed) {
+                UserDefaults.standard.set(data, forKey: seminarHistoryDefaultsKey)
+            }
         }
         notifyLocalMutation()
     }
