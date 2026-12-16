@@ -117,7 +117,7 @@ public struct GeminiSeminarTutorView: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 8) {
-                Label("Gemini Socratic Seminar", systemImage: "sparkles.rectangle.stack.fill")
+                Label("Socratic Seminar", systemImage: "sparkles.rectangle.stack.fill")
                     .font(LiteraryTypography.uiFont(16.5, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
 
@@ -170,13 +170,13 @@ public struct GeminiSeminarTutorView: View {
 
     private var setupCalloutCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Connect your free Google Gemini API key once to unlock live Google Search grounding, Oxford-style Socratic dialogue, and reflection critique.")
+            Text("Enter the API key for your selected model. Change providers in curriculum settings.")
                 .font(LiteraryTypography.uiFont(12, scale: scale))
                 .foregroundStyle(palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
-                if let studioURL = URL(string: "https://aistudio.google.com/apikey") {
+                if store.aiConfiguration.provider == .googleGemini, let studioURL = URL(string: "https://aistudio.google.com/apikey") {
                     Link(destination: studioURL) {
                         Label("Get Gemini API Key", systemImage: "arrow.up.right.square")
                             .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
@@ -194,21 +194,13 @@ public struct GeminiSeminarTutorView: View {
 
             if showQuickKeyEntry {
                 HStack(spacing: 8) {
-                    SecureField("AIza... (Saved locally)", text: $quickAPIKey)
+                    SecureField("API key (saved locally)", text: $quickAPIKey)
                         .textFieldStyle(.roundedBorder)
                         .font(LiteraryTypography.uiFont(12, scale: scale))
 
                     Button("Save") {
                         let cleaned = quickAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !cleaned.isEmpty else { return }
-                        store.aiConfiguration.provider = .googleGemini
-                        if store.aiConfiguration.endpointURL.isEmpty {
-                            store.aiConfiguration.endpointURL = AICompanionConfiguration.defaultGeminiBaseURL
-                        }
-                        if store.aiConfiguration.modelName.isEmpty || store.aiConfiguration.modelName == "gpt-4o-mini" {
-                            store.aiConfiguration.modelName = AICompanionConfiguration.defaultGeminiModel
-                        }
-                        store.aiConfiguration.enableGoogleSearchGrounding = true
                         store.aiConfiguration.apiKey = cleaned
                         quickAPIKey = ""
                         showQuickKeyEntry = false
@@ -365,7 +357,7 @@ public struct GeminiSeminarTutorView: View {
 
     private var composerBar: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Ask Gemini about this reading...", text: $draftMessage, axis: .vertical)
+            TextField("Ask about this reading...", text: $draftMessage, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.roundedBorder)
                 .font(LiteraryTypography.uiFont(13, scale: scale))

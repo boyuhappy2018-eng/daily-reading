@@ -272,6 +272,28 @@
       box-shadow: 0 8px 24px rgba(0,0,0,0.22);
     }
     .hidden { display: none !important; }
+    /* Folio edition */
+    .topbar { padding-bottom:14px; border-bottom:1px solid var(--border) }
+    .brand-title { font-size:1.45rem; line-height:1.15 }
+    .card { box-shadow:none; border-radius:14px }
+    .folio { background:#49212a; color:#fff5de; padding:clamp(20px,5vw,42px); position:relative; overflow:hidden; isolation:isolate; border:0 }
+    .folio svg { position:absolute; right:0; bottom:0; width:65%; height:100%; z-index:-1; color:#edc58c }
+    .folio .issue { font-size:.72rem; letter-spacing:.15em; font-weight:700; text-transform:uppercase; color:#f3ce98 }
+    .folio h1 { color:inherit; font:500 clamp(2.35rem,6vw,4.4rem)/1.08 var(--serif); letter-spacing:-.035em; margin:24px 0 7px; overflow-wrap:anywhere }
+    .folio .byline { font:italic 1.2rem/1.4 var(--serif) }
+    .folio .copy { max-width:65%; text-shadow:0 1px 5px #49212a }
+    .folio .btn { margin-top:28px; background:#fff2d9; color:#49212a; padding:13px 19px; border:0 }
+    .folio-stats { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; color:var(--ink2); font-size:.82rem; margin:0 2px 22px; font-variant-numeric:tabular-nums }
+    .passage-body { max-width:64ch; margin:1.6em auto; line-height:1.8 }
+    .tabbar button { min-width:0; padding:5px; color:var(--ink2) }
+    .tabbar svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linejoin:round; stroke-linecap:round }
+    [data-theme="dark"] .btn.primary { color:#211913 }
+    @media(max-width:560px) {
+      .folio .copy { max-width:100% }
+      .folio svg { width:72%; height:65%; opacity:.64 }
+      .folio .btn { margin-top:48px }
+      .tabbar button { font-size:.68rem; padding-inline:2px }
+    }
   </style>
 </head>
 <body>
@@ -302,11 +324,11 @@
   </div>
 
   <nav id="tabbar" class="tabbar">
-    <button id="tab-today" onclick="switchTab('today')"><span class="ico">☀️</span><span>Today</span></button>
-    <button id="tab-reader" onclick="switchTab('reader')"><span class="ico">📖</span><span>Reader</span></button>
-    <button id="tab-vocab" onclick="switchTab('vocab')"><span class="ico">🗂️</span><span>Vocab & Craft</span></button>
-    <button id="tab-progress" onclick="switchTab('progress')"><span class="ico">📈</span><span>Progress</span></button>
-    <button id="tab-settings" onclick="switchTab('settings')"><span class="ico">⚙️</span><span>Sync & AI</span></button>
+    <button id="tab-today" onclick="switchTab('today')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/></svg><span>Today</span></button>
+    <button id="tab-reader" onclick="switchTab('reader')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Reader</span></button>
+    <button id="tab-vocab" onclick="switchTab('vocab')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M12 4v16M16 5l5 14"/></svg><span>Vocab & Craft</span></button>
+    <button id="tab-progress" onclick="switchTab('progress')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20v-6M10 20V9M16 20V4M22 20V7"/></svg><span>Progress</span></button>
+    <button id="tab-settings" onclick="switchTab('settings')"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z"/></svg><span>Sync & AI</span></button>
   </nav>
 
   <script>
@@ -1033,7 +1055,7 @@
       const text = (customPrompt !== null ? customPrompt : (inputEl ? inputEl.value : '')).trim();
       if (!text || state.aiThinking) return;
       if (!state.aiConfig.apiKey.trim()) {
-        showToast('Add your free Gemini or Groq API key in Sync & AI tab');
+        showToast('Add your provider’s API key in Sync & AI');
         switchTab('settings');
         return;
       }
@@ -1284,17 +1306,27 @@
           : '');
 
       return `
-        ${pairingPromptHTML}
-        <div class="card">
-          <div class="space-between" style="margin-bottom:10px;">
-            <span class="pill">🔥 ${stats.streak}-Day Streak</span>
-            <span class="pill subtle">${stats.completedCount}/${stats.totalCount} Days · Avg ${stats.avgScore}/3</span>
+        <section class="card folio">
+          <svg aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax meet">
+            <circle cx="314" cy="119" r="45" fill="currentColor"/>
+            <g stroke="currentColor" fill="none" stroke-width="1.1">
+              ${Array.from({length:48},(_,i)=>`<path transform="rotate(${i*7.5} 314 119)" d="M314 67v-${i%2?9:20}"/>`).join('')}
+              ${Array.from({length:34},(_,i)=>`<path transform="translate(0 ${i*4.6})" d="M42 308 Q120 ${245-i} 190 ${240-i} T300 ${188+i} Q349 151 405 148"/>`).join('')}
+              <path d="M200 122q10 -3 15 5q4 -10 13 -11M240 91q7 -2 11 4q3 -7 10 -8" stroke-width="2"/>
+            </g>
+          </svg>
+          <div class="issue">${active ? `Day ${active.dayNumber} · Unit ${active.unitNumber} · ${escHTML(active.estimatedMinutes)}` : 'Daily Reading'}</div>
+          <div class="copy">
+            <h1>${active ? escHTML(active.workTitle) : 'Daily Reading'}</h1>
+            <div class="byline">${active ? escHTML(active.author) : ''}</div>
           </div>
-          <h1 style="font-size:1.55rem;">${active ? escHTML(active.workTitle) : 'Daily Reading'}</h1>
-          <div class="sub" style="margin-bottom:10px;">${active ? `Day ${active.dayNumber} · ${escHTML(active.author)} (${escHTML(active.year)}) · ${escHTML(active.estimatedMinutes)}` : ''}</div>
-          ${active ? `<button class="btn primary" style="width:100%;" onclick="openDay(${active.dayNumber})">${active.completed ? 'Review Day ' + active.dayNumber : 'Start Today’s Reading →'}</button>` : ''}
+          ${active ? `<button class="btn" onclick="openDay(${active.dayNumber})">${active.completed ? 'Review reading' : 'Begin reading'} &nbsp; →</button>` : ''}
+        </section>
+        <div class="folio-stats">
+          <span>${stats.completedCount} of ${stats.totalCount} days complete</span>
+          <span>Quiz average · ${stats.avgScore}/3</span>
         </div>
-
+        ${state.pairingShareURL ? pairingPromptHTML : ''}
         <div class="card">
           <div class="space-between" style="margin-bottom:10px;">
             <h3 style="margin:0;">Unlocked Readings</h3>
@@ -1330,6 +1362,7 @@
             `}
           </div>
         ` : ''}
+        ${state.pairingShareURL ? '' : pairingPromptHTML}
       `;
     }
 
@@ -1555,6 +1588,10 @@
     }
 
     function applyModelPreset(provider, model, endpoint) {
+      if (state.aiConfig.apiKey && state.aiConfig.endpointURL !== endpoint) {
+        showToast('Clear the current API key before switching services.');
+        return;
+      }
       state.aiConfig.provider = provider;
       state.aiConfig.modelName = model;
       state.aiConfig.endpointURL = endpoint;
@@ -1602,12 +1639,14 @@
           <h3>✨ AI Seminar Companion (Saved Locally Only)</h3>
           <div class="sub" style="margin-bottom:10px;">Your API key stays strictly on this device and is never uploaded to Cloud Sync.</div>
           <div class="strip" style="margin-bottom:10px;">
+            <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
             <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
             <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
             <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
           </div>
+          <p class="sub">OpenAI API usage is billed separately from ChatGPT Plus. Clear the current key before switching services.</p>
           <label class="muted">Provider</label>
-          <select onchange="state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
+          <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
             <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search)</option>
             <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
           </select>

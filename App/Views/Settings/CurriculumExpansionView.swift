@@ -105,6 +105,7 @@ public struct CurriculumExpansionView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .disabled(!store.aiConfiguration.apiKey.isEmpty)
                 .onChange(of: store.aiConfiguration.provider) { _, newProvider in
                     if newProvider == .googleGemini {
                         if store.aiConfiguration.endpointURL.isEmpty ||
@@ -118,6 +119,11 @@ public struct CurriculumExpansionView: View {
                     }
                 }
 
+                if !store.aiConfiguration.apiKey.isEmpty {
+                    Text("Clear the API key below to change providers.")
+                        .font(.caption)
+                        .foregroundStyle(palette.secondaryInk)
+                }
                 if store.aiConfiguration.provider == .googleGemini {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
@@ -152,16 +158,30 @@ public struct CurriculumExpansionView: View {
                             .foregroundStyle(palette.primaryInk)
                     }
                 } else {
+                    Text("OpenAI API usage is billed separately from ChatGPT Plus. Clear the current key before changing services, then enter the new provider’s key.")
+                        .font(.caption)
+                        .foregroundStyle(palette.secondaryInk)
                     TextField("OpenAI-Compatible Endpoint URL (e.g. https://api.groq.com/openai/v1/chat/completions)", text: $bindableStore.aiConfiguration.endpointURL)
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            Button("OpenAI · GPT-4.1 mini") {
+                                store.aiConfiguration.endpointURL = "https://api.openai.com/v1/chat/completions"
+                                store.aiConfiguration.modelName = "gpt-4.1-mini"
+                            }
+                            .disabled(!store.aiConfiguration.apiKey.isEmpty &&
+                                URL(string: store.aiConfiguration.endpointURL)?.host != "api.openai.com")
+                            .font(.caption2.weight(.semibold))
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+
                             Button("Preset: Groq (gpt-oss-120b)") {
                                 store.aiConfiguration.endpointURL = "https://api.groq.com/openai/v1/chat/completions"
                                 store.aiConfiguration.modelName = "openai/gpt-oss-120b"
                             }
+                            .disabled(!store.aiConfiguration.apiKey.isEmpty && URL(string: store.aiConfiguration.endpointURL)?.host != "api.groq.com")
                             .font(.caption2.weight(.semibold))
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
@@ -170,6 +190,7 @@ public struct CurriculumExpansionView: View {
                                 store.aiConfiguration.endpointURL = "https://api.groq.com/openai/v1/chat/completions"
                                 store.aiConfiguration.modelName = "llama-3.3-70b-versatile"
                             }
+                            .disabled(!store.aiConfiguration.apiKey.isEmpty && URL(string: store.aiConfiguration.endpointURL)?.host != "api.groq.com")
                             .font(.caption2.weight(.semibold))
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
