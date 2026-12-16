@@ -4,6 +4,7 @@ import Foundation
 /// and the permanent offline iPhone/iPad PWA via Private GitHub Gist or Mac LAN Sync.
 /// Never contains AI API keys or GitHub sync tokens.
 public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
+    public var edits: [String: Int64] = [:]
     public var schemaVersion: Int
     public var updatedAtISO: String
     public var lastResetAtISO: String?
@@ -43,6 +44,7 @@ public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        case edits
         case schemaVersion
         case updatedAtISO
         case lastResetAtISO
@@ -58,6 +60,7 @@ public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        edits = try c.decodeIfPresent([String: Int64].self, forKey: .edits) ?? [:]
         self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         self.updatedAtISO = try c.decodeIfPresent(String.self, forKey: .updatedAtISO) ?? "2026-12-02T00:00:00.000Z"
         self.lastResetAtISO = try c.decodeIfPresent(String.self, forKey: .lastResetAtISO)
@@ -77,6 +80,7 @@ public struct DailyReadingSyncEnvelope: Codable, Hashable, Sendable {
 public struct DailyReadingPairingPayload: Codable, Hashable, Sendable {
     public var gistId: String?
     public var githubToken: String?
+    public var lanToken: String? = nil
     public var lanURL: String?
     public var deviceName: String?
 
@@ -94,16 +98,36 @@ public struct DailyReadingPairingPayload: Codable, Hashable, Sendable {
 }
 
 public enum DailyReadingSyncCoder {
+    public static func validate(_ value: DailyReadingSyncEnvelope, against local: DailyReadingSyncEnvelope) throws {
+        guard (1...2).contains(value.schemaVersion), parseISO(value.updatedAtISO) != nil,
+              !value.readings.isEmpty, Set(value.readings.map(\.dayNumber)).count == value.readings.count,
+              value.readings.allSatisfy({ item in
+                  guard (1...999_999_999).contains(item.dayNumber), !item.textBlocks.isEmpty,
+                        !item.quiz.isEmpty, !item.vocabulary.isEmpty else { return false }
+                  guard let prior = local.readings.first(where: { $0.dayNumber == item.dayNumber }) else { return true }
+                  return prior.workTitle == item.workTitle && prior.dateBJT == item.dateBJT
+              }) else { throw CurriculumExpansionError.invalidJSON("Incompatible sync data or conflicting course IDs. Both copies preserved.") }
+    }
+
     public static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var c = encoder.singleValueContainer()
+            try c.encode(isoString(from: date))
+        }
         return encoder
     }
 
     public static func makeDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let c = try decoder.singleValueContainer()
+            guard let d = parseISO(try c.decode(String.self)) else {
+                throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid sync timestamp")
+            }
+            return d
+        }
         return decoder
     }
 
@@ -152,6 +176,7 @@ public enum DailyReadingSyncMerger {
         resetAtISO: String
     ) -> DailyReadingSyncEnvelope {
         var clean = envelope
+        clean.edits = [:]
         clean.updatedAtISO = resetAtISO
         clean.lastResetAtISO = resetAtISO
         clean.readings = envelope.readings.map { r in
@@ -252,7 +277,14 @@ public enum DailyReadingSyncMerger {
         let newestDate = max(newestDateCandidate > .distantPast ? newestDateCandidate : Date(), mergedResetDate ?? .distantPast)
         let newestISO = DailyReadingSyncCoder.isoString(from: newestDate)
 
-        return DailyReadingSyncEnvelope(
+        // Legacy copies use union semantics. Explicit edits, including deletions, take priority.
+        let clocks = effectiveLocal.edits.merging(effectiveRemote.edits, uniquingKeysWith: max)
+        func winner(_ key: String) -> DailyReadingSyncEnvelope? {
+            let left = effectiveLocal.edits[key] ?? 0, right = effectiveRemote.edits[key] ?? 0
+            guard left != right else { return nil }
+            return left > right ? effectiveLocal : effectiveRemote
+        }
+        var result = DailyReadingSyncEnvelope(
             schemaVersion: max(effectiveLocal.schemaVersion, effectiveRemote.schemaVersion),
             updatedAtISO: newestISO,
             deviceLabel: deviceLabel,
@@ -265,6 +297,35 @@ public enum DailyReadingSyncMerger {
             preferences: mergedPrefs,
             lastResetAtISO: mergedResetISO
         )
+        result.edits = clocks
+        for i in result.readings.indices {
+            let day = result.readings[i].dayNumber
+            if let edit = winner("reflection:\(day)")?.readings.first(where: { $0.dayNumber == day }) {
+                result.readings[i].personalReflection = edit.personalReflection
+            }
+            for j in result.readings[i].vocabulary.indices {
+                let word = result.readings[i].vocabulary[j].word.lowercased()
+                if let edit = winner("word:\(day):\(word)")?.readings.first(where: { $0.dayNumber == day })?.vocabulary.first(where: { $0.word.lowercased() == word }) {
+                    result.readings[i].vocabulary[j] = edit
+                }
+            }
+        }
+        for i in result.craftNotes.indices {
+            let n = result.craftNotes[i].noteNumber
+            if let note = winner("craft:\(n)")?.craftNotes.first(where: { $0.noteNumber == n }) {
+                result.craftNotes[i].readCompleted = note.readCompleted
+            }
+        }
+        for (day, turns) in mergedSeminar {
+            if let cutoff = clocks["clear:\(day)"] {
+                result.seminarHistoryByDay[day] = turns.filter { Int64(($0.createdAt.timeIntervalSince1970 * 1000).rounded()) > cutoff }
+            }
+        }
+        result.scholarMemory.pinnedMemories.removeAll { pin in
+            guard let source = winner("pin:\(pin.lowercased())") else { return false }
+            return !source.scholarMemory.pinnedMemories.contains { $0.lowercased() == pin.lowercased() }
+        }
+        return result
     }
 
     private static func mergeReadings(
@@ -545,7 +606,7 @@ public enum DiskSnapshotVault {
             return true
         }
 
-        let currentByDay = Dictionary(uniqueKeysWithValues: current.readings.map { ($0.dayNumber, $0) })
+        let currentByDay = Dictionary(current.readings.map { ($0.dayNumber, $0) }, uniquingKeysWith: { first, _ in first })
         for snapReading in snapshot.readings {
             guard let cur = currentByDay[snapReading.dayNumber] else { return true }
             if snapReading.completed && !cur.completed { return true }
@@ -556,7 +617,7 @@ public enum DiskSnapshotVault {
             let curRef = (cur.personalReflection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !snapRef.isEmpty && curRef.isEmpty { return true }
 
-            let curVocabByWord = Dictionary(uniqueKeysWithValues: cur.vocabulary.map { ($0.word.lowercased(), $0) })
+            let curVocabByWord = Dictionary(cur.vocabulary.map { ($0.word.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
             for sv in snapReading.vocabulary where sv.mastered == true {
                 if curVocabByWord[sv.word.lowercased()]?.mastered != true {
                     return true
@@ -564,17 +625,17 @@ public enum DiskSnapshotVault {
             }
         }
 
-        let curNotes = Dictionary(uniqueKeysWithValues: current.craftNotes.map { ($0.noteNumber, $0) })
+        let curNotes = Dictionary(current.craftNotes.map { ($0.noteNumber, $0) }, uniquingKeysWith: { first, _ in first })
         for sn in snapshot.craftNotes where sn.readCompleted {
             if curNotes[sn.noteNumber]?.readCompleted != true { return true }
         }
 
-        let curWeekly = Dictionary(uniqueKeysWithValues: current.weeklyQuizzes.map { ($0.weekNumber, $0) })
+        let curWeekly = Dictionary(current.weeklyQuizzes.map { ($0.weekNumber, $0) }, uniquingKeysWith: { first, _ in first })
         for sw in snapshot.weeklyQuizzes where sw.status == .completed {
             if curWeekly[sw.weekNumber]?.status != .completed { return true }
         }
 
-        let curMonthly = Dictionary(uniqueKeysWithValues: current.monthlyExams.map { ($0.examNumber, $0) })
+        let curMonthly = Dictionary(current.monthlyExams.map { ($0.examNumber, $0) }, uniquingKeysWith: { first, _ in first })
         for sm in snapshot.monthlyExams where sm.status == .completed {
             if curMonthly[sm.examNumber]?.status != .completed { return true }
         }

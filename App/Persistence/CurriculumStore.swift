@@ -76,6 +76,16 @@ public final class CurriculumStore {
     private var isApplyingRemoteSync: Bool = false
     private var lastContentMutationAt: Date = CurriculumStore.seedBaselineDate
     private var lastResetAtISO: String? = nil
+    private var edits: [String: Int64] = [:] {
+        didSet {
+            if syncMode != .inMemoryTesting { UserDefaults.standard.set(edits, forKey: "DailyReading.edits") }
+        }
+    }
+
+    private func mark(_ key: String) {
+        edits[key] = max((edits[key] ?? 0) + 1, Int64(Date().timeIntervalSince1970 * 1000))
+    }
+
     private var remoteChangeObserver: NSObjectProtocol?
 
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
@@ -111,6 +121,10 @@ public final class CurriculumStore {
             self.lastResetAtISO = nil
         }
 
+        if syncMode != .inMemoryTesting {
+            tutorMode = UserDefaults.standard.string(forKey: "DailyReading.tutorMode") ?? "Passage"
+            edits = UserDefaults.standard.dictionary(forKey: "DailyReading.edits") as? [String: Int64] ?? [:]
+        }
         bootstrapIfNeeded()
         reloadFromSwiftData()
 
@@ -418,8 +432,7 @@ public final class CurriculumStore {
             timezoneIdentifier: preferences.timezoneIdentifier
         )
 
-        persistReadingDTO(updatedDTO)
-        reloadFromSwiftData()
+        guard persistReadingDTO(updatedDTO) else { return nil }
 
         Task {
             await NotificationManager.shared.cancelNightlyGuiltTripForCompletedDay(
@@ -431,12 +444,12 @@ public final class CurriculumStore {
         return result
     }
 
-    public func savePersonalReflection(dayNumber: Int, reflection: String) {
-        guard var dto = readings.first(where: { $0.dayNumber == dayNumber }) else { return }
+    @discardableResult
+    public func savePersonalReflection(dayNumber: Int, reflection: String) -> Bool {
+        guard var dto = readings.first(where: { $0.dayNumber == dayNumber }) else { return false }
         let trimmed = reflection.trimmingCharacters(in: .whitespacesAndNewlines)
         dto.personalReflection = trimmed.isEmpty ? nil : trimmed
-        persistReadingDTO(dto)
-        reloadFromSwiftData()
+        return persistReadingDTO(dto, editKey: "reflection:\(dayNumber)")
     }
 
     public func toggleCraftNoteCompleted(noteNumber: Int) {
@@ -446,7 +459,8 @@ public final class CurriculumStore {
         if let model = (try? context.fetch(descriptor))?.first {
             model.readCompleted.toggle()
             model.updatedAt = Date()
-            try? context.save()
+            guard commitLocal(context) else { return }
+            mark("craft:\(noteNumber)")
             reloadFromSwiftData()
             notifyLocalMutation()
         }
@@ -462,7 +476,8 @@ public final class CurriculumStore {
             match.mastered = dto.mastered ?? false
             match.reviewCount = dto.reviewCount ?? 0
             match.nextReviewDateBJT = dto.nextReviewDateBJT
-            try? context.save()
+            guard commitLocal(context) else { return }
+            mark("word:\(dayNumber):\(word.lowercased())")
             reloadFromSwiftData()
             notifyLocalMutation()
         }
@@ -482,8 +497,8 @@ public final class CurriculumStore {
         let descriptor = FetchDescriptor<WeeklyCraftQuiz>(predicate: #Predicate { $0.weekNumber == targetWeek })
         if let model = (try? context.fetch(descriptor))?.first {
             model.apply(from: dto)
-            try? context.save()
-        }
+            guard commitLocal(context) else { return nil }
+        } else { return nil }
         reloadFromSwiftData()
         notifyLocalMutation()
         return result
@@ -507,15 +522,15 @@ public final class CurriculumStore {
         let descriptor = FetchDescriptor<MonthlyExam>(predicate: #Predicate { $0.examNumber == targetExam })
         if let model = (try? context.fetch(descriptor))?.first {
             model.apply(from: dto)
-            try? context.save()
-        }
+            guard commitLocal(context) else { return nil }
+        } else { return nil }
         reloadFromSwiftData()
         notifyLocalMutation()
         return result
     }
 
     public func makeExportBundle() throws -> ExportBundle {
-        let nextDay = (readings.filter(\.completed).map(\.dayNumber).max() ?? 2) + 1
+        let nextDay = (readings.scheduled.filter(\.completed).map(\.dayNumber).max() ?? 2) + 1
         let nextNote = (craftNotes.filter(\.readCompleted).map(\.noteNumber).max() ?? 2) + 1
         let currentMeta = AppMetadataDTO(
             appName: metadata.appName,
@@ -558,6 +573,15 @@ public final class CurriculumStore {
     @discardableResult
     public func importCurriculumPack(_ pack: SupplementalCurriculumPackDTO) -> String {
         let context = modelContainer.mainContext
+        let issues = CurriculumValidator.validate(pack: pack)
+        guard issues.isEmpty else { return issues.map(\.message).joined(separator: " ") }
+        for item in pack.readings {
+            if readings.contains(where: { $0.dayNumber == item.dayNumber && ($0.workTitle != item.workTitle || $0.dateBJT != item.dateBJT) ||
+                ($0.dayNumber != item.dayNumber && $0.dateBJT == item.dateBJT && !$0.unitTheme.hasPrefix("Special Edition") && !item.unitTheme.hasPrefix("Special Edition")) }) {
+                expansionStatusMessage = "Course conflict on day \(item.dayNumber). Nothing imported."
+                return expansionStatusMessage ?? ""
+            }
+        }
         var addedDays = 0
         var addedNotes = 0
         var addedQuizzes = 0
@@ -571,11 +595,7 @@ public final class CurriculumStore {
 
         for dto in pack.readings.sorted(by: { $0.dayNumber < $1.dayNumber }) {
             // Never overwrite a completed reading or erase existing user answers/reflections
-            if let prior = existingByDay[dto.dayNumber] {
-                if !prior.completed {
-                    prior.apply(from: dto)
-                }
-            } else {
+            if existingByDay[dto.dayNumber] == nil {
                 let entryModel = ReadingEntry(from: dto)
                 context.insert(entryModel)
                 var createdWords: [VocabWord] = []
@@ -614,7 +634,11 @@ public final class CurriculumStore {
             addedExams += 1
         }
 
-        try? context.save()
+        do { try context.save() } catch {
+            context.rollback()
+            expansionStatusMessage = error.localizedDescription
+            return error.localizedDescription
+        }
         reloadFromSwiftData()
         if addedDays > 0 || addedNotes > 0 || addedQuizzes > 0 || addedExams > 0 {
             notifyLocalMutation()
@@ -655,12 +679,32 @@ public final class CurriculumStore {
         LearningAdaptiveContextBuilder.computeGenreAccuracy(readings: readings)
     }
 
+    public var tutorMode = "Passage" {
+        didSet { if syncMode != .inMemoryTesting { UserDefaults.standard.set(tutorMode, forKey: "DailyReading.tutorMode") } }
+    }
+    public var reflectionDraftPrefix: String { "DailyReading.draft.\(lastResetAtISO ?? "initial")." }
+    private var tutorConfig: AICompanionConfiguration {
+        var value = aiConfiguration
+        if tutorMode != "Deep" { value.enableGoogleSearchGrounding = false }
+        return value
+    }
+
     public var adaptivePerformanceDigest: String {
+        guard tutorMode != "Passage" else { return "" }
+        let context = readings.map { item in
+            var copy = item
+            if tutorMode != "Deep" { copy.personalReflection = nil }
+            return copy
+        }
+        return buildDigest(context)
+    }
+
+    private func buildDigest(_ context: [ReadingEntryDTO]) -> String {
         LearningAdaptiveContextBuilder.buildAdaptivePerformanceDigest(
-            readings: readings,
+            readings: context,
             weeklyQuizzes: weeklyQuizzes,
             monthlyExams: monthlyExams,
-            seminarHistoryByDay: seminarHistoryByDay
+            seminarHistoryByDay: tutorMode == "Deep" ? seminarHistoryByDay : [:]
         )
     }
 
@@ -685,12 +729,14 @@ public final class CurriculumStore {
         let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         if !scholarMemory.pinnedMemories.contains(trimmed) {
+            mark("pin:\(trimmed.lowercased())")
             scholarMemory.pinnedMemories.insert(trimmed, at: 0)
             scholarMemory.updatedAt = Date()
         }
     }
 
     public func removePinnedMemory(_ note: String) {
+        mark("pin:\(note.lowercased())")
         scholarMemory.pinnedMemories.removeAll { $0 == note }
         scholarMemory.updatedAt = Date()
     }
@@ -705,7 +751,7 @@ public final class CurriculumStore {
                 existingCraftNotes: craftNotes,
                 timezoneIdentifier: preferences.timezoneIdentifier,
                 choices: choices,
-                scholarMemory: scholarMemory,
+                scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 adaptiveDigest: adaptivePerformanceDigest
             )
             _ = importCurriculumPack(pack)
@@ -723,12 +769,14 @@ public final class CurriculumStore {
                 config: aiConfiguration,
                 request: request,
                 existingReadings: readings,
-                scholarMemory: scholarMemory,
+                scholarMemory: tutorMode == "Passage" ? ScholarMemoryProfile() : scholarMemory,
                 adaptiveDigest: adaptivePerformanceDigest,
                 timezoneIdentifier: preferences.timezoneIdentifier
             )
-            persistReadingDTO(entry)
-            reloadFromSwiftData()
+            guard !readings.contains(where: { $0.dayNumber == entry.dayNumber }) else {
+                throw CurriculumExpansionError.invalidJSON("Reading ID already in use. Retry the commission.")
+            }
+            guard persistReadingDTO(entry) else { throw CocoaError(.fileWriteUnknown) }
             expansionStatusMessage = "Commissioned Special Edition Day \(entry.dayNumber): \(entry.author) — \(entry.workTitle)."
             return entry
         } catch {
@@ -744,6 +792,7 @@ public final class CurriculumStore {
     }
 
     public func clearSeminarHistory(dayNumber: Int) {
+        mark("clear:\(dayNumber)")
         seminarHistoryByDay[dayNumber] = []
         tutorErrorByDay[dayNumber] = nil
         failedSeminarMessageByDay[dayNumber] = nil
@@ -752,14 +801,15 @@ public final class CurriculumStore {
 
     public func sendSeminarMessage(dayNumber: Int, message: String) async {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
+        guard isTutorThinkingByDay[dayNumber] != true, !trimmed.isEmpty,
               let entry = readings.first(where: { $0.dayNumber == dayNumber }) else {
             return
         }
 
         let priorHistory = seminarHistoryByDay[dayNumber] ?? []
         let userTurn = SeminarDialogueTurn(role: .user, text: trimmed)
-        seminarHistoryByDay[dayNumber] = priorHistory + [userTurn]
+        let startedReset = lastResetAtISO
+        let startedClear = edits["clear:\(dayNumber)"]
         tutorErrorByDay[dayNumber] = nil
         failedSeminarMessageByDay[dayNumber] = nil
         isTutorThinkingByDay[dayNumber] = true
@@ -767,13 +817,13 @@ public final class CurriculumStore {
 
         do {
             let response = try await GeminiSeminarEngine.converse(
-                config: aiConfiguration,
+                config: tutorConfig,
                 entry: entry,
                 craftNotes: craftNotes,
-                recentReadings: readings,
-                history: priorHistory,
+                recentReadings: tutorMode == "Passage" ? [] : readings.filter(\.completed),
+                history: tutorMode == "Passage" ? [] : priorHistory,
                 userMessage: trimmed,
-                scholarMemory: scholarMemory,
+                scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 continuityDigest: adaptivePerformanceDigest
             )
             let assistantTurn = SeminarDialogueTurn(
@@ -784,10 +834,11 @@ public final class CurriculumStore {
                 modelUsed: response.modelUsed
             )
             var current = seminarHistoryByDay[dayNumber] ?? []
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"] else { return }
+            current.append(userTurn)
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
-            seminarHistoryByDay[dayNumber] = priorHistory
             failedSeminarMessageByDay[dayNumber] = trimmed
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
@@ -795,7 +846,7 @@ public final class CurriculumStore {
 
     public func requestReflectionCritique(dayNumber: Int, reflectionText: String) async {
         let trimmed = reflectionText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
+        guard isTutorThinkingByDay[dayNumber] != true, !trimmed.isEmpty,
               let entry = readings.first(where: { $0.dayNumber == dayNumber }) else {
             return
         }
@@ -807,12 +858,12 @@ public final class CurriculumStore {
 
         do {
             let response = try await GeminiSeminarEngine.critiqueReflection(
-                config: aiConfiguration,
+                config: tutorConfig,
                 entry: entry,
                 craftNotes: craftNotes,
-                recentReadings: readings,
+                recentReadings: tutorMode == "Passage" ? [] : readings.filter(\.completed),
                 reflectionText: trimmed,
-                scholarMemory: scholarMemory,
+                scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 continuityDigest: adaptivePerformanceDigest
             )
             reflectionCritiqueByDay[dayNumber] = response
@@ -836,11 +887,11 @@ public final class CurriculumStore {
 
         do {
             let response = try await GeminiSeminarEngine.deepDiveQuizQuestion(
-                config: aiConfiguration,
+                config: tutorConfig,
                 entry: entry,
                 question: question,
                 chosenKey: chosenKey,
-                scholarMemory: scholarMemory,
+                scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 continuityDigest: adaptivePerformanceDigest
             )
             let assistantTurn = SeminarDialogueTurn(
@@ -851,10 +902,11 @@ public final class CurriculumStore {
                 modelUsed: response.modelUsed
             )
             var current = seminarHistoryByDay[dayNumber] ?? []
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"] else { return }
+            current.append(userTurn)
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
-            seminarHistoryByDay[dayNumber] = priorHistory
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
     }
@@ -883,7 +935,7 @@ public final class CurriculumStore {
 
     public func notifyLocalMutation() {
         guard !isApplyingRemoteSync else { return }
-        lastContentMutationAt = Date()
+        lastContentMutationAt = max(Date(), lastContentMutationAt.addingTimeInterval(0.001))
         if syncMode != .inMemoryTesting {
             UserDefaults.standard.set(
                 DailyReadingSyncCoder.isoString(from: lastContentMutationAt),
@@ -903,8 +955,8 @@ public final class CurriculumStore {
         #else
         let deviceName = "iOS Device"
         #endif
-        return DailyReadingSyncEnvelope(
-            schemaVersion: 1,
+        var result = DailyReadingSyncEnvelope(
+            schemaVersion: 2,
             updatedAtISO: DailyReadingSyncCoder.isoString(from: lastContentMutationAt),
             deviceLabel: deviceName,
             readings: readings,
@@ -916,10 +968,13 @@ public final class CurriculumStore {
             preferences: preferences,
             lastResetAtISO: lastResetAtISO
         )
+        result.edits = edits
+        return result
     }
 
-    public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) {
-        guard !envelope.readings.isEmpty else { return }
+    @discardableResult
+    public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) -> Bool {
+        guard !envelope.readings.isEmpty else { return false }
         isApplyingRemoteSync = true
 
         let context = modelContainer.mainContext
@@ -958,7 +1013,12 @@ public final class CurriculumStore {
             }
         }
 
-        try? context.save()
+        do { try context.save() } catch {
+            context.rollback()
+            isApplyingRemoteSync = false
+            return false
+        }
+        edits = envelope.edits
         reloadFromSwiftData()
 
         self.scholarMemory = envelope.scholarMemory
@@ -992,17 +1052,19 @@ public final class CurriculumStore {
         isApplyingRemoteSync = false
         let resetApplied = DailyReadingSyncCoder.parseISO(envelope.lastResetAtISO) ?? .distantPast
         saveDiskSnapshot(overwriteBackupToo: resetApplied >= lastContentMutationAt && resetApplied > .distantPast)
+        return true
     }
 
     @discardableResult
     public func importBackupEnvelope(_ imported: DailyReadingSyncEnvelope) -> String {
         let local = buildSyncEnvelope()
+        do { try DailyReadingSyncCoder.validate(imported, against: local) } catch { return error.localizedDescription }
         let merged = DailyReadingSyncMerger.merge(
             local: local,
             remote: imported,
             deviceLabel: local.deviceLabel
         )
-        applyMergedSyncEnvelope(merged)
+        guard applyMergedSyncEnvelope(merged) else { return "Backup could not be saved." }
         // Ensure imported changes bump local mutation & push cleanly to Cloud Gist
         lastContentMutationAt = max(Date(), DailyReadingSyncCoder.parseISO(merged.updatedAtISO) ?? Date())
         if syncMode != .inMemoryTesting {
@@ -1067,7 +1129,8 @@ public final class CurriculumStore {
             }
         }
 
-        try? context.save()
+        guard commitLocal(context) else { isApplyingRemoteSync = false; return }
+        edits = [:]
         reloadFromSwiftData()
 
         seminarHistoryByDay = [:]
@@ -1094,7 +1157,17 @@ public final class CurriculumStore {
 
     // MARK: - Private Helpers
 
-    private func persistReadingDTO(_ dto: ReadingEntryDTO, commitSave: Bool = true) {
+    private func commitLocal(_ context: ModelContext) -> Bool {
+        do { try context.save(); return true }
+        catch {
+            context.rollback()
+            expansionStatusMessage = "Could not save: " + error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    private func persistReadingDTO(_ dto: ReadingEntryDTO, commitSave: Bool = true, editKey: String? = nil) -> Bool {
         let context = modelContainer.mainContext
         let targetDay = dto.dayNumber
         let descriptor = FetchDescriptor<ReadingEntry>(predicate: #Predicate { $0.dayNumber == targetDay })
@@ -1138,9 +1211,12 @@ public final class CurriculumStore {
         }
 
         if commitSave {
-            try? context.save()
+            guard commitLocal(context) else { return false }
+            if let editKey { mark(editKey) }
+            reloadFromSwiftData()
             notifyLocalMutation()
         }
+        return true
     }
 
     private func recoverFromDiskSnapshotIfNeeded() {
@@ -1228,7 +1304,14 @@ public final class CurriculumStore {
     }
 
     private func saveAIConfiguration() {
-        if syncMode != .inMemoryTesting, let data = try? JSONEncoder().encode(aiConfiguration) {
+        guard syncMode != .inMemoryTesting else { return }
+        var publicSettings = aiConfiguration
+        publicSettings.apiKey = ""
+        guard ReadingSecrets.save(aiConfiguration.apiKey, as: aiConfigDefaultsKey) else {
+            expansionStatusMessage = "Keychain unavailable. API settings are temporary."
+            return
+        }
+        if let data = try? JSONEncoder().encode(publicSettings) {
             UserDefaults.standard.set(data, forKey: aiConfigDefaultsKey)
         }
     }
@@ -1260,8 +1343,15 @@ public final class CurriculumStore {
 
     private static func loadSavedAIConfiguration(key: String) -> AICompanionConfiguration {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let decoded = try? JSONDecoder().decode(AICompanionConfiguration.self, from: data) else {
+              var decoded = try? JSONDecoder().decode(AICompanionConfiguration.self, from: data) else {
             return AICompanionConfiguration()
+        }
+        if !decoded.apiKey.isEmpty, ReadingSecrets.save(decoded.apiKey, as: key) {
+            var sanitized = decoded
+            sanitized.apiKey = ""
+            if let data = try? JSONEncoder().encode(sanitized) { UserDefaults.standard.set(data, forKey: key) }
+        } else if decoded.apiKey.isEmpty {
+            decoded.apiKey = ReadingSecrets.read(key) ?? ""
         }
         return decoded
     }

@@ -107,7 +107,7 @@ public struct CrossDeviceSyncCardView: View {
                     .font(LiteraryTypography.uiFont(12, scale: scale))
 
                 HStack(spacing: 8) {
-                    TextField("Private Gist ID (auto-created on first click)", text: $bindableCloud.gistId)
+                    TextField("Secret Gist ID (auto-created on first click)", text: $bindableCloud.gistId)
                         .textFieldStyle(.roundedBorder)
                         .font(LiteraryTypography.uiFont(12, scale: scale))
 
@@ -173,8 +173,17 @@ public struct CrossDeviceSyncCardView: View {
                     .controlSize(.mini)
                 }
 
+                Toggle("Allow direct Wi-Fi sync on this trusted network", isOn: Binding(
+                    get: { lanServer.isRunning },
+                    set: { enabled in
+                        if enabled { lanServer.start(store: store) }
+                        else { lanServer.stop(); preferPublicHTTPSPWA = true }
+                    }
+                ))
+                Text("Direct sync uses local HTTP. Scan again after restarting it. For cloud sync enter the Gist token separately on the phone.")
+                    .font(.caption)
                 Picker("Pairing Link Mode", selection: $preferPublicHTTPSPWA) {
-                    Text("Home Wi-Fi Direct (\(lanServer.localIPAddress):\(lanServer.activePort))").tag(false)
+                    Text("Home Wi-Fi Direct (\(lanServer.localIPAddress):\(lanServer.activePort))").tag(false).disabled(!lanServer.isRunning)
                     Text("Permanent HTTPS Web App (GitHub Pages)").tag(true)
                 }
                 .pickerStyle(.segmented)
@@ -230,7 +239,7 @@ public struct CrossDeviceSyncCardView: View {
                     }
                 }
 
-                Text("Privacy note: Keep this QR code private for your own devices if Cloud Sync is connected. To share Daily Reading with friends, send them the plain GitHub page URL without your pairing code.")
+                Text("Keep pairing links private. Anyone with a secret Gist URL can read its contents, including synced notes and chats. Use local storage for private writing.")
                     .font(LiteraryTypography.uiFont(10.5, scale: scale))
                     .foregroundStyle(palette.mutedInk)
                     .fixedSize(horizontal: false, vertical: true)

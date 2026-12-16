@@ -6,11 +6,14 @@ public struct GeminiSeminarTutorView: View {
     public let store: CurriculumStore
 
     @State private var draftMessage: String = ""
+    @State private var copied = false
+    public var initialQuestion = ""
     @State private var quickAPIKey: String = ""
     @State private var showQuickKeyEntry: Bool = false
     @State private var showMemoryStudio: Bool = false
 
-    public init(entry: ReadingEntryDTO, store: CurriculumStore) {
+    public init(entry: ReadingEntryDTO, store: CurriculumStore, initialQuestion: String = "") {
+        self.initialQuestion = initialQuestion
         self.entry = entry
         self.store = store
     }
@@ -48,6 +51,7 @@ public struct GeminiSeminarTutorView: View {
                 setupCalloutCard
             }
 
+            contextControls
             starterChipsStrip
 
             if !turns.isEmpty {
@@ -60,7 +64,7 @@ public struct GeminiSeminarTutorView: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text((store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
+                    Text((store.tutorMode == "Deep" && store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
                          ? "Gemini is close-reading and grounding with Google Search..."
                          : "Seminar tutor is close-reading the passage...")
                         .font(LiteraryTypography.uiFont(12, scale: scale))
@@ -104,14 +108,42 @@ public struct GeminiSeminarTutorView: View {
             }
 
             composerBar
+            HStack {
+                Button(copied ? "Copied" : "Copy for ChatGPT") {
+                    ClipboardHelper.copyText(GeminiSeminarEngine.handoff(entry: entry, question: draftMessage))
+                    copied = true
+                }
+                if let url = URL(string: "https://chatgpt.com/") { Link("Open ChatGPT", destination: url) }
+            }
+            .font(.caption)
+            Text("Copies only the passage and your question. Paste in ChatGPT to use your subscription.")
+                .font(.caption).foregroundStyle(palette.secondaryInk)
         }
         .padding(LiteraryTypography.scaled(16, by: scale))
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
+        .onChange(of: entry.dayNumber, initial: true) { _, _ in
+            draftMessage = initialQuestion
+            copied = false
+        }
+        .onChange(of: draftMessage) { _, _ in copied = false }
         .sheet(isPresented: $showMemoryStudio) {
             ScholarMemoryStudioView(store: store)
         }
         .accessibilityIdentifier("gemini_seminar_tutor_card")
+    }
+
+    private var contextControls: some View {
+        @Bindable var model = store
+        return VStack(alignment: .leading, spacing: 6) {
+            Picker("Tutor context", selection: $model.tutorMode) {
+                ForEach(["Passage","Guided","Deep"], id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.segmented)
+            Text(store.tutorMode == "Passage" ? "This reading and question only. Chats still sync." :
+                 store.tutorMode == "Guided" ? "Includes profile, mistakes, earlier texts and eight recent turns." :
+                 "Also shares recent reflections, past questions and allows configured search.")
+                .font(.caption).foregroundStyle(palette.secondaryInk)
+        }
     }
 
     private var headerSection: some View {
@@ -155,7 +187,7 @@ public struct GeminiSeminarTutorView: View {
                     .foregroundStyle(palette.accent)
                     .clipShape(Capsule())
 
-                if store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding {
+                if store.tutorMode == "Deep" && store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding {
                     Label("Live Google Search", systemImage: "globe")
                         .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                         .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
@@ -287,6 +319,9 @@ public struct GeminiSeminarTutorView: View {
                     baseFontSize: 13.5
                 )
 
+                ForEach(Array(GeminiSeminarEngine.quoteChecks(turn.text, entry: entry).enumerated()), id: \.offset) { check in
+                    Text(check.element).font(.caption).foregroundStyle(palette.secondaryInk)
+                }
                 if !turn.searchQueries.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {

@@ -77,7 +77,7 @@ public struct QuickCheckQuizView: View {
                     .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Select A–D (or Skip) and submit for instant grading and streak credit.")
+                Text("Select an option (or Skip) and submit for instant grading and streak credit.")
                     .font(LiteraryTypography.uiFont(11.5, scale: scale))
                     .foregroundStyle(palette.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +139,7 @@ public struct QuickCheckQuizView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            ForEach(question.options) { option in
+            ForEach(Array(question.displayOptions(day: entry.dayNumber).enumerated()), id: \.element.key) { index, option in
                 let isSelected = (chosenKey == option.key)
                 let isCorrectOption = (option.key == question.correctKey)
 
@@ -148,7 +148,7 @@ public struct QuickCheckQuizView: View {
                     selections[question.id] = option.key
                 } label: {
                     HStack(alignment: .top, spacing: LiteraryTypography.scaled(10, by: scale)) {
-                        Text(option.key)
+                        Text(String(index + 1))
                             .font(LiteraryTypography.uiFont(11.5, weight: .bold, scale: scale))
                             .frame(width: badgeDim, height: badgeDim)
                             .background(badgeBackground(isSelected: isSelected, isCorrectOption: isCorrectOption, evaluated: qEval != nil))

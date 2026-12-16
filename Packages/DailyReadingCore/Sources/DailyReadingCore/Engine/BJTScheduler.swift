@@ -142,7 +142,7 @@ public enum BJTScheduler {
     ) -> [ScheduledNotificationSpec] {
         let tz = preferences.timezoneIdentifier
         let todayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
-        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
 
         let activeReading = sorted.first(where: { $0.dateBJT == todayBJT })
             ?? sorted.first(where: { !$0.completed })
@@ -268,7 +268,7 @@ public enum BJTScheduler {
     ) -> [ScheduledNotificationSpec] {
         let tz = preferences.timezoneIdentifier
         let todayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
-        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
         let activeReading = sorted.first(where: { $0.dateBJT == todayBJT })
             ?? sorted.first(where: { !$0.completed })
             ?? sorted.last
@@ -452,7 +452,7 @@ public enum ReadingCadenceGate {
         readings: [ReadingEntryDTO],
         effectiveDateBJT: String
     ) -> ReadingEntryDTO? {
-        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
         if let firstUnfinishedDue = sorted.first(where: { !$0.completed && $0.dateBJT <= effectiveDateBJT }) {
             return firstUnfinishedDue
         }

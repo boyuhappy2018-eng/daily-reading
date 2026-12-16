@@ -12,12 +12,29 @@ public enum CurriculumValidator {
     public static func validate(pack: SupplementalCurriculumPackDTO) -> [CurriculumValidationIssue] {
         var issues: [CurriculumValidationIssue] = []
 
+        if Set(pack.readings.map(\.dayNumber)).count != pack.readings.count ||
+            Set(pack.readings.scheduled.map(\.dateBJT)).count != pack.readings.scheduled.count ||
+            Set(pack.craftNotes.map(\.noteNumber)).count != pack.craftNotes.count ||
+            Set(pack.weeklyCraftQuizzes.map(\.weekNumber)).count != pack.weeklyCraftQuizzes.count ||
+            Set(pack.monthlyExams.map(\.examNumber)).count != pack.monthlyExams.count {
+            issues.append(.init(scope: "Pack", message: "Duplicate identifiers or scheduled dates."))
+        }
         if pack.readings.isEmpty {
             issues.append(CurriculumValidationIssue(scope: "Pack", message: "Pack contains zero readings."))
         }
 
         for entry in pack.readings {
             let tag = "Day \(entry.dayNumber)"
+            if !(1...999_999_999).contains(entry.dayNumber) ||
+                BJTScheduler.parseDateBJT(entry.dateBJT) == nil ||
+                URL(string: entry.sourceURL)?.host == nil ||
+                !entry.sourceURL.lowercased().hasPrefix("https://") ||
+                Set(entry.vocabulary.map { $0.word.lowercased() }).count != entry.vocabulary.count ||
+                Set(entry.quiz.map(\.id)).count != entry.quiz.count ||
+                entry.quiz.contains(where: { Set($0.options.map(\.key)) != ["A","B","C","D"] ||
+                    $0.options.count != 4 || !$0.options.map(\.key).contains($0.correctKey) }) {
+                issues.append(.init(scope: tag, message: "Check date, HTTPS source, unique words and A–D answer keys."))
+            }
             if entry.textBlocks.isEmpty || entry.textBlocks.allSatisfy({ $0.lines.isEmpty }) {
                 issues.append(CurriculumValidationIssue(scope: tag, message: "Passage textBlocks must contain verbatim lines."))
             }

@@ -127,6 +127,7 @@ public enum CurriculumHorizonPlanner {
     }
 
     public static func inspectHorizon(readings: [ReadingEntryDTO]) -> HorizonStatusSnapshot {
+        let readings = readings.scheduled
         let highestDay = readings.map(\.dayNumber).max() ?? 0
         let highestUnit = max(1, (highestDay - 1) / 7 + 1)
         let nextUnitNumber = (highestDay / 7) + 1

@@ -101,7 +101,7 @@ public enum CurriculumExpansionError: Error, LocalizedError, Sendable {
             let summary = issues.prefix(3).map { "\($0.scope): \($0.message)" }.joined(separator: " | ")
             return "Pack failed Daily Reading quality checks: \(summary)"
         case .missingEndpointOrKey:
-            return "Enter your Google Gemini API key in Settings -> Sustainable Library & Gemini AI first."
+            return "Enter a key for the selected provider in Settings first."
         case .networkFailure(let detail):
             return "Network request failed: \(detail)"
         }
@@ -158,6 +158,7 @@ public enum AICurriculumService {
         scholarMemory: ScholarMemoryProfile? = nil,
         adaptiveDigest: String? = nil
     ) -> String {
+        let existingReadings = existingReadings.scheduled
         let lastDay = existingReadings.map(\.dayNumber).max() ?? 0
         let startDay = lastDay + 1
         let endDay = startDay + 6
@@ -285,7 +286,23 @@ public enum AICurriculumService {
         )
 
         let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
-        return try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
+        let pack = try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
+        let last = existingReadings.scheduled.max { $0.dayNumber < $1.dayNumber }
+        let start = (last?.dayNumber ?? 0) + 1
+        let unit = (start - 1) / 7 + 1
+        let firstNote = (existingCraftNotes.map(\.noteNumber).max() ?? 0) + 1
+        let days = pack.readings.sorted { $0.dayNumber < $1.dayNumber }
+        guard days.count == 7, days.scheduled.count == 7,
+              days.enumerated().allSatisfy({ i, day in
+                  day.dayNumber == start + i && day.unitNumber == unit && !day.completed &&
+                  day.dateBJT == BJTScheduler.addingDays(i + 1, toDateBJT: last?.dateBJT ?? "2026-12-02", timezoneIdentifier: timezoneIdentifier)
+              }),
+              pack.craftNotes.map(\.noteNumber).sorted() == Array(firstNote..<(firstNote + 6)),
+              pack.weeklyCraftQuizzes.map(\.weekNumber) == [unit],
+              pack.monthlyExams.map(\.examNumber) == (unit % 4 == 0 ? [unit / 4] : []) else {
+            throw CurriculumExpansionError.invalidJSON("The generated unit has incomplete or misaligned days, notes or assessments. Nothing imported.")
+        }
+        return pack
     }
 
     /// Commissions a bespoke on-demand Special Edition Reading tailored to whatever mood, author,
@@ -303,9 +320,9 @@ public enum AICurriculumService {
             throw CurriculumExpansionError.missingEndpointOrKey
         }
 
-        let nextDayNumber = (existingReadings.map(\.dayNumber).max() ?? 0) + 1
+        let nextDayNumber = Int.random(in: 100_000...999_999_999)
         let todayBJT = BJTScheduler.dateStringBJT(from: Date(), timezoneIdentifier: timezoneIdentifier)
-        let unitNumber = max(1, ((nextDayNumber - 1) / 7) + 1)
+        let unitNumber = 0
         let prompt = """
         Commission ONE bespoke Special Edition Reading for Daily Reading as a single raw JSON object matching `ReadingEntryDTO` (no markdown fences, 100% crisp English).
 
@@ -355,7 +372,7 @@ public enum AICurriculumService {
 
         let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
         let data = Data(cleanedJSON.utf8)
-        let entry: ReadingEntryDTO
+        var entry: ReadingEntryDTO
         if let direct = try? JSONDecoder().decode(ReadingEntryDTO.self, from: data) {
             entry = direct
         } else if let wrapped = try? JSONDecoder().decode(SupplementalCurriculumPackDTO.self, from: data),
@@ -365,6 +382,11 @@ public enum AICurriculumService {
             throw CurriculumExpansionError.invalidJSON("AI response could not be decoded into a Special Edition ReadingEntryDTO.")
         }
 
+        entry.dayNumber = nextDayNumber
+        entry.unitNumber = unitNumber
+        entry.dateBJT = todayBJT
+        entry.unitTheme = "Special Edition · Reader Commission"
+        for i in entry.vocabulary.indices { entry.vocabulary[i].dayNumber = nextDayNumber }
         let issues = CurriculumValidator.validate(
             pack: SupplementalCurriculumPackDTO(
                 readings: [entry],

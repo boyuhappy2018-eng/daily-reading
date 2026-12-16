@@ -482,6 +482,45 @@ public enum GeminiSeminarEngine {
         """
     }
 
+    public static func relatedReadings(question: String, readings: [ReadingEntryDTO]) -> String {
+        let query = question.lowercased()
+        func rank(_ item: ReadingEntryDTO) -> Int {
+            ([item.author, item.workTitle] + item.vocabulary.map(\.word))
+                .filter { !$0.isEmpty && query.contains($0.lowercased()) }.count
+        }
+        let related = readings.filter(\.completed).sorted {
+            let a = rank($0), b = rank($1)
+            return a == b ? $0.dayNumber > $1.dayNumber : a > b
+        }.prefix(3)
+        return related.map { item in
+            let text = item.textBlocks.flatMap(\.lines).joined(separator: " ").prefix(400)
+            return "\nEarlier reading for comparison only — \(item.workTitle), \(item.author): \(text)"
+        }.joined()
+    }
+
+    public static func quoteChecks(_ answer: String, entry: ReadingEntryDTO) -> [String] {
+        func normalize(_ value: String) -> String {
+            value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        guard let pattern = try? NSRegularExpression(pattern: #"["“]([^"”]{8,})["”]"#) else { return [] }
+        let blocks = entry.textBlocks.map { normalize($0.lines.joined(separator: " ")) }
+        return pattern.matches(in: answer, range: NSRange(answer.startIndex..., in: answer)).prefix(8).compactMap { match in
+            guard let range = Range(match.range(at: 1), in: answer) else { return nil }
+            let quote = normalize(String(answer[range]))
+            let label = blocks.firstIndex(where: { $0.contains(quote) }).map { "Block \($0+1)" }
+                ?? (blocks.joined(separator: " ").contains(quote) ? "In passage" : "No exact match")
+            return "\(label) · “\(quote.prefix(80))”"
+        }
+    }
+
+    public static func handoff(entry: ReadingEntryDTO, question: String) -> String {
+        let text = entry.textBlocks.map { block in
+            (block.speaker.map { "\($0): " } ?? "") + block.lines.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+        let task = question.isEmpty ? "Help me close-read the central tension." : question
+        return "Act as my literature tutor. Use exact quotes, distinguish interpretation, and ask a follow-up.\n\(entry.workTitle) — \(entry.author)\n\n\(text)\n\n\(task)"
+    }
+
     public static func converse(
         config: AICompanionConfiguration,
         entry: ReadingEntryDTO,
@@ -501,10 +540,11 @@ public enum GeminiSeminarEngine {
             continuityDigest: continuityDigest,
             googleSearchEnabled: useSearch
         )
-        let turns = history + [SeminarDialogueTurn(role: .user, text: userMessage)]
+        let comparison = relatedReadings(question: userMessage, readings: recentReadings.filter { $0.dayNumber != entry.dayNumber })
+        let turns = Array(history.suffix(8)) + [SeminarDialogueTurn(role: .user, text: userMessage)]
         return try await GeminiClient.generateContent(
             config: config,
-            systemInstruction: system,
+            systemInstruction: system + comparison,
             turns: turns,
             useGoogleSearch: useSearch,
             temperature: 0.55

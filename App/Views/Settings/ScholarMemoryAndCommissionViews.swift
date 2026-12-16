@@ -38,7 +38,7 @@ public struct ScholarMemoryStudioView: View {
                                 .clipShape(Capsule())
                         }
 
-                        Text("Everything here — plus your past seminar chats, personal reflections, and quiz patterns — is stored locally and automatically injected into whichever AI model you choose (Gemini 4, Groq, or OpenAI).")
+                        Text("Passage mode omits your profile. Guided shares your profile and mistakes. Deep can also share recent reflections and questions. This setting applies to the tutor and course generation.")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -224,7 +224,7 @@ public struct NextUnitCuratorSheet: View {
                         Text("Curate Unit \(nextUnitNumber) Before Generating")
                             .font(LiteraryTypography.sectionHeadingFont(size: 20))
                             .foregroundStyle(palette.primaryInk)
-                        Text("Pick the thematic direction, intellectual rigor, and learning focus. Your Scholar Memory, missed quiz weak spots, and recent seminar discussions will shape every passage and question.")
+                        Text("Pick the thematic direction, intellectual rigor, and learning focus. Your tutor context setting controls which learning history is shared.")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)

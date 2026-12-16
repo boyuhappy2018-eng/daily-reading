@@ -309,7 +309,7 @@ public enum LearningAdaptiveContextBuilder {
 
         var sections: [String] = []
         if mistakes.isEmpty {
-            sections.append("- Missed Quiz Patterns: Zero missed questions so far (strong baseline accuracy; feel free to raise analytical nuance).")
+            sections.append("- Missed Quiz Patterns: No recorded mistakes. Check understanding before increasing difficulty.")
         } else {
             let summary = mistakes.prefix(5).map {
                 "[\($0.sourceTitle)] \($0.question.prompt.prefix(110)) (picked \($0.chosenKey), correct \($0.question.correctKey))"

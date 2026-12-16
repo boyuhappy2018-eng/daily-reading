@@ -108,14 +108,11 @@ public struct CurriculumExpansionView: View {
                 .disabled(!store.aiConfiguration.apiKey.isEmpty)
                 .onChange(of: store.aiConfiguration.provider) { _, newProvider in
                     if newProvider == .googleGemini {
-                        if store.aiConfiguration.endpointURL.isEmpty ||
-                            store.aiConfiguration.endpointURL.localizedCaseInsensitiveContains("openai") {
-                            store.aiConfiguration.endpointURL = AICompanionConfiguration.defaultGeminiBaseURL
-                        }
-                        if store.aiConfiguration.modelName.isEmpty ||
-                            store.aiConfiguration.modelName.localizedCaseInsensitiveContains("gpt") {
-                            store.aiConfiguration.modelName = AICompanionConfiguration.defaultGeminiModel
-                        }
+                        store.aiConfiguration.endpointURL = AICompanionConfiguration.defaultGeminiBaseURL
+                        store.aiConfiguration.modelName = AICompanionConfiguration.defaultGeminiModel
+                    } else {
+                        store.aiConfiguration.endpointURL = "https://api.openai.com/v1/chat/completions"
+                        store.aiConfiguration.modelName = "gpt-4.1-mini"
                     }
                 }
 
@@ -162,6 +159,7 @@ public struct CurriculumExpansionView: View {
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                     TextField("OpenAI-Compatible Endpoint URL (e.g. https://api.groq.com/openai/v1/chat/completions)", text: $bindableStore.aiConfiguration.endpointURL)
+                        .disabled(!store.aiConfiguration.apiKey.isEmpty)
                         .textFieldStyle(.roundedBorder)
                         .font(.caption)
 

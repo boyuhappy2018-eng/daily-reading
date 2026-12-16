@@ -150,3 +150,16 @@ public enum QuizGradingEngine {
         return "\(strengthsText) \(focusText)"
     }
 }
+
+public extension MCQQuestion {
+    // Stable Fisher–Yates order. Stored answers always use original keys.
+    func displayOptions(day: Int) -> [MCQOption] {
+        var seed = "\(day):\(id)".utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
+        var result = options
+        for i in result.indices.reversed() where i > 0 {
+            seed = seed &* 1664525 &+ 1013904223
+            result.swapAt(i, Int(seed >> 8) % (i + 1))
+        }
+        return result
+    }
+}

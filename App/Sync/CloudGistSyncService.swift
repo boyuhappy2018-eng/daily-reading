@@ -1,5 +1,39 @@
 import Foundation
 import Observation
+import Security
+
+enum ReadingSecrets {
+    private static func query(_ name: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: Bundle.main.bundleIdentifier ?? "DailyReading",
+         kSecAttrAccount as String: name]
+    }
+
+    static func read(_ name: String) -> String? {
+        var q = query(name)
+        q[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess,
+              let bytes = value as? Data else { return nil }
+        return String(data: bytes, encoding: .utf8)
+    }
+
+    static func save(_ secret: String, as name: String) -> Bool {
+        let q = query(name)
+        if secret.isEmpty {
+            let status = SecItemDelete(q as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        let attrs = [kSecValueData as String: Data(secret.utf8)]
+        let status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        var item = q
+        item[kSecValueData as String] = Data(secret.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+}
+
 import DailyReadingCore
 
 @MainActor
@@ -9,7 +43,9 @@ public final class CloudGistSyncService {
 
     public var githubToken: String {
         didSet {
-            UserDefaults.standard.set(githubToken, forKey: tokenDefaultsKey)
+            if ReadingSecrets.save(githubToken, as: tokenDefaultsKey) {
+                UserDefaults.standard.removeObject(forKey: tokenDefaultsKey)
+            } else { statusMessage = "Keychain unavailable. Token change is temporary." }
         }
     }
 
@@ -39,7 +75,12 @@ public final class CloudGistSyncService {
     }
 
     private init() {
-        self.githubToken = UserDefaults.standard.string(forKey: tokenDefaultsKey) ?? ""
+        let legacy = UserDefaults.standard.string(forKey: tokenDefaultsKey)
+        let token = ReadingSecrets.read(tokenDefaultsKey) ?? legacy ?? ""
+        self.githubToken = token
+        if legacy != nil && ReadingSecrets.save(token, as: tokenDefaultsKey) {
+            UserDefaults.standard.removeObject(forKey: tokenDefaultsKey)
+        }
         self.gistId = UserDefaults.standard.string(forKey: gistIdDefaultsKey) ?? ""
         if isConfigured {
             self.statusMessage = "Auto Cloud Sync armed (syncs automatically on open & changes)."
@@ -162,18 +203,10 @@ public final class CloudGistSyncService {
 
             // 2. Build local envelope & conflict-free merge
             let localEnvelope = store.buildSyncEnvelope()
-            let merged: DailyReadingSyncEnvelope
-            if let remoteEnvelope {
-                merged = DailyReadingSyncMerger.merge(
-                    local: localEnvelope,
-                    remote: remoteEnvelope,
-                    deviceLabel: localEnvelope.deviceLabel
-                )
-                store.applyMergedSyncEnvelope(merged)
-                self.lastSyncedDevice = remoteEnvelope.deviceLabel
-            } else {
-                merged = localEnvelope
-            }
+            try DailyReadingSyncCoder.validate(remoteEnvelope, against: localEnvelope)
+            let merged = DailyReadingSyncMerger.merge(local: localEnvelope, remote: remoteEnvelope, deviceLabel: localEnvelope.deviceLabel)
+            guard store.applyMergedSyncEnvelope(merged) else { throw CocoaError(.fileWriteUnknown) }
+            self.lastSyncedDevice = remoteEnvelope.deviceLabel
 
             // 3. Push merged state back to private Gist
             try await pushEnvelope(merged, gistId: cleanGistId, token: cleanToken)
@@ -188,8 +221,8 @@ public final class CloudGistSyncService {
         }
     }
 
-    private func fetchRemoteEnvelope(gistId: String, token: String) async throws -> DailyReadingSyncEnvelope? {
-        guard let url = URL(string: "https://api.github.com/gists/\(gistId)") else { return nil }
+    private func fetchRemoteEnvelope(gistId: String, token: String) async throws -> DailyReadingSyncEnvelope {
+        guard let url = URL(string: "https://api.github.com/gists/\(gistId)") else { throw CocoaError(.fileReadCorruptFile) }
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
         req.timeoutInterval = 25
@@ -207,25 +240,26 @@ public final class CloudGistSyncService {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let files = root["files"] as? [String: Any],
               let fileObj = files[syncFilename] as? [String: Any] else {
-            return nil
+            throw CocoaError(.fileReadCorruptFile)
         }
 
         let contentString: String
         if let truncated = fileObj["truncated"] as? Bool, truncated,
            let rawURLStr = fileObj["raw_url"] as? String,
-           let rawURL = URL(string: rawURLStr) {
+           let rawURL = URL(string: rawURLStr), rawURL.scheme == "https", rawURL.host == "gist.githubusercontent.com" {
             var rawReq = URLRequest(url: rawURL)
             rawReq.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            let (rawData, _) = try await URLSession.shared.data(for: rawReq)
+            let (rawData, rawResponse) = try await URLSession.shared.data(for: rawReq)
+            guard (rawResponse as? HTTPURLResponse)?.statusCode == 200 else { throw CocoaError(.fileReadCorruptFile) }
             contentString = String(decoding: rawData, as: UTF8.self)
-        } else if let direct = fileObj["content"] as? String {
+        } else if fileObj["truncated"] as? Bool != true, let direct = fileObj["content"] as? String {
             contentString = direct
         } else {
-            return nil
+            throw CocoaError(.fileReadCorruptFile)
         }
 
-        guard let payloadData = contentString.data(using: .utf8) else { return nil }
-        return try? DailyReadingSyncCoder.makeDecoder().decode(DailyReadingSyncEnvelope.self, from: payloadData)
+        guard let payloadData = contentString.data(using: .utf8) else { throw CocoaError(.fileReadCorruptFile) }
+        return try DailyReadingSyncCoder.makeDecoder().decode(DailyReadingSyncEnvelope.self, from: payloadData)
     }
 
     private func pushEnvelope(_ envelope: DailyReadingSyncEnvelope, gistId: String, token: String) async throws {
