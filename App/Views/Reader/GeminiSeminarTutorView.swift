@@ -174,7 +174,7 @@ public struct GeminiSeminarTutorView: View {
                             .foregroundStyle(palette.mutedInk)
                     }
                     .buttonStyle(.plain)
-                    .help("Clear seminar thread for Day \(entry.dayNumber)")
+                    .help("Clear seminar thread for \(entry.studyLabel)")
                 }
             }
 
@@ -272,7 +272,7 @@ public struct GeminiSeminarTutorView: View {
     }
 
     private var emptyConversationPlaceholder: some View {
-        Text("Ask anything about \(entry.author)'s rhetoric, historical debates, phrasing nuances, or how Day \(entry.dayNumber) connects across earlier units.")
+        Text("Ask anything about \(entry.author)'s rhetoric, historical debates, phrasing nuances, or how \(entry.studyLabel) connects across earlier units.")
             .font(LiteraryTypography.uiFont(12, scale: scale))
             .foregroundStyle(palette.mutedInk)
             .fixedSize(horizontal: false, vertical: true)

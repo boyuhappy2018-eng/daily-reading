@@ -201,7 +201,7 @@ public struct LiteraryPassageView: View {
     private var metadataHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("DAY \(entry.dayNumber)")
+                Text(entry.studyLabel.uppercased())
                     .font(.caption.weight(.bold))
                     .tracking(1.2)
                     .padding(.horizontal, 10)

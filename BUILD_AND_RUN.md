@@ -10,6 +10,14 @@
 
 ---
 
+## Folio upgrade and compatibility
+
+- Export a JSON backup before switching clients. The Folio app reads old backups and writes version 2 with per-item edit times. Upgrade both ends before resuming sync. Older builds can discard edit history. Use separate copies of the backup to try a branch alongside the published version.
+- Mac Wi-Fi sharing starts off. Turn it on only on a trusted network and scan a new direct pairing code after restarting it. Local HTTP is unencrypted. The HTTPS page uses a separate Gist token, entered on each browser session. Gists are unlisted, readable by anyone with the URL. Keep sensitive notes local.
+- Use **Passage** to omit stored memories, **Guided** for earlier readings, selected profile data, mistakes and recent turns, or **Deep** to include prior writing. Saved chats can sync in every mode. Copy for ChatGPT only includes the current passage and question. Paste it into ChatGPT manually. Direct OpenAI API calls require separate billing.
+- Generated texts and attributions need review. Open the source in the preview before adding a unit or special reading. Quote checks match wording against the in-app passage and cannot certify an edition or an interpretation.
+- Run `python3 scripts/build_pwa.py` to rebuild the web app. Run `python3 scripts/test_folio_web.py` with Playwright and Chromium to check the browser flows using local fixtures. The standalone legacy HTML demo is separate from the installed web app in `docs/`.
+
 ## 1. Zero-Coding Way: Download Pre-Built macOS `.dmg`
 
 1. Open the GitHub Releases page in Safari or Chrome:
@@ -34,7 +42,7 @@
 ## 3. Command-Line Verification (All 3 Apple Platforms)
 
 ```bash
-# 1. Pure-Swift Core Domain, Month 1 & Sustainability Test Suite (20 tests)
+# 1. Pure-Swift Core Domain, Month 1 & Sustainability Test Suite
 swift test --package-path Packages/DailyReadingCore
 
 # 2. macOS 14+ Target

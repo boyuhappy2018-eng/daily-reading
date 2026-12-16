@@ -741,7 +741,7 @@ public final class CurriculumStore {
         scholarMemory.updatedAt = Date()
     }
 
-    public func generateNextUnitWithAI(choices: UnitGenerationChoices? = nil) async {
+    public func generateNextUnitWithAI(choices: UnitGenerationChoices? = nil) async -> SupplementalCurriculumPackDTO? {
         isExpandingCurriculum = true
         defer { isExpandingCurriculum = false }
         do {
@@ -754,9 +754,10 @@ public final class CurriculumStore {
                 scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 adaptiveDigest: adaptivePerformanceDigest
             )
-            _ = importCurriculumPack(pack)
+            return pack
         } catch {
             expansionStatusMessage = error.localizedDescription
+            return nil
         }
     }
 
@@ -776,13 +777,20 @@ public final class CurriculumStore {
             guard !readings.contains(where: { $0.dayNumber == entry.dayNumber }) else {
                 throw CurriculumExpansionError.invalidJSON("Reading ID already in use. Retry the commission.")
             }
-            guard persistReadingDTO(entry) else { throw CocoaError(.fileWriteUnknown) }
-            expansionStatusMessage = "Commissioned Special Edition Day \(entry.dayNumber): \(entry.author) — \(entry.workTitle)."
             return entry
         } catch {
             expansionStatusMessage = error.localizedDescription
             return nil
         }
+    }
+
+    public func acceptGenerated(_ pack: SupplementalCurriculumPackDTO) -> Bool {
+        guard Set(pack.readings.map(\.dayNumber)).isDisjoint(with: readings.map(\.dayNumber)) else {
+            expansionStatusMessage = "The library changed while reviewing. Existing entries kept."
+            return false
+        }
+        _ = importCurriculumPack(pack)
+        return Set(pack.readings.map(\.dayNumber)).isSubset(of: readings.map(\.dayNumber))
     }
 
     // MARK: - Gemini Socratic Seminar & Grounded Feedback
@@ -839,6 +847,7 @@ public final class CurriculumStore {
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"] else { return }
             failedSeminarMessageByDay[dayNumber] = trimmed
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
@@ -851,7 +860,11 @@ public final class CurriculumStore {
             return
         }
 
-        savePersonalReflection(dayNumber: dayNumber, reflection: trimmed)
+        guard isCritiquingReflectionByDay[dayNumber] != true,
+              savePersonalReflection(dayNumber: dayNumber, reflection: trimmed) else { return }
+        let startedReset = lastResetAtISO
+        let startedClear = edits["clear:\(dayNumber)"]
+        let startedReflection = edits["reflection:\(dayNumber)"]
         tutorErrorByDay[dayNumber] = nil
         isCritiquingReflectionByDay[dayNumber] = true
         defer { isCritiquingReflectionByDay[dayNumber] = false }
@@ -866,8 +879,11 @@ public final class CurriculumStore {
                 scholarMemory: tutorMode == "Passage" ? nil : scholarMemory,
                 continuityDigest: adaptivePerformanceDigest
             )
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"],
+                  startedReflection == edits["reflection:\(dayNumber)"] else { return }
             reflectionCritiqueByDay[dayNumber] = response
         } catch {
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"] else { return }
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
     }
@@ -877,9 +893,11 @@ public final class CurriculumStore {
             return
         }
 
-        let priorHistory = seminarHistoryByDay[dayNumber] ?? []
+        guard isTutorThinkingByDay[dayNumber] != true else { return }
         let userPromptSummary = "Break down Quiz Question: \"\(question.prompt)\""
-        seminarHistoryByDay[dayNumber] = priorHistory + [SeminarDialogueTurn(role: .user, text: userPromptSummary)]
+        let userTurn = SeminarDialogueTurn(role: .user, text: userPromptSummary)
+        let startedReset = lastResetAtISO
+        let startedClear = edits["clear:\(dayNumber)"]
         tutorErrorByDay[dayNumber] = nil
         failedSeminarMessageByDay[dayNumber] = nil
         isTutorThinkingByDay[dayNumber] = true
@@ -907,6 +925,7 @@ public final class CurriculumStore {
             current.append(assistantTurn)
             seminarHistoryByDay[dayNumber] = current
         } catch {
+            guard startedReset == lastResetAtISO, startedClear == edits["clear:\(dayNumber)"] else { return }
             tutorErrorByDay[dayNumber] = error.localizedDescription
         }
     }

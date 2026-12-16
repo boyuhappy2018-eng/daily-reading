@@ -239,7 +239,7 @@ public struct RootAdaptiveView: View {
                                 .font(LiteraryTypography.uiFont(12.5, scale: scale))
                                 .foregroundStyle(entry.completed ? palette.success : palette.secondaryInk)
                             VStack(alignment: .leading, spacing: LiteraryTypography.scaled(2, by: scale)) {
-                                Text("Day \(entry.dayNumber) · \(entry.author)")
+                                Text("\(entry.studyLabel) · \(entry.author)")
                                     .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
                                     .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
                                     .lineLimit(2)

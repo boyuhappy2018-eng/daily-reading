@@ -147,7 +147,7 @@ public struct ReadingDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle(isFocusMode ? "" : "Day \(entry.dayNumber) · \(entry.author)")
+        .navigationTitle(isFocusMode ? "" : "\(entry.studyLabel) · \(entry.author)")
         .inlineNavigationBarIfIOS()
         #if os(macOS)
         .toolbar(isFocusMode ? .hidden : .visible, for: .windowToolbar)

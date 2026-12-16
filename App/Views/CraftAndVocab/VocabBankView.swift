@@ -18,6 +18,10 @@ public struct VocabBankView: View {
         ThemePalette.resolve(for: store.preferences.theme)
     }
 
+    private func dayLabel(_ day: Int) -> String {
+        store.readings.first { $0.dayNumber == day }?.studyLabel ?? "Day \(day)"
+    }
+
     private var filteredItems: [EnrichedVocabItem] {
         VocabReviewEngine.filterVocabulary(
             items: store.flattenedVocabulary,
@@ -74,7 +78,7 @@ public struct VocabBankView: View {
             let current = filteredItems[safeIndex]
 
             VStack(spacing: 16) {
-                Text("Card \(safeIndex + 1) of \(filteredItems.count) · Day \(current.dayNumber) (\(current.author))")
+                Text("Card \(safeIndex + 1) of \(filteredItems.count) · \(dayLabel(current.dayNumber)) (\(current.author))")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.secondaryInk)
 
@@ -147,7 +151,7 @@ public struct VocabBankView: View {
                                 .font(.caption.italic())
                                 .foregroundStyle(palette.accent)
                             Spacer()
-                            Text("Day \(item.dayNumber) · \(item.author)")
+                            Text("\(dayLabel(item.dayNumber)) · \(item.author)")
                                 .font(.caption2)
                                 .foregroundStyle(palette.mutedInk)
                         }

@@ -538,20 +538,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     // --- Date & BJT Helpers ---
     function nowBJT() {
-      const now = new Date();
-      const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-      return new Date(utc + 8 * 3600000);
+      return new Date(Date.now() + 8 * 3600000);
     }
-    function todayBJTString() {
-      const d = nowBJT();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    }
+    function todayBJTString() { return nowBJT().toISOString().slice(0,10); }
     function isCraftUnlockedToday() {
       const d = nowBJT();
-      return (d.getHours() > 22) || (d.getHours() === 22 && d.getMinutes() >= 30);
+      const prefs = state.envelope.preferences;
+      return d.getUTCHours()*60+d.getUTCMinutes() >= (prefs.eveningCraftHour ?? 22)*60 + (prefs.eveningCraftMinute ?? 30);
+    }
+    function labelFor(entry) {
+      return entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'Day '+entry.dayNumber;
+    }
+    function visibleNote(note, unlocked) {
+      return note.readCompleted || state.envelope.preferences.hideFutureSpoilers===false ||
+        ((!note.linkedReadingDay || unlocked.has(note.linkedReadingDay)) &&
+          (note.dateBJT<todayBJTString() || (note.dateBJT===todayBJTString() && isCraftUnlockedToday())));
     }
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -963,7 +964,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           if (showFeedback) showToast('Offline — saved safely on device');
         }
       } catch (err) {
-        updateSyncBadge('', 'Offline');
         updateSyncBadge('', 'Paused');
         if (showFeedback) showToast(err.message || 'Sync paused');
       } finally {
@@ -1543,7 +1543,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       entry.userAnswers = { ...answers };
       entry.score = score;
       persistLocal(true);
-      showToast(`Day ${dayNumber} completed · Score ${score}/${entry.quiz.length}`);
+      showToast(`${labelFor(entry)} completed · Score ${score}/${entry.quiz.length}`);
       render();
     }
     function toggleVocabMastered(dayNumber, word) {
@@ -1615,8 +1615,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const visible = getVisibleReadings();
       const regular=visible.filter(r=>!r.unitTheme.startsWith('Special Edition'));
       const active = regular.find(r=>!r.completed) || regular.at(-1) || visible[0];
-      const craftUnlocked = isCraftUnlockedToday() || state.envelope.preferences?.hideFutureSpoilers === false;
-      const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber) || state.envelope.craftNotes[0];
+      const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber);
+      const craftUnlocked = tonightNote && visibleNote(tonightNote, new Set(visible.map(r=>r.dayNumber)));
       const hasSyncConfigured = Boolean((state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
       const pairingPromptHTML = (!isStandaloneApp() && state.pairingShareURL)
         ? `<div class="card" style="border-color:var(--accent);background:var(--accent-soft);">
@@ -1665,7 +1665,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="strip">
             ${visible.map((r) => `
               <button class="day-chip ${r.dayNumber === active?.dayNumber ? 'active' : ''} ${r.completed ? 'done' : ''}" onclick="openDay(${r.dayNumber})">
-                <div style="font-weight:700;font-size:0.84rem;">Day ${r.dayNumber} ${r.completed ? '✓' : ''}</div>
+                <div style="font-weight:700;font-size:0.84rem;">${labelFor(r)} ${r.completed ? '✓' : ''}</div>
                 <div class="muted" style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">${escHTML(r.author)}</div>
               </button>
             `).join('')}
@@ -1725,7 +1725,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           ${subNav}
           <div class="card ${state.focusMode ? 'focus-borderless' : ''}">
             <div class="space-between" style="margin-bottom:8px;">
-              <span class="pill">DAY ${entry.dayNumber} · ${escHTML(entry.unitTheme)}</span>
+              <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
               ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen'}</button>` : ''}
             </div>
             <h1 style="font-size:1.65rem;">${escHTML(entry.workTitle)}</h1>
@@ -1795,7 +1795,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 </div>
               `;
             }).join('')}
-            ${!evaluated ? `<button class="btn primary" style="width:100%;" onclick="submitDailyQuiz(${entry.dayNumber})">Submit & Complete Day ${entry.dayNumber}</button>` : ''}
+            ${!evaluated ? `<button class="btn primary" style="width:100%;" onclick="submitDailyQuiz(${entry.dayNumber})">Submit & Complete ${labelFor(entry)}</button>` : ''}
           </div>
         `;
       }
@@ -1870,9 +1870,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
     function renderVocabAndCraft() {
       const allWords = [];
-      getVisibleReadings().forEach((r) => (r.vocabulary || []).forEach((v) => allWords.push({ ...v, dayNumber: r.dayNumber })));
+      const visible = getVisibleReadings();
+      const unlocked = new Set(visible.map(r=>r.dayNumber));
+      visible.forEach(r=>r.vocabulary.forEach(v=>allWords.push({...v,dayNumber:r.dayNumber,dayLabel:labelFor(r)})));
       const masteredCount = allWords.filter((w) => w.mastered).length;
-      const notes = (state.envelope.craftNotes || []).slice(0, getVisibleReadings().length);
+      const notes = state.envelope.craftNotes.filter(note=>visibleNote(note,unlocked));
+      const perPage=35;
+      const pages=Math.max(1,Math.ceil(allWords.length/perPage));
+      const page=Math.min(state.wordPage||0,pages-1);
 
       return `
         <div class="card">
@@ -1880,10 +1885,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <h3 style="margin:0;">Vocabulary Bank</h3>
             <span class="pill success">${masteredCount}/${allWords.length} Mastered</span>
           </div>
-          ${allWords.slice(0, 35).map((w) => `
+          ${pages>1 ? `<div class="space-between" style="margin:12px 0">
+            <button class="btn small" ${page===0?'disabled':''} onclick="state.wordPage=${page-1};render()">Previous</button>
+            <span class="sub">${page+1} / ${pages}</span>
+            <button class="btn small" ${page===pages-1?'disabled':''} onclick="state.wordPage=${page+1};render()">Next</button>
+          </div>` : ''}
+          ${allWords.slice(page*perPage, (page+1)*perPage).map((w) => `
             <div class="space-between" style="padding:9px 0;border-bottom:1px solid var(--border);">
               <div style="flex:1;">
-                <div><strong>${escHTML(w.word)}</strong> <span class="muted">Day ${w.dayNumber} · ${escHTML(w.partOfSpeech)}</span></div>
+                <div><strong>${escHTML(w.word)}</strong> <span class="muted">${w.dayLabel} · ${escHTML(w.partOfSpeech)}</span></div>
                 <div class="sub">${escHTML(w.definition)}</div>
               </div>
               <button class="btn small ${w.mastered ? 'primary' : ''}" data-word="${escHTML(w.word)}" onclick="toggleVocabMastered(${w.dayNumber}, this.dataset.word)">${w.mastered ? '✓' : '○'}</button>
@@ -1951,7 +1961,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       return `
         <div class="card">
           <h3>☁️ Auto Cross-Device Sync</h3>
-          <div class="sub" style="margin-bottom:10px;">Opens & changes sync automatically in the background. Paste your Mac Pairing Link once below or edit sync fields directly.</div>
+          <div class="sub" style="margin-bottom:10px;">Anyone with a secret Gist URL can read its contents, including notes and chats. Paste the pairing link and enter your token separately on HTTPS. Direct Wi-Fi sync uses trusted local HTTP.</div>
           <label class="muted">Quick Pair (Paste Mac Pairing Link or #pair=…)</label>
           <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
             <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#pair=...">
@@ -1959,8 +1969,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
           </div>
           <label class="muted">GitHub Gist token · this session only</label>
-          <input type="password" value="${escHTML(cfg.githubToken || '')}" onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
-          <label class="muted">Private Gist ID</label>
+          <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
+          <label class="muted">Secret Gist ID</label>
           <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 10px;">
           <label class="muted">Mac Home Wi-Fi URL (Fallback)</label>
           <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin:4px 0 12px;">
@@ -1996,7 +2006,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
           </select>
           <label class="muted">API Key</label>
-          <input type="password" value="${escHTML(ai.apiKey || '')}" onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
+          <input type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
           <label class="muted">Model Name</label>
           <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
           <label class="muted">Endpoint URL</label>

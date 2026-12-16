@@ -286,7 +286,7 @@ public enum AICurriculumService {
         )
 
         let cleanedJSON = extractOutermostJSONObject(stripMarkdownCodeFence(response.text))
-        let pack = try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
+        var pack = try decodeAndValidatePack(from: Data(cleanedJSON.utf8))
         let last = existingReadings.scheduled.max { $0.dayNumber < $1.dayNumber }
         let start = (last?.dayNumber ?? 0) + 1
         let unit = (start - 1) / 7 + 1
@@ -301,6 +301,21 @@ public enum AICurriculumService {
               pack.weeklyCraftQuizzes.map(\.weekNumber) == [unit],
               pack.monthlyExams.map(\.examNumber) == (unit % 4 == 0 ? [unit / 4] : []) else {
             throw CurriculumExpansionError.invalidJSON("The generated unit has incomplete or misaligned days, notes or assessments. Nothing imported.")
+        }
+        for i in pack.readings.indices { pack.readings[i].clearGeneratedProgress() }
+        for i in pack.craftNotes.indices { pack.craftNotes[i].readCompleted = false }
+        for i in pack.weeklyCraftQuizzes.indices {
+            pack.weeklyCraftQuizzes[i].status = .pending
+            pack.weeklyCraftQuizzes[i].score = nil
+            pack.weeklyCraftQuizzes[i].userAnswers = nil
+            pack.weeklyCraftQuizzes[i].notes = nil
+        }
+        for i in pack.monthlyExams.indices {
+            pack.monthlyExams[i].status = .pending
+            pack.monthlyExams[i].score = nil
+            pack.monthlyExams[i].userAnswers = nil
+            pack.monthlyExams[i].notes = nil
+            pack.monthlyExams[i].strengthsAndFocus = nil
         }
         return pack
     }
@@ -386,7 +401,7 @@ public enum AICurriculumService {
         entry.unitNumber = unitNumber
         entry.dateBJT = todayBJT
         entry.unitTheme = "Special Edition · Reader Commission"
-        for i in entry.vocabulary.indices { entry.vocabulary[i].dayNumber = nextDayNumber }
+        entry.clearGeneratedProgress()
         let issues = CurriculumValidator.validate(
             pack: SupplementalCurriculumPackDTO(
                 readings: [entry],
@@ -408,6 +423,9 @@ public enum AICurriculumService {
               let message = first["message"] as? [String: Any],
               let content = message["content"] as? String else {
             throw CurriculumExpansionError.invalidJSON("OpenAI-compatible response missing choices[0].message.content")
+        }
+        guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw CurriculumExpansionError.invalidJSON("Empty model reply. Please retry.")
         }
         return content
     }
@@ -439,5 +457,21 @@ public enum AICurriculumService {
             return trimmed
         }
         return String(trimmed[firstBrace...lastBrace])
+    }
+}
+
+private extension ReadingEntryDTO {
+    mutating func clearGeneratedProgress() {
+        completed = false
+        score = nil
+        userAnswers = nil
+        completedAtISO = nil
+        personalReflection = nil
+        for i in vocabulary.indices {
+            vocabulary[i].dayNumber = dayNumber
+            vocabulary[i].reviewCount = 0
+            vocabulary[i].mastered = false
+            vocabulary[i].nextReviewDateBJT = nil
+        }
     }
 }

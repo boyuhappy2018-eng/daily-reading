@@ -66,6 +66,23 @@ with sync_playwright() as pw:
     run("""async()=>{window.fetch=async()=>new Response('{}');await sendSeminarMessage(3)}""")
     assert page.input_value('#aiDraftInput')=='A second question'
     assert run('state.envelope.seminarHistoryByDay[3].length')==2
+    run("""()=>{
+      state.envelope.preferences.hideFutureSpoilers=false;
+      switchTab('vocab');
+    }""")
+    for i in range(3):
+        page.get_by_role('button',name='Next',exact=True).click()
+    assert page.locator('button[data-word]').count()==35
+    assert 'Day 28' in page.inner_text('body')
+    page.locator('button[data-word]').last.click()
+    assert run('state.envelope.readings.at(-1).vocabulary.at(-1).reviewCount')==1
+    assert run("""()=>{
+      const e=state.envelope.readings[2];
+      state.envelope.readings[0].personalReflection='REFLECTION_FIXTURE';
+      const basic=studyPrompt(e,'Why?','passage'), guided=studyPrompt(e,'Why?','guided'), deep=studyPrompt(e,'Why?','deep');
+      return !basic.includes('PRIVATE_SENTINEL') && guided.includes('PRIVATE_SENTINEL') &&
+        !guided.includes('REFLECTION_FIXTURE') && deep.includes('REFLECTION_FIXTURE');
+    }""")
     assert not errors,errors
     browser.close()
     print('Passed browser checks for drafts, sync, quiz, selected text, privacy, sources and failure recovery.')
