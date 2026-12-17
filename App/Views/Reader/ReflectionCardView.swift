@@ -112,7 +112,11 @@ public struct OpenQuestionReflectionCardView: View {
     public let store: CurriculumStore
 
     @State private var isExpanded: Bool = false
-    @State private var draftReflection: String = ""
+    private var draftKey: String { store.reflectionDraftPrefix + String(entry.dayNumber) }
+    private var draftReflection: String {
+        (store.syncMode == .inMemoryTesting ? nil : UserDefaults.standard.string(forKey: draftKey)) ?? entry.personalReflection ?? ""
+    }
+    @State private var typed: String = ""
     @State private var savedConfirmation: Bool = false
 
     public init(entry: ReadingEntryDTO, store: CurriculumStore) {
@@ -152,7 +156,11 @@ public struct OpenQuestionReflectionCardView: View {
 
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 10) {
-                    TextEditor(text: $draftReflection)
+                    TextEditor(text: Binding(get: { typed }, set: { text in
+                        typed = text
+                        savedConfirmation = false
+                        if store.syncMode != .inMemoryTesting { UserDefaults.standard.set(text, forKey: draftKey) }
+                    }))
                         .font(LiteraryTypography.uiFont(12.5, scale: scale))
                         .frame(minHeight: LiteraryTypography.scaled(84, by: scale))
                         .padding(8)
@@ -171,7 +179,7 @@ public struct OpenQuestionReflectionCardView: View {
                             Task {
                                 await store.requestReflectionCritique(
                                     dayNumber: entry.dayNumber,
-                                    reflectionText: draftReflection
+                                    reflectionText: typed
                                 )
                             }
                         } label: {
@@ -179,20 +187,21 @@ public struct OpenQuestionReflectionCardView: View {
                                 ProgressView()
                                     .controlSize(.small)
                             } else {
-                                Label("Ask Gemini Feedback", systemImage: "sparkles")
+                                Label("Ask for feedback", systemImage: "sparkles")
                                     .font(LiteraryTypography.uiFont(12, weight: .medium, scale: scale))
                             }
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .disabled(
-                            draftReflection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                             (store.isCritiquingReflectionByDay[entry.dayNumber] ?? false)
                         )
                         .accessibilityIdentifier("ask_gemini_reflection_button")
 
                         Button("Save Note") {
-                            store.savePersonalReflection(dayNumber: entry.dayNumber, reflection: draftReflection)
+                            guard store.savePersonalReflection(dayNumber: entry.dayNumber, reflection: typed) else { return }
+                            if store.syncMode != .inMemoryTesting { UserDefaults.standard.removeObject(forKey: draftKey) }
                             savedConfirmation = true
                         }
                         .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
@@ -204,7 +213,7 @@ public struct OpenQuestionReflectionCardView: View {
                     if let critique = store.reflectionCritiqueByDay[entry.dayNumber] {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 8) {
-                                Label("Gemini Seminar Critique", systemImage: "sparkles")
+                                Label("Seminar Critique", systemImage: "sparkles")
                                     .font(LiteraryTypography.uiFont(12, weight: .bold, scale: scale))
                                     .foregroundStyle(palette.accent)
                                 Spacer()
@@ -257,13 +266,13 @@ public struct OpenQuestionReflectionCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .literaryCard(palette: palette)
         .onAppear {
-            draftReflection = entry.personalReflection ?? ""
-            isExpanded = !(entry.personalReflection ?? "").isEmpty
+            typed = draftReflection
+            isExpanded = !typed.isEmpty
         }
-        .onChange(of: entry.dayNumber) { _, _ in
-            draftReflection = entry.personalReflection ?? ""
+        .onChange(of: draftKey) { _, _ in
+            typed = draftReflection
             savedConfirmation = false
-            isExpanded = !(entry.personalReflection ?? "").isEmpty
+            isExpanded = !typed.isEmpty
         }
         .accessibilityIdentifier("open_question_card")
     }

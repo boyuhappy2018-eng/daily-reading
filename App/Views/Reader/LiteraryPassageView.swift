@@ -7,6 +7,7 @@ public struct LiteraryPassageView: View {
     public var isFocusMode: Bool
     public var useTwoColumnSpread: Bool
 
+    @State private var seminarLine: String?
     @State private var narration = PassageNarrationService.shared
     @State private var availableReadingWidth: CGFloat = 1000
 
@@ -69,6 +70,16 @@ public struct LiteraryPassageView: View {
             }
 
             verbatimPassageCard
+                .sheet(isPresented: Binding(get: { seminarLine != nil }, set: { if !$0 { seminarLine = nil } })) {
+                    NavigationStack {
+                        ScrollView {
+                            GeminiSeminarTutorView(entry: entry, store: store, initialQuestion: "How does this wording shape the passage? “" + (seminarLine ?? "") + "”")
+                                .padding()
+                        }
+                        .toolbar { Button("Done") { seminarLine = nil } }
+                    }
+                    .frame(minWidth: 300, minHeight: 380)
+                }
 
             if !isFocusMode, let surrounding = entry.surroundingSummary, !surrounding.isEmpty {
                 surroundingSummaryCard(surrounding)
@@ -190,7 +201,7 @@ public struct LiteraryPassageView: View {
     private var metadataHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("DAY \(entry.dayNumber)")
+                Text(entry.studyLabel.uppercased())
                     .font(.caption.weight(.bold))
                     .tracking(1.2)
                     .padding(.horizontal, 10)
@@ -483,6 +494,9 @@ public struct LiteraryPassageView: View {
                                     .padding(.leading, line.indentPoints)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .textSelection(.enabled)
+                                    .contextMenu {
+                                        Button("Ask about this line") { seminarLine = line.text }
+                                    }
                             }
                         }
                     }

@@ -38,7 +38,7 @@ public struct ScholarMemoryStudioView: View {
                                 .clipShape(Capsule())
                         }
 
-                        Text("Everything here — plus your past seminar chats, personal reflections, and quiz patterns — is stored locally and automatically injected into whichever AI model you choose (Gemini 4, Groq, or OpenAI).")
+                        Text("Passage mode omits your profile. Guided shares your profile and mistakes. Deep can also share recent reflections and questions. This setting applies to the tutor and course generation.")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -201,6 +201,7 @@ public struct NextUnitCuratorSheet: View {
     public let store: CurriculumStore
     @Environment(\.dismiss) private var dismiss
 
+    @State private var preview: GeneratedPreview?
     @State private var choices = UnitGenerationChoices()
     @State private var themeOptions: [String] = []
 
@@ -224,7 +225,7 @@ public struct NextUnitCuratorSheet: View {
                         Text("Curate Unit \(nextUnitNumber) Before Generating")
                             .font(LiteraryTypography.sectionHeadingFont(size: 20))
                             .foregroundStyle(palette.primaryInk)
-                        Text("Pick the thematic direction, intellectual rigor, and learning focus. Your Scholar Memory, missed quiz weak spots, and recent seminar discussions will shape every passage and question.")
+                        Text("Pick the thematic direction, intellectual rigor, and learning focus. Your tutor context setting controls which learning history is shared.")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -292,14 +293,19 @@ public struct NextUnitCuratorSheet: View {
                     .padding(14)
                     .literaryCard(palette: palette)
 
+                    if let message = store.expansionStatusMessage, !store.isExpandingCurriculum {
+                        Text(message).font(.caption).foregroundStyle(palette.secondaryInk)
+                    }
                     HStack {
                         Button("Cancel") { dismiss() }
                             .buttonStyle(.bordered)
                         Spacer()
                         Button {
                             Task {
-                                await store.generateNextUnitWithAI(choices: choices)
-                                dismiss()
+                                if let pack = await store.generateNextUnitWithAI(choices: choices) {
+                                    preview = GeneratedPreview(pack: pack)
+                                }
+
                             }
                         } label: {
                             if store.isExpandingCurriculum {
@@ -318,6 +324,9 @@ public struct NextUnitCuratorSheet: View {
                 .padding(20)
             }
             .background(palette.canvasBackground.ignoresSafeArea())
+            .sheet(item: $preview) { draft in
+                GeneratedReview(draft: draft, store: store) { dismiss() }
+            }
             .navigationTitle("Unit \(nextUnitNumber) Choices")
             .onAppear {
                 let opts = AICurriculumService.suggestedThemeChoices(forUnit: nextUnitNumber)
@@ -341,6 +350,7 @@ public struct SpecialEditionCommissionSheet: View {
     public let onReadingCreated: ((Int) -> Void)?
     @Environment(\.dismiss) private var dismiss
 
+    @State private var preview: GeneratedPreview?
     @State private var request = SpecialEditionRequest()
     @State private var localError: String? = nil
 
@@ -370,7 +380,7 @@ public struct SpecialEditionCommissionSheet: View {
                         Label("Commission a Special Edition Reading", systemImage: "wand.and.stars")
                             .font(LiteraryTypography.sectionHeadingFont(size: 20))
                             .foregroundStyle(palette.primaryInk)
-                        Text("In the mood for something specific tonight? Describe any theme, mood, author, or intellectual question and your AI curator will assemble a verified bonus reading with vocabulary, context, and 3 MCQs.")
+                        Text("In the mood for something specific tonight? Describe any theme, mood, author, or intellectual question and your AI curator will assemble a draft bonus reading with vocabulary, context, and 3 MCQs.")
                             .font(.caption)
                             .foregroundStyle(palette.secondaryInk)
                             .fixedSize(horizontal: false, vertical: true)
@@ -436,8 +446,9 @@ public struct SpecialEditionCommissionSheet: View {
                             localError = nil
                             Task {
                                 if let created = await store.commissionSpecialEdition(request: request) {
-                                    onReadingCreated?(created.dayNumber)
-                                    dismiss()
+                                    preview = GeneratedPreview(pack: SupplementalCurriculumPackDTO(
+                                        readings: [created], craftNotes: [], weeklyCraftQuizzes: [], monthlyExams: []
+                                    ))
                                 } else {
                                     localError = store.expansionStatusMessage
                                 }
@@ -462,10 +473,73 @@ public struct SpecialEditionCommissionSheet: View {
                 .padding(20)
             }
             .background(palette.canvasBackground.ignoresSafeArea())
+            .sheet(item: $preview) { draft in
+                GeneratedReview(draft: draft, store: store) {
+                    if let entry = draft.pack.readings.first { onReadingCreated?(entry.dayNumber) }
+                    dismiss()
+                }
+            }
             .navigationTitle("Special Edition")
         }
         #if os(macOS)
         .frame(minWidth: 540, minHeight: 500)
         #endif
+    }
+}
+
+private struct GeneratedPreview: Identifiable {
+    let id = UUID()
+    let pack: SupplementalCurriculumPackDTO
+}
+
+private struct GeneratedReview: View {
+    let draft: GeneratedPreview
+    let store: CurriculumStore
+    let onAccepted: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text("Check the wording against each linked edition. Structural checks cannot confirm that a quotation is authentic.")
+                    .font(.callout)
+                ForEach(draft.pack.readings.sorted { $0.dayNumber < $1.dayNumber }) { entry in
+                    DisclosureGroup {
+                        if let source = URL(string: entry.sourceURL) {
+                            Link(entry.sourceLabel, destination: source)
+                        }
+                        Text(entry.textBlocks.map { block in
+                            (block.speaker.map { $0 + "\n" } ?? "") + block.lines.joined(separator: "\n")
+                        }.joined(separator: "\n\n"))
+                        .font(.system(.body, design: .serif))
+                        .textSelection(.enabled)
+                        Text(entry.openQuestion).italic()
+                        Text(entry.vocabulary.map(\.word).joined(separator: " · ")).font(.caption)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(entry.workTitle).font(.headline)
+                            Text("\(entry.studyLabel) · \(entry.author) · \(entry.dateBJT)").font(.caption)
+                        }
+                    }
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle("Review generated readings")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Discard") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add to library") {
+                        if store.acceptGenerated(draft.pack) {
+                            dismiss()
+                            onAccepted()
+                        } else {
+                            error = store.expansionStatusMessage ?? "Could not save this draft."
+                        }
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 300, minHeight: 400)
     }
 }

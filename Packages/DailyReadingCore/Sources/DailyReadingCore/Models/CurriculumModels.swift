@@ -156,6 +156,8 @@ public struct UnitSynthesisDTO: Codable, Hashable, Sendable {
 
 public struct ReadingEntryDTO: Codable, Hashable, Sendable, Identifiable {
     public var id: Int { dayNumber }
+    public var isSpecialEdition: Bool { unitTheme.hasPrefix("Special Edition") }
+    public var studyLabel: String { isSpecialEdition ? "Special Edition" : "Day \(dayNumber)" }
     public var dayNumber: Int
     public var dateBJT: String
     public var unitNumber: Int

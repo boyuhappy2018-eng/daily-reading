@@ -122,10 +122,10 @@ public struct LibraryBrowserView: View {
     private func readingRowCard(_ entry: ReadingEntryDTO) -> some View {
         HStack(alignment: .center, spacing: 14) {
             VStack(spacing: 2) {
-                Text("DAY")
+                Text(entry.isSpecialEdition ? "EXTRA" : "DAY")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(palette.mutedInk)
-                Text("\(entry.dayNumber)")
+                Text(entry.isSpecialEdition ? "✦" : "\(entry.dayNumber)")
                     .font(.title3.weight(.bold).monospacedDigit())
                     .foregroundStyle(palette.accent)
             }

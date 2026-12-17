@@ -55,6 +55,7 @@ public final class LanSyncServer {
         "http://\(localIPAddress):\(activePort)"
     }
 
+    private var sessionToken = ""
     private weak var attachedStore: CurriculumStore?
 
     #if os(macOS)
@@ -69,12 +70,14 @@ public final class LanSyncServer {
         #if os(macOS)
         self.localIPAddress = Self.detectLocalWiFiIPv4() ?? "127.0.0.1"
         if isRunning { return }
+        sessionToken = UUID().uuidString
         startListener(startingPort: 8765)
         #endif
     }
 
     public func stop() {
         #if os(macOS)
+        sessionToken = ""
         listener?.cancel()
         listener = nil
         isRunning = false
@@ -100,15 +103,13 @@ public final class LanSyncServer {
         let deviceName = "DailyReading"
         #endif
 
-        let tokenClean = cloudService.githubToken.trimmingCharacters(in: .whitespacesAndNewlines)
         let gistClean = cloudService.gistId.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let payload = DailyReadingPairingPayload(
-            gistId: gistClean.isEmpty ? nil : gistClean,
-            githubToken: tokenClean.isEmpty ? nil : tokenClean,
-            lanURL: isRunning ? baseURLString : nil,
+        var payload = DailyReadingPairingPayload(
+            gistId: preferPublicPWA && !gistClean.isEmpty ? gistClean : nil,
+            lanURL: !preferPublicPWA && isRunning ? baseURLString : nil,
             deviceName: deviceName
         )
+        if !preferPublicPWA && isRunning { payload.lanToken = sessionToken }
 
         let base = preferPublicPWA
             ? publicPWABaseURL
@@ -135,7 +136,7 @@ public final class LanSyncServer {
             let newListener = try NWListener(using: params, on: nwPort)
             newListener.stateUpdateHandler = { [weak self] state in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
+                    guard let self, self.listener === newListener, !self.sessionToken.isEmpty else { return }
                     switch state {
                     case .ready:
                         self.activePort = startingPort
@@ -181,6 +182,7 @@ public final class LanSyncServer {
                 let bodyStart = separatorRange.upperBound
                 let headerText = String(decoding: headerData, as: UTF8.self)
                 let contentLength = Self.extractContentLength(from: headerText)
+                guard (0...12_000_000).contains(contentLength) else { connection.cancel(); return }
                 let currentBodyLength = buffer.count - bodyStart
 
                 if currentBodyLength >= contentLength || isComplete || error != nil {
@@ -235,18 +237,26 @@ public final class LanSyncServer {
         }
 
         if method == "POST" && path == "/api/sync" {
+            guard isRunning, !sessionToken.isEmpty,
+                  headerText.components(separatedBy: "\r\n").contains(where: {
+                      $0.lowercased().hasPrefix("authorization:") &&
+                      $0.dropFirst("authorization:".count).trimmingCharacters(in: .whitespaces) == "Bearer \(sessionToken)"
+                  }) else {
+                return makeHTTPResponse(status: "401 Unauthorized", contentType: "text/plain", body: Data())
+            }
             guard let store = attachedStore else {
                 return makeHTTPResponse(status: "503 Service Unavailable", contentType: "application/json", body: Data("{\"error\":\"Store not ready\"}".utf8))
             }
             do {
                 let incoming = try DailyReadingSyncCoder.makeDecoder().decode(DailyReadingSyncEnvelope.self, from: bodyData)
                 let local = store.buildSyncEnvelope()
+                try DailyReadingSyncCoder.validate(incoming, against: local)
                 let merged = DailyReadingSyncMerger.merge(
                     local: local,
                     remote: incoming,
                     deviceLabel: local.deviceLabel
                 )
-                store.applyMergedSyncEnvelope(merged)
+                guard store.applyMergedSyncEnvelope(merged) else { throw CocoaError(.fileWriteUnknown) }
                 let formatter = DateFormatter()
                 formatter.dateFormat = "HH:mm:ss"
                 self.lastLanSyncMessage = "Wi-Fi synced with \(incoming.deviceLabel) at \(formatter.string(from: Date()))"
@@ -324,7 +334,7 @@ public final class LanSyncServer {
             "HTTP/1.1 \(status)",
             "Content-Type: \(contentType)",
             "Content-Length: \(body.count)",
-            "Access-Control-Allow-Origin: *",
+            "Access-Control-Allow-Origin: https://boyuhappy2018-eng.github.io",
             "Access-Control-Allow-Methods: GET, POST, OPTIONS",
             "Access-Control-Allow-Headers: Content-Type, Authorization",
             "Cache-Control: no-store",

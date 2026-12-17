@@ -14,10 +14,11 @@ import pathlib
 import plistlib
 import re
 import subprocess
+import shutil
 import xml.etree.ElementTree as ET
 from PIL import Image
 
-ROOT = pathlib.Path("/home/antigravity/DailyReading")
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def check_cloudkit_models() -> None:
@@ -87,7 +88,7 @@ def check_english_only_policy() -> None:
 
 
 def check_swift_ast_both_platforms() -> None:
-    swiftc = "/home/antigravity/.local/swift/usr/bin/swiftc"
+    swiftc = shutil.which("swiftc") or "swiftc"
     swift_files = [str(p) for p in sorted((ROOT / "App").rglob("*.swift"))] + [
         str(p) for p in sorted((ROOT / "Tests").rglob("*.swift"))
     ]

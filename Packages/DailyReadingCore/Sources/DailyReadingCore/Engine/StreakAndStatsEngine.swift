@@ -42,7 +42,7 @@ public enum StreakAndStatsEngine {
         craftNotes: [CraftNoteDTO],
         asOfDateBJT: String
     ) -> SummaryStatsDTO {
-        let sorted = readings.sorted { $0.dayNumber < $1.dayNumber }
+        let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
 
         // A day is assigned if its scheduled BJT date is on or before `asOfDateBJT`, or if the user already completed it ahead of schedule.
         let assignedReadings = sorted.filter { $0.dateBJT <= asOfDateBJT || $0.completed }
@@ -79,7 +79,7 @@ public enum StreakAndStatsEngine {
         readings: [ReadingEntryDTO],
         asOfDateBJT: String
     ) -> (current: Int, longest: Int) {
-        let sorted = readings.sorted { $0.dateBJT < $1.dateBJT }
+        let sorted = readings.scheduled.sorted { $0.dateBJT < $1.dateBJT }
         guard !sorted.isEmpty else { return (0, 0) }
 
         var longest = 0
@@ -110,7 +110,7 @@ public enum StreakAndStatsEngine {
         }
 
         // Current active streak: count backward from `asOfDateBJT` (if today isn't completed yet, a streak completed yesterday is still alive until midnight BJT!)
-        let byDate = Dictionary(uniqueKeysWithValues: sorted.map { ($0.dateBJT, $0) })
+        let byDate = Dictionary(sorted.map { ($0.dateBJT, $0) }, uniquingKeysWith: { $0.completed ? $0 : $1 })
         var current = 0
 
         // Include any ahead-of-schedule contiguous completions starting tomorrow? No, anchor at today/yesterday BJT, plus if today is completed, count contiguous completed days!
@@ -147,7 +147,7 @@ public enum StreakAndStatsEngine {
         asOfDateBJT: String,
         windowDays: Int = 28
     ) -> [StreakHeatmapDay] {
-        let byDate = Dictionary(uniqueKeysWithValues: readings.map { ($0.dateBJT, $0) })
+        let byDate = Dictionary(readings.scheduled.map { ($0.dateBJT, $0) }, uniquingKeysWith: { $0.completed ? $0 : $1 })
         let earliestDate = readings.map(\.dateBJT).min() ?? asOfDateBJT
         var cells: [StreakHeatmapDay] = []
 
@@ -168,7 +168,7 @@ public enum StreakAndStatsEngine {
     }
 
     public static func buildUnitProgress(readings: [ReadingEntryDTO]) -> [UnitProgressSummary] {
-        let grouped = Dictionary(grouping: readings, by: \.unitNumber)
+        let grouped = Dictionary(grouping: readings.scheduled, by: \.unitNumber)
         return grouped.keys.sorted().compactMap { unitNum in
             guard let items = grouped[unitNum], let first = items.first else { return nil }
             let completed = items.filter(\.completed)
@@ -230,4 +230,8 @@ public enum StreakAndStatsEngine {
     private static func roundToThousandths(_ value: Double) -> Double {
         (value * 1000.0).rounded() / 1000.0
     }
+}
+
+public extension Array where Element == ReadingEntryDTO {
+    var scheduled: Self { filter { !$0.unitTheme.hasPrefix("Special Edition") } }
 }

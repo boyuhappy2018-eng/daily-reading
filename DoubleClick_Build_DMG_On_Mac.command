@@ -14,6 +14,9 @@ xcodebuild build \
 rm -rf dmg_staging
 mkdir -p dmg_staging
 cp -R "build_mac/Build/Products/Release/DailyReading.app" dmg_staging/
+mkdir -p dmg_staging/DailyReading.app/Contents/Resources/PWA
+cp -R docs/. dmg_staging/DailyReading.app/Contents/Resources/PWA/
+codesign --force --deep --sign - dmg_staging/DailyReading.app
 ln -s /Applications dmg_staging/Applications
 
 DMG_OUT="$HOME/Desktop/DailyReading-macOS.dmg"

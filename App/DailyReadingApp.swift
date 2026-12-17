@@ -45,7 +45,6 @@ struct DailyReadingApp: App {
                 if !ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory") {
                     _ = await NotificationManager.shared.requestAuthorizationIfNeeded()
                     CloudGistSyncService.shared.attach(store: store)
-                    LanSyncServer.shared.start(store: store)
                 }
                 await NotificationManager.shared.syncSchedule(
                     readings: store.readings,

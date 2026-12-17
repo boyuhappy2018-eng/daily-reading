@@ -414,7 +414,7 @@ public struct SettingsAndDebugView: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Day \(entry.dayNumber) · \(entry.author) — \(entry.workTitle)")
+                                    Text("\(entry.studyLabel) · \(entry.author) — \(entry.workTitle)")
                                         .font(.subheadline.weight(.semibold))
                                         .foregroundStyle(palette.primaryInk)
                                     Text("\(entry.dateBJT) · \(entry.unitTheme)")

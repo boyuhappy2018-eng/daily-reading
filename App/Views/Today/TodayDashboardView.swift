@@ -37,8 +37,8 @@ public struct TodayDashboardView: View {
                 if !store.preferences.minimalistMode {
                     streakHeroBanner
                 }
-                unitStripSelector
                 morningReadingCard
+                unitStripSelector
                 if !store.preferences.minimalistMode {
                     owlAccountabilityBanner
                 }
@@ -85,57 +85,32 @@ public struct TodayDashboardView: View {
 
     private var streakHeroBanner: some View {
         let stats = store.summaryStats
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("BEIJING TIME (\(store.preferences.timezoneIdentifier)) · \(store.effectiveDateBJT)")
-                        .font(.caption2.weight(.bold))
-                        .tracking(1.1)
-                        .foregroundStyle(palette.accent)
-
-                    Text("5–15 minutes a day of the world's literary & philosophical canon.")
-                        .font(LiteraryTypography.sectionHeadingFont(size: 20))
-                        .foregroundStyle(palette.primaryInk)
-                }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(store.effectiveDateBJT) · \(store.preferences.timezoneIdentifier)")
+                    .foregroundStyle(palette.secondaryInk)
                 Spacer()
-                HStack(spacing: 6) {
-                    Image(systemName: "flame.fill")
-                        .foregroundStyle(palette.accent)
-                    Text("\(stats.currentStreakDays)-Day Streak")
-                        .font(.subheadline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(palette.primaryInk)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(palette.accentSoftFill)
-                .clipShape(Capsule())
-                .accessibilityIdentifier("today_streak_badge")
+                Label("\(stats.currentStreakDays)-Day Streak", systemImage: "flame.fill")
+                    .foregroundStyle(palette.accent)
+                    .accessibilityIdentifier("today_streak_badge")
             }
-
-            HStack(spacing: 12) {
-                compactMetric(title: "Completed", value: "\(stats.totalDaysCompleted) Days")
-                compactMetric(title: "Quiz Avg", value: String(format: "%.1f / 3", stats.averageQuizScore))
-                compactMetric(title: "Perfect Scores", value: "\(stats.perfectScoresCount)")
-                compactMetric(title: "Craft Deck", value: "\(stats.craftNotesCompleted)/\(store.craftNotes.count)")
+            .font(.caption.weight(.semibold).monospacedDigit())
+            Divider()
+            HStack {
+                Text("\(stats.totalDaysCompleted) days completed")
+                Spacer()
+                Text("Quiz average  \(stats.averageQuizScore, specifier: "%.1f") / 3")
             }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(palette.secondaryInk)
+            HStack {
+                Text("\(stats.perfectScoresCount) perfect scores")
+                Spacer()
+                Text("Craft deck  \(stats.craftNotesCompleted) / \(store.craftNotes.count)")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(palette.secondaryInk)
         }
-        .padding(20)
-        .literaryCard(palette: palette, cornerRadius: 16)
-    }
-
-    private func compactMetric(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(.caption2)
-                .foregroundStyle(palette.mutedInk)
-            Text(value)
-                .font(.footnote.weight(.bold).monospacedDigit())
-                .foregroundStyle(palette.primaryInk)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(palette.subtleSurface.opacity(0.65))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var currentUnitReadings: [ReadingEntryDTO] {
@@ -217,18 +192,35 @@ public struct TodayDashboardView: View {
     private var morningReadingCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("06:30 BJT · Daily Reading Drop", systemImage: "sunrise.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(palette.accent)
+                Text("DAY \(activeReading.dayNumber)  /  UNIT \(activeReading.unitNumber)")
+                    .tracking(1.6)
                 Spacer()
-                Text("Day \(activeReading.dayNumber) · \(activeReading.estimatedMinutes)")
-                    .font(.caption.weight(.medium))
+                Label(activeReading.estimatedMinutes, systemImage: "clock")
+            }
+            .font(.caption.weight(.bold))
+            .foregroundStyle(palette.accent)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(activeReading.workTitle)
+                    .font(LiteraryTypography.displayTitleFont(size: 38))
+                    .foregroundStyle(palette.primaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(activeReading.author)
+                    .font(.system(.title3, design: .serif).italic())
                     .foregroundStyle(palette.secondaryInk)
             }
 
-            Text("\(activeReading.author) — \(activeReading.workTitle)")
-                .font(LiteraryTypography.displayTitleFont(size: 24))
-                .foregroundStyle(palette.primaryInk)
+            GeometryReader { proxy in
+                HStack(spacing: 4) {
+                    ForEach(currentUnitReadings) { reading in
+                        Capsule().fill(reading.completed ? palette.accent : palette.borderHairline)
+                    }
+                }
+                .frame(width: proxy.size.width)
+            }
+            .frame(height: 4)
+            .accessibilityHidden(true)
 
             Text(activeReading.excerptLabel)
                 .font(.subheadline)
@@ -245,11 +237,10 @@ public struct TodayDashboardView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
 
-            HStack {
-                Text("\(activeReading.vocabulary.count) Words to Keep · 3 Quick Check MCQs")
+            VStack(alignment: .leading, spacing: 12) {
+                Text("\(activeReading.vocabulary.count) words · \(activeReading.quiz.count) questions")
                     .font(.caption)
                     .foregroundStyle(palette.mutedInk)
-                Spacer()
                 Button {
                     openReading(day: activeReading.dayNumber)
                 } label: {
@@ -261,6 +252,7 @@ public struct TodayDashboardView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(palette.accent)
+                .controlSize(.large)
                 .accessibilityIdentifier("begin_reading_button")
             }
         }
