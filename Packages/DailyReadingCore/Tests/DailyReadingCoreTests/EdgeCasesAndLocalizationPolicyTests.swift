@@ -78,7 +78,7 @@ struct EdgeCasesAndLocalizationPolicyTests {
     func verifyReaderThemeAndFontDescriptors() {
         #expect(ReaderTheme.paper.backgroundHex != ReaderTheme.sepia.backgroundHex)
         #expect(ReaderTheme.sepia.backgroundHex != ReaderTheme.dark.backgroundHex)
-        #expect(ReaderFontFamily.allCases.count == 4)
+        #expect(ReaderFontFamily.allCases.count == 10)
         for font in ReaderFontFamily.allCases {
             #expect(!font.postScriptFamilyName.isEmpty)
         }

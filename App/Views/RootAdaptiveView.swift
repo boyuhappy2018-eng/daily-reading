@@ -183,12 +183,19 @@ public struct RootAdaptiveView: View {
 
     // MARK: - macOS & iPadOS Adaptive Split View
 
+    private var sidebarItems: [SidebarDestination] {
+        if store.preferences.minimalistMode {
+            return [.today, .readingArchive, .craftDeck, .settings]
+        }
+        return Array(SidebarDestination.allCases)
+    }
+
     @ViewBuilder
     private var sidebarMenuList: some View {
         let scale = store.preferences.globalFontScale
         List {
             Section {
-                ForEach(SidebarDestination.allCases) { item in
+                ForEach(sidebarItems) { item in
                     let isSelected = (selectedReadingDay == nil && selectedSidebar == item)
                     Button {
                         selectedReadingDay = nil
@@ -243,10 +250,12 @@ public struct RootAdaptiveView: View {
                                     .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
                                     .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
                                     .lineLimit(2)
-                                Text(entry.workTitle)
-                                    .font(LiteraryTypography.uiFont(11, scale: scale))
-                                    .foregroundStyle(palette.mutedInk)
-                                    .lineLimit(2)
+                                if !store.preferences.minimalistMode {
+                                    Text(entry.workTitle)
+                                        .font(LiteraryTypography.uiFont(11, scale: scale))
+                                        .foregroundStyle(palette.mutedInk)
+                                        .lineLimit(2)
+                                }
                             }
                             Spacer(minLength: 4)
                             if let score = entry.score, entry.completed {

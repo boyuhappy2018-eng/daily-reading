@@ -96,6 +96,18 @@ public enum LiteraryTypography {
             base = .custom("Palatino", size: size)
         case .baskerville:
             base = .custom("Baskerville", size: size)
+        case .charter:
+            base = .custom("Charter", size: size)
+        case .sfRounded:
+            base = .system(size: size, weight: .regular, design: .rounded)
+        case .avenirNext:
+            base = .custom("Avenir Next", size: size)
+        case .optima:
+            base = .custom("Optima", size: size)
+        case .gillSans:
+            base = .custom("Gill Sans", size: size)
+        case .systemSans:
+            base = .system(size: size, weight: .regular, design: .default)
         }
         return italic ? base.italic() : base
     }

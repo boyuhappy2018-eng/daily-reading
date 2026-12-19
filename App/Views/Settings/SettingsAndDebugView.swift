@@ -83,10 +83,55 @@ public struct SettingsAndDebugView: View {
             }
             .pickerStyle(.segmented)
 
-            Picker("Serif Font Family", selection: $bindableStore.preferences.fontFamily) {
-                ForEach(ReaderFontFamily.allCases) { family in
-                    Text(family.rawValue).tag(family)
+            Picker("Reading Typeface", selection: $bindableStore.preferences.fontFamily) {
+                Section("Gentle humanist sans") {
+                    ForEach(ReaderFontFamily.allCases.filter { $0.isSans }) { family in
+                        Text("\(family.rawValue) · \(family.blurb)").tag(family)
+                    }
                 }
+                Section("Book serifs") {
+                    ForEach(ReaderFontFamily.allCases.filter { !$0.isSans }) { family in
+                        Text("\(family.rawValue) · \(family.blurb)").tag(family)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Reading Mode")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.secondaryInk)
+                Picker("Reading Mode", selection: $bindableStore.preferences.layoutMode) {
+                    ForEach(ReaderLayoutMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("reading_mode_picker")
+                Text("Web Scroll is one continuous page. Book Pages turns the passage into real pages: one page on iPhone, two-page spreads on Mac and landscape iPad.")
+                    .font(.caption)
+                    .foregroundStyle(palette.mutedInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Picker("Page Density", selection: $bindableStore.preferences.pageDensity) {
+                ForEach(PageDensity.allCases) { density in
+                    Text(density.rawValue).tag(density)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            if store.preferences.layoutMode == .bookPages {
+                Picker("Page Turn", selection: $bindableStore.preferences.pageTurnStyle) {
+                    ForEach(PageTurnStyle.allCases) { style in
+                        Text(style.rawValue).tag(style)
+                    }
+                }
+                Picker("Spread", selection: $bindableStore.preferences.bookSpread) {
+                    ForEach(BookSpreadPreference.allCases) { pref in
+                        Text(pref.rawValue).tag(pref)
+                    }
+                }
+                .pickerStyle(.segmented)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -137,7 +182,7 @@ public struct SettingsAndDebugView: View {
                 .pickerStyle(.segmented)
             }
 
-            Toggle("Clean / Minimalist Mode (Hide extra badges & dashboard clutter)", isOn: $bindableStore.preferences.minimalistMode)
+            Toggle("Quiet Edition (text first: hides stats, owl, evening cards, extra bars and borders)", isOn: $bindableStore.preferences.minimalistMode)
                 .font(.subheadline)
                 .foregroundStyle(palette.primaryInk)
                 .accessibilityIdentifier("minimalist_mode_toggle")

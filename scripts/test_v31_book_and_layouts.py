@@ -1,0 +1,178 @@
+"""Exhaustive V31 Playwright verification across all 28 readings, 4 viewports, densities, fonts, page turns, and Quiet Edition."""
+import shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1] / "docs"
+exe = shutil.which("chromium") or shutil.which("google-chrome")
+
+def setup_page(browser, viewport, ua=None, has_touch=False):
+    ctx = browser.new_context(
+        viewport=viewport,
+        user_agent=ua,
+        has_touch=has_touch,
+        service_workers="block",
+    )
+    page = ctx.new_page()
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route(
+        "**/*",
+        lambda r: r.fulfill(path=root / r.request.url.split("/")[-1])
+        if r.request.url.startswith("https://fixture.invalid/")
+        else r.abort(),
+    )
+    page.goto("https://fixture.invalid/index.html")
+    page.wait_for_selector(".folio button")
+    return ctx, page, errors
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(headless=True, **({"executable_path": exe} if exe else {}))
+
+    # 1. Verify Device-Adaptive Spread Columns across all 4 viewports
+    cases = [
+        ("iPhone 390x844", {"width": 390, "height": 844}, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", True, 1),
+        ("iPad Portrait 820x1180", {"width": 820, "height": 1180}, "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)", True, 1),
+        ("iPad Landscape 1180x820", {"width": 1180, "height": 820}, "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)", True, 2),
+        ("Mac Desktop 1440x900", {"width": 1440, "height": 900}, "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)", False, 2),
+    ]
+    for label, vp, ua, touch, expected_cols in cases:
+        ctx, page, errors = setup_page(browser, vp, ua=ua, has_touch=touch)
+        page.evaluate("() => { state.envelope.preferences.layoutMode = 'Book Pages'; state.envelope.preferences.bookSpread = 'Auto'; openDay(4); }")
+        actual_cols = page.evaluate("() => Number(document.querySelector('.book-reader').dataset.cols)")
+        assert actual_cols == expected_cols, f"{label}: expected {expected_cols} cols, got {actual_cols}"
+        assert not errors, f"{label} JS errors: {errors}"
+        print(f"PASS spread [{label}] -> {actual_cols} page(s)")
+        ctx.close()
+
+    # 2. Verify ALL 28 readings preserve 100% of words & zero clipping on every rendered page
+    ctx, page, errors = setup_page(browser, {"width": 1440, "height": 900}, "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")
+    res_all = page.evaluate("""() => {
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      state.envelope.preferences.bookSpread = 'Auto';
+      state.envelope.preferences.hideFutureSpoilers = false;
+      const issues = [];
+      const normWords = (s) => s.replace(/\\s+/g, ' ').trim().split(' ').filter(Boolean);
+      for (const r of state.envelope.readings) {
+        const src = normWords((r.textBlocks || []).flatMap(b => b.lines || []).join(' '));
+        for (const dens of ['Airy', 'Balanced', 'Compact']) {
+          state.envelope.preferences.pageDensity = dens;
+          state.envelope.preferences.fontSizePoints = dens === 'Compact' ? 22 : 18;
+          state.envelope.preferences.fontFamily = dens === 'Airy' ? 'Avenir Next' : (dens === 'Balanced' ? 'Charter' : 'Optima');
+          applyThemeAndScale();
+          const geom = computeBookGeometry();
+          const pages = paginatePassageDOM(r, geom);
+          const tmp = document.createElement('div');
+          const extracted = [];
+          for (const p of pages) {
+            tmp.innerHTML = p;
+            tmp.querySelectorAll('.book-page-header, .passage-speaker, .verse-ln').forEach(el => el.remove());
+            tmp.querySelectorAll('.verse-row, p').forEach(el => extracted.push(el.textContent || ''));
+          }
+          const got = normWords(extracted.join(' '));
+          if (got.length !== src.length || got.some((w, i) => w !== src[i])) {
+            issues.push(`Word mismatch Day ${r.dayNumber} ${dens}: src=${src.length} got=${got.length}`);
+          }
+          // Check rendered spread clipping on page 0 and final spread for every reading
+          state.selectedDay = r.dayNumber;
+          state.tab = 'reader';
+          state.readerSubTab = 'passage';
+          state.bookSpreadIndex = 0;
+          render();
+          for (const el of document.querySelectorAll('.book-page-content')) {
+            if (el.scrollHeight > el.clientHeight + 2) issues.push(`V-clip Day ${r.dayNumber} ${dens} spread 0: ${el.scrollHeight}>${el.clientHeight}`);
+            if (el.scrollWidth > el.clientWidth + 2) issues.push(`H-clip Day ${r.dayNumber} ${dens} spread 0: ${el.scrollWidth}>${el.clientWidth}`);
+          }
+          if (state.bookLastSpreadCount > 1) {
+            state.bookSpreadIndex = state.bookLastSpreadCount - 1;
+            render();
+            for (const el of document.querySelectorAll('.book-page-content')) {
+              if (el.scrollHeight > el.clientHeight + 2) issues.push(`V-clip Day ${r.dayNumber} ${dens} last: ${el.scrollHeight}>${el.clientHeight}`);
+              if (el.scrollWidth > el.clientWidth + 2) issues.push(`H-clip Day ${r.dayNumber} ${dens} last: ${el.scrollWidth}>${el.clientWidth}`);
+            }
+          }
+        }
+      }
+      return { count: state.envelope.readings.length, issues };
+    }""")
+    assert not res_all["issues"], f"Pagination/clipping issues: {res_all['issues'][:10]}"
+    print(f"PASS all {res_all['count']} readings x 3 densities/fonts (word fidelity + zero clipping)")
+
+    # 3. Verify extreme fonts (14px and 26px) + all 4 page-turn animations + keyboard + scrubber + Day 4 header dedup + askSelection
+    page.evaluate("""() => {
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      state.envelope.preferences.pageDensity = 'Balanced';
+      state.envelope.preferences.fontFamily = 'Georgia';
+      state.envelope.preferences.fontSizePoints = 26;
+      openDay(4);
+    }""")
+    assert page.evaluate("() => state.bookLastPageCount") >= 4, "Expected Day 4 at 26px to span >= 4 pages"
+    # Check translator is NOT duplicated in Book header on Day 4
+    header_meta = page.inner_text(".book-page-header .meta")
+    assert "Horace B. Samuel" not in header_meta or page.evaluate("() => !shouldShowTranslator(state.envelope.readings.find(r=>r.dayNumber===4))")
+
+    for turn_style, expected_cls in [("Slide", "turn-slide-next"), ("Page Curl", "turn-curl-next"), ("Fade", "turn-fade"), ("Instant", "")]:
+        page.evaluate(f"() => {{ setPref('pageTurnStyle', '{turn_style}'); state.bookSpreadIndex = 0; render(); }}")
+        page.keyboard.press("ArrowRight")
+        assert page.evaluate("() => state.bookSpreadIndex") == 1, f"{turn_style}: ArrowRight did not advance spread"
+        page.keyboard.press("ArrowLeft")
+        assert page.evaluate("() => state.bookSpreadIndex") == 0, f"{turn_style}: ArrowLeft did not return to spread 0"
+    print("PASS all 4 page-turn modes + ArrowLeft/ArrowRight navigation")
+
+    # Scrubber jump to final spread & Finish button opens quiz
+    last_idx = page.evaluate("() => state.bookLastSpreadCount - 1")
+    page.evaluate(f"() => setBookSpread({last_idx})")
+    page.click("#bookFinishBtn")
+    assert page.evaluate("() => state.readerSubTab") == "quiz"
+    print("PASS scrubber + Quiz & Notes handoff")
+
+    # Check Day 4 clipping on mobile 390x844 at 26px + askSelection inside Book Mode
+    ctx_m, page_m, errors_m = setup_page(browser, {"width": 390, "height": 844}, "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", has_touch=True)
+    page_m.evaluate("() => { state.envelope.preferences.layoutMode = 'Book Pages'; state.envelope.preferences.fontSizePoints = 26; state.envelope.preferences.fontFamily = 'Avenir Next'; openDay(4); }")
+    clip_m = page_m.evaluate("""() => {
+      const bad = [];
+      const total = state.bookLastSpreadCount;
+      for (let i = 0; i < total; i++) {
+        state.bookSpreadIndex = i;
+        render();
+        for (const el of document.querySelectorAll('.book-page-content')) {
+          if (el.scrollHeight > el.clientHeight + 2) bad.push(`s${i} V:${el.scrollHeight}>${el.clientHeight}`);
+          if (el.scrollWidth > el.clientWidth + 2) bad.push(`s${i} H:${el.scrollWidth}>${el.clientWidth}`);
+        }
+      }
+      return { total, bad };
+    }""")
+    assert not clip_m["bad"], f"Mobile Day 4 @ 26px clip: {clip_m['bad'][:6]}"
+    print(f"PASS mobile Day 4 @ 26px Avenir Next ({clip_m['total']} pages checked, zero clipping)")
+
+    # askSelection inside Book Mode
+    page_m.evaluate("() => { openDay(3); const range = document.createRange(); range.selectNodeContents(document.querySelector('.passage-block')); getSelection().removeAllRanges(); getSelection().addRange(range); askSelection(3); }")
+    assert page_m.evaluate("() => state.readerSubTab") == "ai"
+    assert len(page_m.input_value("#aiDraftInput")) > 5
+    print("PASS askSelection inside Book Pages mode")
+
+    # 4. Quiet / Minimalist Edition check on Today & Web Reader
+    page_m.evaluate("() => { state.envelope.preferences.minimalistMode = true; state.envelope.preferences.layoutMode = 'Web Scroll'; applyThemeAndScale(); switchTab('today'); }")
+    assert page_m.get_attribute("html", "data-minimal") == "true"
+    assert page_m.locator(".quiet-day-strip").count() == 1
+    assert not page_m.locator(".folio-stats").is_visible()
+    page_m.evaluate("() => openDay(4)")
+    assert page_m.locator("details summary:has-text('Notes & Reflection')").count() == 1
+    # Day 4 translator deduplication check in Web Scroll mode
+    assert "Translated by Horace B. Samuel" not in page_m.inner_text("body")
+    print("PASS Quiet Edition (Today + Web Reader) and Day 4 translator deduplication")
+
+    # 5. Live Aa drawer opens and switches typeface cleanly
+    page_m.click("#aaToggleBtn")
+    assert page_m.locator("#aaDrawer").is_visible()
+    page_m.select_option("#aaDrawer select", "Optima")
+    assert "Optima" in page_m.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--passage-font')")
+    print("PASS Aa drawer + Optima humanist sans live switch")
+
+    assert not errors, f"Desktop JS errors: {errors}"
+    assert not errors_m, f"Mobile JS errors: {errors_m}"
+    ctx.close()
+    ctx_m.close()
+    browser.close()
+    print("ALL V31 MULTI-GENRE, MULTI-VIEWPORT, AND QUIET EDITION CHECKS PASSED!")

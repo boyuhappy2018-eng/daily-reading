@@ -87,7 +87,7 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v4';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -187,9 +187,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       --accent-soft: rgba(124, 45, 38, 0.11);
       --success: #257448;
       --warn: #B96F1C;
-      --serif: Georgia, "New York", "Iowan Old Style", "Palatino Linotype", serif;
+      --serif: Georgia, "New York", "Palatino Linotype", serif;
       --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      --passage-font: Georgia, "Times New Roman", serif;
       --passage-size: 18px;
+      --passage-lh: 1.72;
+      --passage-card-pad: 22px;
       --ui-scale: 1;
     }
     [data-theme="sepia"] {
@@ -448,7 +451,225 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     .folio .copy { max-width:65%; text-shadow:0 1px 5px #49212a }
     .folio .btn { margin-top:28px; background:#fff2d9; color:#49212a; padding:13px 19px; border:0 }
     .folio-stats { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; color:var(--ink2); font-size:.82rem; margin:0 2px 22px; font-variant-numeric:tabular-nums }
-    .passage-body { max-width:64ch; margin:1.6em auto; line-height:1.8 }
+    .passage-body {
+      font-family: var(--passage-font);
+      font-size: var(--passage-size);
+      line-height: var(--passage-lh);
+      max-width: 66ch;
+      margin: 1.4em auto;
+    }
+    .passage-block.prose-block p { margin: 0; }
+    .passage-block.prose-block { text-wrap: pretty; }
+    .passage-block.is-continuation { text-indent: 0; }
+    .verse-row {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .verse-row.no-nums { grid-template-columns: 1fr; }
+    .verse-ln {
+      font-family: var(--sans);
+      font-size: 0.68em;
+      color: var(--muted);
+      text-align: right;
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .passage-card-pad { padding: var(--passage-card-pad); }
+
+    /* Quiet / Minimalist Edition */
+    [data-minimal="true"] .topbar { border-bottom-color: transparent; padding-bottom: 6px; }
+    [data-minimal="true"] .brand img,
+    [data-minimal="true"] #subDate,
+    [data-minimal="true"] .sync-pill,
+    [data-minimal="true"] .folio-stats,
+    [data-minimal="true"] .non-minimal { display: none !important; }
+    [data-minimal="true"] .card.passage-card-shell {
+      background: transparent;
+      border-color: transparent;
+      padding: 6px 0;
+    }
+    [data-minimal="true"] .folio {
+      background: transparent;
+      color: var(--ink);
+      border: 0;
+      padding: 28px 4px 18px;
+    }
+    [data-minimal="true"] .folio svg { display: none; }
+    [data-minimal="true"] .folio .copy { max-width: 100%; text-shadow: none; }
+    [data-minimal="true"] .folio .issue { color: var(--muted); }
+    [data-minimal="true"] .folio .btn {
+      background: var(--accent);
+      color: #fff;
+      margin-top: 22px;
+    }
+    [data-minimal="true"][data-theme="dark"] .folio .btn { color: #211913; }
+    .quiet-day-strip {
+      display: flex; gap: 10px; overflow-x: auto; padding: 6px 2px 14px;
+      font-size: 0.84rem; color: var(--ink2);
+    }
+    .quiet-day-btn {
+      background: none; border: 0; padding: 2px 0; cursor: pointer;
+      color: var(--ink2); font: inherit; white-space: nowrap;
+    }
+    .quiet-day-btn.active { color: var(--accent); font-weight: 700; }
+
+    /* Quick Aa Reader Drawer */
+    .aa-drawer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+    .aa-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .aa-row:last-child { margin-bottom: 0; }
+    .aa-label { font-size: 0.78rem; font-weight: 700; color: var(--ink2); letter-spacing: 0.03em; }
+    .seg { display: inline-flex; background: var(--subtle); border-radius: 9px; padding: 2px; gap: 2px; flex-wrap: wrap; }
+    .seg button {
+      border: 0; background: transparent; color: var(--ink2);
+      padding: 5px 9px; border-radius: 7px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+    }
+    .seg button.active { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+    /* Apple Books Style Paginated Reader */
+    [data-layout="book"] .app-shell.book-active { max-width: 1200px; }
+    .app-shell.focus-active { padding-top: calc(env(safe-area-inset-top, 10px) + 10px); padding-bottom: 14px; }
+    .book-reader {
+      display: flex; flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+    .book-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-height: 30px; flex-wrap: wrap;
+    }
+    .book-stage {
+      position: relative;
+      display: flex; justify-content: center; align-items: center;
+      perspective: 1800px;
+      overflow: hidden;
+      width: 100%;
+      touch-action: pan-y;
+    }
+    .book-spread {
+      display: flex; align-items: stretch; justify-content: center;
+      transform-style: preserve-3d;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.11);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--card);
+    }
+    .book-page {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .book-spine {
+      width: 12px;
+      flex-shrink: 0;
+      background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.14) 50%, rgba(0,0,0,0) 100%);
+      pointer-events: none;
+    }
+    [data-theme="dark"] .book-spine {
+      background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0) 100%);
+    }
+    .book-page-content {
+      font-family: var(--passage-font);
+      font-size: var(--passage-size);
+      line-height: var(--passage-lh);
+      color: var(--ink);
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .book-page-content .passage-block { margin-bottom: 12px; }
+    .book-page-content .passage-block:last-child { margin-bottom: 0; }
+    .book-page-content .passage-block.prose-block { text-indent: 1.3em; }
+    .book-page-content .passage-block.prose-block.is-continuation { text-indent: 0; }
+    .book-page-header h2 {
+      font-family: var(--serif);
+      font-size: 1.25em;
+      line-height: 1.2;
+      margin: 0 0 4px;
+    }
+    .book-page-header .meta {
+      font-family: var(--sans);
+      font-size: 0.72em;
+      color: var(--ink2);
+      margin-bottom: 6px;
+    }
+    .book-page-header .ctx {
+      font-family: var(--passage-font);
+      font-style: italic;
+      font-size: 0.74em;
+      line-height: 1.4;
+      color: var(--muted);
+      border-left: 2px solid var(--accent);
+      padding-left: 8px;
+      margin: 6px 0 8px;
+    }
+    .book-page-header hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0 12px; }
+    .book-page-num {
+      position: absolute; bottom: 7px; left: 0; right: 0;
+      text-align: center; font-family: var(--sans);
+      font-size: 0.72rem; color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    .book-tap-zone {
+      position: absolute; top: 0; bottom: 0; width: 16%;
+      z-index: 4; cursor: pointer;
+    }
+    .book-tap-zone.left { left: 0; }
+    .book-tap-zone.right { right: 0; }
+    .book-footer {
+      display: flex; align-items: center; gap: 10px;
+      padding: 4px 4px 0;
+    }
+    .book-footer input[type="range"] {
+      flex: 1; accent-color: var(--accent); min-width: 60px;
+    }
+    .book-page-indicator {
+      font-size: 0.78rem; color: var(--ink2);
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    #bookMeasurer {
+      position: fixed; left: -99999px; top: 0;
+      visibility: hidden; pointer-events: none;
+      box-sizing: border-box;
+    }
+
+    /* 4 Page-Turn Animations */
+    @keyframes slideInNext { from { transform: translateX(36px); opacity: 0.25; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes slideInPrev { from { transform: translateX(-36px); opacity: 0.25; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes fadeTurn { from { opacity: 0.15; } to { opacity: 1; } }
+    @keyframes curlNext {
+      from { transform: rotateY(-38deg); transform-origin: left center; opacity: 0.45; box-shadow: 18px 0 34px rgba(0,0,0,0.22); }
+      to { transform: rotateY(0deg); transform-origin: left center; opacity: 1; }
+    }
+    @keyframes curlPrev {
+      from { transform: rotateY(38deg); transform-origin: right center; opacity: 0.45; box-shadow: -18px 0 34px rgba(0,0,0,0.22); }
+      to { transform: rotateY(0deg); transform-origin: right center; opacity: 1; }
+    }
+    .turn-slide-next { animation: slideInNext 0.28s ease-out; }
+    .turn-slide-prev { animation: slideInPrev 0.28s ease-out; }
+    .turn-fade { animation: fadeTurn 0.26s ease-out; }
+    .turn-curl-next { animation: curlNext 0.52s cubic-bezier(0.22, 0.7, 0.24, 1); }
+    .turn-curl-prev { animation: curlPrev 0.52s cubic-bezier(0.22, 0.7, 0.24, 1); }
+    @media (prefers-reduced-motion: reduce) {
+      .turn-curl-next, .turn-curl-prev, .turn-slide-next, .turn-slide-prev { animation: fadeTurn 0.2s ease-out; }
+    }
+
     .tabbar button { min-width:0; padding:5px; color:var(--ink2) }
     .tabbar svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linejoin:round; stroke-linecap:round }
     [data-theme="dark"] .btn.primary { color:#211913 }
@@ -463,13 +684,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <body>
   <div id="toast" class="toast hidden"></div>
   <div id="focusPill" class="focus-pill hidden">
-    <button class="btn small" onclick="toggleNarration()">🔊</button>
+    <button class="btn small" onclick="toggleNarration()" title="Listen">🔊</button>
+    <button id="focusModeLayoutBtn" class="btn small" onclick="toggleLayoutMode()" title="Switch Web Scroll / Book Pages">📖</button>
     <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
     <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
     <button class="btn small primary" onclick="toggleFocusMode()">Exit Focus</button>
   </div>
 
-  <div class="app-shell">
+  <div id="appShell" class="app-shell">
     <div id="topbar" class="topbar">
       <div class="brand">
         <img src="./apple-touch-icon.png" alt="Daily Reading">
@@ -508,6 +730,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       selectedDay: 3,
       readerSubTab: 'passage', // passage | quiz | words | ai
       focusMode: false,
+      showAaDrawer: false,
+      bookSpreadIndex: 0,
+      bookTurnDir: '',
+      bookLastSpreadCount: 1,
+      bookLastPageCount: 1,
+      bookLastCols: 1,
       envelope: null,
       syncConfig: { gistId: '', githubToken: '', lanURL: '', deviceName: 'iPhone / iPad' },
       aiConfig: {
@@ -618,6 +846,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           fontFamily: 'New York',
           fontSizePoints: 18,
           globalFontScale: 1.0,
+          lineSpacingPoints: 7,
+          minimalistMode: false,
+          showLineNumbersForVerse: true,
+          layoutMode: 'Web Scroll',
+          pageTurnStyle: 'Slide',
+          pageDensity: 'Balanced',
+          bookSpread: 'Auto',
           hideFutureSpoilers: true,
           requireCompletionBeforeAdvancing: true,
           manuallyUnlockedDays: []
@@ -1119,13 +1354,254 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       inputEl.value = '';
     }
 
-    // --- Theme & Scale ---
+    // --- Theme, Fonts, Density, Quiet Mode & Scale ---
+    const FONT_GROUPS = [
+      { label: 'Gentle Humanist Sans', fonts: [
+        { name: 'Avenir Next', blurb: 'Warm humanist sans (Frutiger school)', stack: "'Avenir Next', Avenir, 'Segoe UI', Candara, sans-serif" },
+        { name: 'Optima', blurb: 'Soft flared humanist', stack: "Optima, Candara, 'Segoe UI', sans-serif" },
+        { name: 'Gill Sans', blurb: 'Friendly British humanist', stack: "'Gill Sans', 'Gill Sans MT', Calibri, sans-serif" },
+        { name: 'SF Soft Rounded', blurb: 'Gentle rounded humanist', stack: "ui-rounded, 'SF Pro Rounded', 'Avenir Next', system-ui, sans-serif" },
+        { name: 'San Francisco', blurb: 'Clean modern sans', stack: "-apple-system, 'SF Pro Text', system-ui, sans-serif" },
+      ]},
+      { label: 'Book Serifs', fonts: [
+        { name: 'Charter', blurb: 'Crisp book serif', stack: "Charter, 'Bitstream Charter', Georgia, serif" },
+        { name: 'New York', blurb: 'Editorial Apple serif', stack: "'New York', ui-serif, Georgia, serif" },
+        { name: 'Palatino', blurb: 'Renaissance calligraphic', stack: "Palatino, 'Palatino Linotype', 'Book Antiqua', serif" },
+        { name: 'Georgia', blurb: 'Classic screen serif', stack: "Georgia, 'Times New Roman', serif" },
+        { name: 'Baskerville', blurb: 'Eighteenth-century transitional', stack: "Baskerville, 'Baskerville Old Face', Georgia, serif" },
+      ]}
+    ];
+    const FONT_STACKS = Object.fromEntries(FONT_GROUPS.flatMap(g => g.fonts.map(f => [f.name, f.stack])));
+    const DENSITY_CONFIG = {
+      Airy: { marginFrac: 0.10, lh: 1.86, cardPad: '30px' },
+      Balanced: { marginFrac: 0.075, lh: 1.72, cardPad: '22px' },
+      Compact: { marginFrac: 0.05, lh: 1.54, cardPad: '14px' }
+    };
+
     function applyThemeAndScale() {
       const prefs = state.envelope.preferences || {};
       const theme = (prefs.theme || 'Paper').toLowerCase();
       document.documentElement.setAttribute('data-theme', theme === 'paper' ? '' : theme);
-      document.documentElement.style.setProperty('--passage-size', `${prefs.fontSizePoints || 18}px`);
-      document.documentElement.style.setProperty('--ui-scale', String(prefs.globalFontScale || 1.0));
+      document.documentElement.setAttribute('data-minimal', prefs.minimalistMode ? 'true' : 'false');
+      document.documentElement.setAttribute('data-layout', prefs.layoutMode === 'Book Pages' ? 'book' : 'web');
+      const fontStack = FONT_STACKS[prefs.fontFamily] || FONT_STACKS['Georgia'];
+      const dens = DENSITY_CONFIG[prefs.pageDensity] || DENSITY_CONFIG.Balanced;
+      const scale = prefs.globalFontScale || 1.0;
+      const basePx = (prefs.fontSizePoints || 18) * (state.focusMode ? 1.08 : 1.0);
+      document.documentElement.style.setProperty('--passage-font', fontStack);
+      document.documentElement.style.setProperty('--passage-size', `${basePx.toFixed(1)}px`);
+      document.documentElement.style.setProperty('--passage-lh', String(dens.lh));
+      document.documentElement.style.setProperty('--passage-card-pad', dens.cardPad);
+      document.documentElement.style.setProperty('--ui-scale', String(scale));
+    }
+
+    function shouldShowTranslator(entry) {
+      const tr = (entry.translator || '').trim();
+      if (!tr) return false;
+      const name = tr.split('(')[0].trim().toLowerCase();
+      const hay = ((entry.excerptLabel || '') + ' ' + (entry.year || '')).toLowerCase();
+      return name.length > 0 && !hay.includes(name);
+    }
+
+    function renderPassageBlocksHTML(entry, showLineNums) {
+      let runningVerse = 0;
+      return (entry.textBlocks || []).map((b) => {
+        const isVerse = b.type !== 'prose_paragraph';
+        const indentPx = (b.indentLevel || 0) * 18;
+        if (isVerse) {
+          const rows = (b.lines || []).map((ln) => {
+            runningVerse += 1;
+            const num = (showLineNums && (runningVerse === 1 || runningVerse % 5 === 0)) ? runningVerse : '';
+            return `<div class="verse-row ${showLineNums ? '' : 'no-nums'}">${showLineNums ? `<span class="verse-ln">${num}</span>` : ''}<span style="padding-left:${indentPx}px">${escHTML(ln)}</span></div>`;
+          }).join('');
+          return `<div class="passage-block verse-block">${b.speaker ? `<div class="passage-speaker">${escHTML(b.speaker)}</div>` : ''}${rows}</div>`;
+        }
+        return `<div class="passage-block prose-block" style="padding-left:${indentPx}px">${b.speaker ? `<div class="passage-speaker">${escHTML(b.speaker)}</div>` : ''}${(b.lines || []).map((l) => `<p>${escHTML(l)}</p>`).join('')}</div>`;
+      }).join('');
+    }
+
+    function isTouchTabletViewport() {
+      const ua = navigator.userAgent || '';
+      const isIPadUA = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      return isIPadUA || (isCoarse && Math.min(window.innerWidth, window.innerHeight) >= 600);
+    }
+
+    function getBookSpreadCols() {
+      const prefs = state.envelope.preferences || {};
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const isPhone = Math.min(w, h) < 520 || (w < 680 && !isTouchTabletViewport());
+      if (isPhone) return 1;
+      const pref = prefs.bookSpread || 'Auto';
+      if (pref === 'Single Page') return 1;
+      if (pref === 'Two Pages') return w >= 680 ? 2 : 1;
+      if (isTouchTabletViewport()) {
+        return (w > h && w >= 700) ? 2 : 1;
+      }
+      return w >= 860 ? 2 : 1;
+    }
+
+    function computeBookGeometry() {
+      const prefs = state.envelope.preferences || {};
+      const dens = DENSITY_CONFIG[prefs.pageDensity] || DENSITY_CONFIG.Balanced;
+      const cols = getBookSpreadCols();
+      const shellPad = 32;
+      const maxShell = cols === 2 ? 1200 : 720;
+      const availW = Math.max(260, Math.min(window.innerWidth, maxShell) - shellPad);
+      const spineW = cols === 2 ? 12 : 0;
+      const pageW = Math.floor(Math.min((availW - spineW) / cols, cols === 2 ? 560 : 660));
+      const reservedY = state.focusMode ? 112 : (state.showAaDrawer ? 390 : 210);
+      const pageH = Math.max(320, Math.min(780, window.innerHeight - reservedY));
+      const padX = Math.round(pageW * dens.marginFrac);
+      const padY = Math.round(pageH * dens.marginFrac);
+      const bottomNumPad = Math.max(28, padY);
+      const innerW = Math.max(140, pageW - 2 - padX * 2);
+      const innerH = Math.max(140, pageH - 2 - padY - bottomNumPad);
+      return { cols, pageW, pageH, padX, padY, bottomNumPad, innerW, innerH, dens };
+    }
+
+    function makeBookHeaderHTML(entry) {
+      const tr = shouldShowTranslator(entry) ? ` · tr. ${escHTML(entry.translator)}` : '';
+      const ctx = (entry.isExcerpt && entry.excerptContext)
+        ? `<div class="ctx">${escHTML(entry.excerptContext)}</div>`
+        : '';
+      return `<div class="book-page-header"><h2>${escHTML(entry.workTitle)}</h2><div class="meta">${escHTML(entry.author)} · ${escHTML(entry.year)}${tr}</div>${ctx}<hr></div>`;
+    }
+
+    function paginatePassageDOM(entry, geom) {
+      const prefs = state.envelope.preferences || {};
+      const showLineNums = prefs.showLineNumbersForVerse !== false;
+      const measurer = document.createElement('div');
+      measurer.id = 'bookMeasurer';
+      measurer.className = 'book-page-content';
+      measurer.style.display = 'flow-root';
+      measurer.style.width = `${geom.pageW - 2}px`;
+      measurer.style.padding = `${geom.padY}px ${geom.padX}px ${geom.bottomNumPad}px`;
+      measurer.style.height = `${geom.pageH - 2}px`;
+      measurer.style.overflow = 'hidden';
+      document.body.appendChild(measurer);
+
+      const maxTotalH = geom.pageH - 2;
+      const measureHTML = (html) => {
+        measurer.innerHTML = html;
+        return measurer.scrollHeight;
+      };
+      const fits = (html) => measureHTML(html) <= maxTotalH;
+
+      const pages = [];
+      let curHTML = makeBookHeaderHTML(entry);
+      const flush = (force) => {
+        if (force || curHTML.trim()) pages.push(curHTML);
+        curHTML = '';
+      };
+
+      const blocks = entry.textBlocks || [];
+      let runningVerse = 0;
+
+      const buildItemChunkHTML = (isVerse, speaker, text, indentPx, isCont, verseNum) => {
+        const cls = isVerse ? 'passage-block verse-block' : `passage-block prose-block${isCont ? ' is-continuation' : ''}`;
+        const sp = speaker ? `<div class="passage-speaker">${escHTML(speaker)}</div>` : '';
+        if (isVerse) {
+          const row = `<div class="verse-row ${showLineNums ? '' : 'no-nums'}">${showLineNums ? `<span class="verse-ln">${verseNum ?? ''}</span>` : ''}<span style="padding-left:${indentPx}px">${escHTML(text)}</span></div>`;
+          return `<div class="${cls}">${sp}${row}</div>`;
+        }
+        return `<div class="${cls}" style="padding-left:${indentPx}px">${sp}<p>${escHTML(text)}</p></div>`;
+      };
+
+      for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+        const b = blocks[bIdx];
+        const isVerse = b.type !== 'prose_paragraph';
+        const indentPx = (b.indentLevel || 0) * 18;
+        const lines = b.lines || [];
+
+        if (isVerse) {
+          for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+            const rawLine = lines[lIdx];
+            runningVerse += 1;
+            const vNum = (showLineNums && (runningVerse === 1 || runningVerse % 5 === 0)) ? runningVerse : '';
+            const speakerHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
+            const candidate = buildItemChunkHTML(true, speakerHere, rawLine, indentPx, false, vNum);
+            if (fits(curHTML + candidate)) {
+              curHTML += candidate;
+              continue;
+            }
+            // Start a fresh page if something is already on this one
+            if (curHTML.trim() && fits(candidate)) {
+              flush(false);
+              curHTML += candidate;
+              continue;
+            }
+            // Single oversized dialogue/verse line: binary-search by words
+            const words = rawLine.split(/\s+/).filter(Boolean);
+            let pos = 0;
+            let firstChunk = true;
+            while (pos < words.length) {
+              let lo = 1, hi = words.length - pos, best = 0;
+              while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                const chunkText = words.slice(pos, pos + mid).join(' ');
+                const chunkHTML = buildItemChunkHTML(true, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, firstChunk ? vNum : '');
+                if (fits(curHTML + chunkHTML)) {
+                  best = mid;
+                  lo = mid + 1;
+                } else {
+                  hi = mid - 1;
+                }
+              }
+              if (best === 0 && curHTML.trim()) { flush(false); continue; }
+              const take = Math.max(1, best);
+              const chunkText = words.slice(pos, pos + take).join(' ');
+              curHTML += buildItemChunkHTML(true, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, firstChunk ? vNum : '');
+              pos += take;
+              firstChunk = false;
+              if (pos < words.length) flush(false);
+            }
+          }
+        } else {
+          for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+            const rawPara = lines[lIdx];
+            const speakerHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
+            const fullHTML = buildItemChunkHTML(false, speakerHere, rawPara, indentPx, false, '');
+            if (fits(curHTML + fullHTML)) {
+              curHTML += fullHTML;
+              continue;
+            }
+            const words = rawPara.split(/\s+/).filter(Boolean);
+            let pos = 0;
+            let firstChunk = true;
+            while (pos < words.length) {
+              let lo = 1, hi = words.length - pos, best = 0;
+              while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                const chunkText = words.slice(pos, pos + mid).join(' ');
+                const chunkHTML = buildItemChunkHTML(false, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, '');
+                if (fits(curHTML + chunkHTML)) {
+                  best = mid;
+                  lo = mid + 1;
+                } else {
+                  hi = mid - 1;
+                }
+              }
+              if (best === 0 && curHTML.trim()) { flush(false); continue; }
+              // Avoid a single-word orphan at the end of a page if plenty of room remains next page
+              let take = Math.max(1, best);
+              if (take < 4 && curHTML.trim() && (words.length - pos) > 6) {
+                flush(false);
+                continue;
+              }
+              const chunkText = words.slice(pos, pos + take).join(' ');
+              curHTML += buildItemChunkHTML(false, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, '');
+              pos += take;
+              firstChunk = false;
+              if (pos < words.length) flush(false);
+            }
+          }
+        }
+      }
+      flush(false);
+      measurer.remove();
+      return pages.length ? pages : [makeBookHeaderHTML(entry)];
     }
 
     // --- Completion-Gated & Spoiler-Free Cadence (with Manual Override) ---
@@ -1288,7 +1764,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function askSelection(day) {
       const selection=window.getSelection();
       const quote=selection.toString().trim();
-      if(!quote || !document.querySelector('.passage-body')?.contains(selection.anchorNode)) {
+      const passageRoot = document.querySelector('.passage-body') || document.querySelector('.book-spread');
+      if(!quote || !passageRoot?.contains(selection.anchorNode)) {
         showToast('Select words in the passage first.'); return;
       }
       setDraft('question',day,'How does this language shape the argument or mood? “'+quote.slice(0,1200)+'”');
@@ -1485,11 +1962,125 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       state.selectedDay = dayNumber;
       state.tab = 'reader';
       state.readerSubTab = 'passage';
+      state.bookSpreadIndex = 0;
+      state.bookTurnDir = '';
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-    function setReaderSubTab(sub) { state.readerSubTab = sub; render(); }
-    function toggleFocusMode() { state.focusMode = !state.focusMode; render(); }
+    function setReaderSubTab(sub) { state.readerSubTab = sub; state.showAaDrawer = false; render(); }
+    function toggleFocusMode() {
+      state.focusMode = !state.focusMode;
+      state.showAaDrawer = false;
+      applyThemeAndScale();
+      render();
+    }
+    function setPref(key, value) {
+      state.envelope.preferences[key] = value;
+      if (key === 'layoutMode' || key === 'pageDensity' || key === 'bookSpread' || key === 'fontFamily' || key === 'fontSizePoints') {
+        state.bookTurnDir = '';
+      }
+      applyThemeAndScale();
+      persistLocal(true);
+      render();
+    }
+    function toggleLayoutMode() {
+      const next = state.envelope.preferences.layoutMode === 'Book Pages' ? 'Web Scroll' : 'Book Pages';
+      state.envelope.preferences.layoutMode = next;
+      state.bookSpreadIndex = 0;
+      state.bookTurnDir = '';
+      applyThemeAndScale();
+      persistLocal(true);
+      render();
+    }
+    function toggleQuietMode() {
+      state.envelope.preferences.minimalistMode = !state.envelope.preferences.minimalistMode;
+      applyThemeAndScale();
+      persistLocal(true);
+      render();
+    }
+    function toggleAaDrawer() {
+      state.showAaDrawer = !state.showAaDrawer;
+      render();
+    }
+    function turnBookSpread(delta) {
+      const next = Math.max(0, Math.min(state.bookLastSpreadCount - 1, state.bookSpreadIndex + delta));
+      if (next === state.bookSpreadIndex) return;
+      state.bookTurnDir = delta > 0 ? 'next' : 'prev';
+      state.bookSpreadIndex = next;
+      render();
+    }
+    function setBookSpread(index) {
+      const next = Math.max(0, Math.min(state.bookLastSpreadCount - 1, Number(index) || 0));
+      if (next === state.bookSpreadIndex) return;
+      state.bookTurnDir = next > state.bookSpreadIndex ? 'next' : 'prev';
+      state.bookSpreadIndex = next;
+      render();
+    }
+    function fontOptionsHTML(selectedName) {
+      return FONT_GROUPS.map(g =>
+        `<optgroup label="${escHTML(g.label)}">${g.fonts.map(f =>
+          `<option value="${escHTML(f.name)}" ${selectedName === f.name ? 'selected' : ''}>${escHTML(f.name)} — ${escHTML(f.blurb)}</option>`
+        ).join('')}</optgroup>`
+      ).join('');
+    }
+    function renderAaDrawer() {
+      const p = state.envelope.preferences || {};
+      const layout = p.layoutMode || 'Web Scroll';
+      const dens = p.pageDensity || 'Balanced';
+      const turn = p.pageTurnStyle || 'Slide';
+      const spread = p.bookSpread || 'Auto';
+      return `
+        <div class="aa-drawer" id="aaDrawer">
+          <div class="aa-row">
+            <span class="aa-label">Mode</span>
+            <div class="seg">
+              ${['Web Scroll', 'Book Pages'].map(m => `<button class="${layout === m ? 'active' : ''}" onclick="setPref('layoutMode','${m}')">${m}</button>`).join('')}
+            </div>
+          </div>
+          <div class="aa-row">
+            <span class="aa-label">Theme</span>
+            <div class="seg">
+              ${['Paper', 'Sepia', 'Dark'].map(t => `<button class="${(p.theme || 'Paper') === t ? 'active' : ''}" onclick="setTheme('${t}')">${t}</button>`).join('')}
+            </div>
+            <div class="row" style="gap:4px;">
+              <button class="btn small" onclick="adjustPassageSize(-1)">A−</button>
+              <span class="muted" style="min-width:34px;text-align:center;">${Math.round(p.fontSizePoints || 18)}</span>
+              <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
+            </div>
+          </div>
+          <div class="aa-row">
+            <span class="aa-label">Typeface</span>
+            <select style="flex:1;max-width:320px;padding:6px 8px;font-size:0.82rem;" onchange="setPref('fontFamily', this.value)">
+              ${fontOptionsHTML(p.fontFamily || 'Georgia')}
+            </select>
+          </div>
+          <div class="aa-row">
+            <span class="aa-label">Density</span>
+            <div class="seg">
+              ${['Airy', 'Balanced', 'Compact'].map(d => `<button class="${dens === d ? 'active' : ''}" onclick="setPref('pageDensity','${d}')">${d}</button>`).join('')}
+            </div>
+          </div>
+          ${layout === 'Book Pages' ? `
+            <div class="aa-row">
+              <span class="aa-label">Page Turn</span>
+              <div class="seg">
+                ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${turn === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
+              </div>
+            </div>
+            <div class="aa-row">
+              <span class="aa-label">Spread</span>
+              <div class="seg">
+                ${['Auto', 'Single Page', 'Two Pages'].map(sp => `<button class="${spread === sp ? 'active' : ''}" onclick="setPref('bookSpread','${sp}')">${sp}</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div class="aa-row">
+            <span class="aa-label">Quiet Edition</span>
+            <button class="btn small ${p.minimalistMode ? 'primary' : ''}" onclick="toggleQuietMode()">${p.minimalistMode ? 'ON (Minimal)' : 'OFF (Full)'}</button>
+          </div>
+        </div>
+      `;
+    }
     function adjustPassageSize(delta) {
       const cur = state.envelope.preferences.fontSizePoints || 18;
       state.envelope.preferences.fontSizePoints = Math.min(28, Math.max(14, cur + delta));
@@ -1635,6 +2226,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>`
           : '');
 
+      const isMinimal = Boolean(state.envelope.preferences?.minimalistMode);
+      const quietStripHTML = `
+        <div class="quiet-day-strip">
+          ${visible.map((r, i) => `${i > 0 ? '<span style="opacity:0.45;">·</span>' : ''}<button class="quiet-day-btn ${r.dayNumber === active?.dayNumber ? 'active' : ''}" onclick="openDay(${r.dayNumber})">${labelFor(r)}${r.completed ? ' ✓' : ''}</button>`).join('')}
+        </div>
+      `;
+
       return `
         <section class="card folio">
           <svg aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax meet">
@@ -1652,6 +2250,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
           ${active ? `<button class="btn" onclick="openDay(${active.dayNumber})">${active.completed ? 'Review reading' : 'Begin reading'} &nbsp; →</button>` : ''}
         </section>
+        ${isMinimal ? quietStripHTML : `
         <div class="folio-stats">
           <span>${stats.completedCount} of ${stats.totalCount} days complete</span>
           <span>Quiz average · ${stats.avgScore}/3</span>
@@ -1693,48 +2292,130 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           </div>
         ` : ''}
         ${state.pairingShareURL ? '' : pairingPromptHTML}
+        `}
       `;
     }
 
     function renderReader() {
       const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay) || state.envelope.readings[0];
       if (!entry) return '<div class="card">No reading selected.</div>';
+      const prefs = state.envelope.preferences || {};
+      const isMinimal = Boolean(prefs.minimalistMode);
+      const isBook = prefs.layoutMode === 'Book Pages';
+      const showLineNums = prefs.showLineNumbersForVerse !== false;
 
       const subNav = state.focusMode ? '' : `
-        <div class="row" style="margin-bottom:12px;">
+        <div class="row" style="margin-bottom:10px;">
           <button class="btn small ${state.readerSubTab === 'passage' ? 'primary' : ''}" onclick="setReaderSubTab('passage')">Passage</button>
           <button class="btn small ${state.readerSubTab === 'quiz' ? 'primary' : ''}" onclick="setReaderSubTab('quiz')">Quiz ${entry.completed ? `(${entry.score}/3)` : ''}</button>
           <button class="btn small ${state.readerSubTab === 'words' ? 'primary' : ''}" onclick="setReaderSubTab('words')">5 Words</button>
           <button class="btn small ${state.readerSubTab === 'ai' ? 'primary' : ''}" onclick="setReaderSubTab('ai')">✨ AI Seminar</button>
-          <button class="btn small" style="margin-left:auto;" onclick="toggleFocusMode()">⛶ Focus</button>
+          <div style="margin-left:auto;display:flex;gap:6px;">
+            ${state.readerSubTab === 'passage' ? `<button class="btn small" onclick="toggleLayoutMode()" id="layoutToggleBtn">${isBook ? '📜 Web' : '📖 Book'}</button>` : ''}
+            ${state.readerSubTab === 'passage' ? `<button class="btn small ${state.showAaDrawer ? 'primary' : ''}" onclick="toggleAaDrawer()" id="aaToggleBtn">Aa</button>` : ''}
+            <button class="btn small" onclick="toggleFocusMode()">⛶ Focus</button>
+          </div>
         </div>
       `;
 
       if (state.readerSubTab === 'passage' || state.focusMode) {
-        const blocksHTML = (entry.textBlocks || []).map((b) => {
-          const isVerse = b.type !== 'prose_paragraph';
+        const aaHTML = (!state.focusMode && state.showAaDrawer) ? renderAaDrawer() : '';
+
+        if (isBook) {
+          applyThemeAndScale();
+          const geom = computeBookGeometry();
+          const pages = paginatePassageDOM(entry, geom);
+          const spreadCount = Math.max(1, Math.ceil(pages.length / geom.cols));
+          state.bookLastSpreadCount = spreadCount;
+          state.bookLastPageCount = pages.length;
+          state.bookLastCols = geom.cols;
+          if (state.bookSpreadIndex >= spreadCount) state.bookSpreadIndex = spreadCount - 1;
+          if (state.bookSpreadIndex < 0) state.bookSpreadIndex = 0;
+
+          const idx = state.bookSpreadIndex;
+          const first = idx * geom.cols + 1;
+          const last = Math.min(first + geom.cols - 1, pages.length);
+          const pageLabel = (geom.cols === 2 && last > first) ? `Pages ${first}–${last} of ${pages.length}` : `Page ${first} of ${pages.length}`;
+          const turnStyle = prefs.pageTurnStyle || 'Slide';
+          let turnCls = '';
+          if (state.bookTurnDir) {
+            if (turnStyle === 'Slide') turnCls = state.bookTurnDir === 'next' ? 'turn-slide-next' : 'turn-slide-prev';
+            else if (turnStyle === 'Page Curl') turnCls = state.bookTurnDir === 'next' ? 'turn-curl-next' : 'turn-curl-prev';
+            else if (turnStyle === 'Fade') turnCls = 'turn-fade';
+          }
+          const pageColsHTML = Array.from({ length: geom.cols }, (_, c) => {
+            const pIdx = idx * geom.cols + c;
+            const pHTML = pIdx < pages.length ? pages[pIdx] : '';
+            const padStyle = `padding:${geom.padY}px ${geom.padX}px ${geom.bottomNumPad}px;`;
+            return `
+              <div class="book-page" style="width:${geom.pageW}px;height:${geom.pageH}px;" data-page-num="${pIdx + 1}">
+                <div class="book-page-content" style="${padStyle}">${pHTML}</div>
+                ${pIdx < pages.length ? `<div class="book-page-num">${pIdx + 1}</div>` : ''}
+              </div>
+              ${geom.cols === 2 && c === 0 ? '<div class="book-spine"></div>' : ''}
+            `;
+          }).join('');
+          const isLastSpread = idx >= spreadCount - 1;
+
           return `
-            <div class="passage-block ${isVerse ? 'verse-block' : ''}">
-              ${b.speaker ? `<div class="passage-speaker">${escHTML(b.speaker)}</div>` : ''}
-              <div>${(b.lines || []).map((l) => escHTML(l)).join('<br>')}</div>
+            ${subNav}
+            ${aaHTML}
+            <div class="book-reader" data-cols="${geom.cols}" data-turn="${escHTML(turnStyle)}" data-density="${escHTML(prefs.pageDensity || 'Balanced')}">
+              <div class="book-topbar">
+                <span class="muted" style="font-size:0.78rem;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
+                <div class="row" style="gap:6px;">
+                  ${!state.focusMode ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
+                  ${!state.focusMode && !isMinimal ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop' : '🔊 Listen'}</button>` : ''}
+                </div>
+              </div>
+              <div class="book-stage" id="bookStage" ontouchstart="window.__btx=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-(window.__btx||0);if(Math.abs(dx)>44)turnBookSpread(dx<0?1:-1)">
+                <div class="book-tap-zone left" onclick="turnBookSpread(-1)" aria-label="Previous page"></div>
+                <div class="book-spread ${turnCls}" id="bookSpread">${pageColsHTML}</div>
+                <div class="book-tap-zone right" onclick="turnBookSpread(1)" aria-label="Next page"></div>
+              </div>
+              <div class="book-footer">
+                <button class="btn small" id="bookPrevBtn" onclick="turnBookSpread(-1)" ${idx === 0 ? 'disabled' : ''}>←</button>
+                ${spreadCount > 1 ? `<input id="bookScrubber" type="range" min="0" max="${spreadCount - 1}" step="1" value="${idx}" oninput="setBookSpread(this.value)">` : '<span style="flex:1"></span>'}
+                <span class="book-page-indicator" id="bookPageIndicator">${pageLabel}</span>
+                ${isLastSpread
+                  ? `<button class="btn small primary" id="bookFinishBtn" onclick="setReaderSubTab('quiz')">Quiz & Notes →</button>`
+                  : `<button class="btn small" id="bookNextBtn" onclick="turnBookSpread(1)">→</button>`}
+              </div>
             </div>
           `;
-        }).join('');
+        }
+
+        const blocksHTML = renderPassageBlocksHTML(entry, showLineNums);
+        const translatorLine = shouldShowTranslator(entry) ? `<div class="muted" style="font-size:0.82rem;margin-bottom:6px;">Translated by ${escHTML(entry.translator)}</div>` : '';
+        const reflectionHTML = `
+          <div class="card">
+            <h3>Open Question to Sit With</h3>
+            <p style="font-family:var(--serif);font-style:italic;margin:6px 0 12px;">“${escHTML(entry.openQuestion)}”</p>
+            <textarea id="reflectionInput" oninput="setDraft('reflection',${entry.dayNumber},this.value)" placeholder="Optional private reflection (auto-syncs across Mac & iPhone)...">${escHTML(getDraft('reflection',entry.dayNumber) ?? entry.personalReflection ?? '')}</textarea>
+            <div style="margin-top:8px;text-align:right;">
+              <button class="btn primary small" onclick="saveReflection(${entry.dayNumber})">Save Reflection</button>
+            </div>
+          </div>
+        `;
 
         return `
           ${subNav}
-          <div class="card ${state.focusMode ? 'focus-borderless' : ''}">
-            <div class="space-between" style="margin-bottom:8px;">
-              <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
-              ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen'}</button>` : ''}
-            </div>
-            <h1 style="font-size:1.65rem;">${escHTML(entry.workTitle)}</h1>
-            <div class="sub" style="margin-bottom:10px;">${escHTML(entry.author)} · ${escHTML(entry.year)} · ${escHTML(entry.excerptLabel)}</div>
-            ${!state.focusMode ? `
+          ${aaHTML}
+          <div class="card passage-card-shell passage-card-pad ${state.focusMode ? 'focus-borderless' : ''}">
+            ${!isMinimal ? `
+              <div class="space-between" style="margin-bottom:8px;">
+                <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
+                ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen'}</button>` : ''}
+              </div>
+            ` : ''}
+            <h1 style="font-size:${isMinimal ? '1.5rem' : '1.65rem'};">${escHTML(entry.workTitle)}</h1>
+            <div class="sub" style="margin-bottom:8px;">${escHTML(entry.author)} · ${escHTML(entry.year)}${isMinimal ? '' : ' · ' + escHTML(entry.excerptLabel)}</div>
+            ${translatorLine}
+            ${(!state.focusMode && !isMinimal) ? `
               <div class="row" style="margin-bottom:12px;">
-                <button class="btn small ${state.envelope.preferences.theme === 'Paper' ? 'primary' : ''}" onclick="setTheme('Paper')">Paper</button>
-                <button class="btn small ${state.envelope.preferences.theme === 'Sepia' ? 'primary' : ''}" onclick="setTheme('Sepia')">Sepia</button>
-                <button class="btn small ${state.envelope.preferences.theme === 'Dark' ? 'primary' : ''}" onclick="setTheme('Dark')">Dark</button>
+                <button class="btn small ${prefs.theme === 'Paper' ? 'primary' : ''}" onclick="setTheme('Paper')">Paper</button>
+                <button class="btn small ${prefs.theme === 'Sepia' ? 'primary' : ''}" onclick="setTheme('Sepia')">Sepia</button>
+                <button class="btn small ${prefs.theme === 'Dark' ? 'primary' : ''}" onclick="setTheme('Dark')">Dark</button>
                 <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
                 <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
               </div>
@@ -1749,16 +2430,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="passage-body">${blocksHTML}</div>
           </div>
 
-          ${!state.focusMode ? `
-            <div class="card">
-              <h3>Open Question to Sit With</h3>
-              <p style="font-family:var(--serif);font-style:italic;margin:6px 0 12px;">“${escHTML(entry.openQuestion)}”</p>
-              <textarea id="reflectionInput" oninput="setDraft('reflection',${entry.dayNumber},this.value)" placeholder="Optional private reflection (auto-syncs across Mac & iPhone)...">${escHTML(getDraft('reflection',entry.dayNumber) ?? entry.personalReflection ?? '')}</textarea>
-              <div style="margin-top:8px;text-align:right;">
-                <button class="btn primary small" onclick="saveReflection(${entry.dayNumber})">Save Reflection</button>
-              </div>
-            </div>
-          ` : ''}
+          ${!state.focusMode ? (isMinimal
+            ? `<details class="card"><summary class="muted" style="cursor:pointer;font-weight:600;">Notes & Reflection</summary><div style="margin-top:10px;">${reflectionHTML.replace(/^[\s\S]*<h3>/, '<h3>').replace(/<\/div>\s*$/, '')}</div></details>`
+            : reflectionHTML) : ''}
         `;
       }
 
@@ -2015,6 +2689,55 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
         <div class="card">
           <h3>📖 Reading Preferences</h3>
+          <div class="aa-row" style="margin-bottom:12px;">
+            <span>Reading Mode</span>
+            <div class="seg">
+              ${['Web Scroll', 'Book Pages'].map(m => `<button class="${(state.envelope.preferences.layoutMode || 'Web Scroll') === m ? 'active' : ''}" onclick="setPref('layoutMode','${m}')">${m}</button>`).join('')}
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label class="muted">Reading Typeface</label>
+            <select style="margin-top:4px;" onchange="setPref('fontFamily', this.value)">
+              ${fontOptionsHTML(state.envelope.preferences.fontFamily || 'Georgia')}
+            </select>
+          </div>
+          <div class="aa-row" style="margin-bottom:12px;">
+            <span>Page Density</span>
+            <div class="seg">
+              ${['Airy', 'Balanced', 'Compact'].map(d => `<button class="${(state.envelope.preferences.pageDensity || 'Balanced') === d ? 'active' : ''}" onclick="setPref('pageDensity','${d}')">${d}</button>`).join('')}
+            </div>
+          </div>
+          <div class="aa-row" style="margin-bottom:12px;">
+            <span>Book Page Turn</span>
+            <div class="seg">
+              ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${(state.envelope.preferences.pageTurnStyle || 'Slide') === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
+            </div>
+          </div>
+          <div class="aa-row" style="margin-bottom:12px;">
+            <span>Book Spread</span>
+            <div class="seg">
+              ${['Auto', 'Single Page', 'Two Pages'].map(sp => `<button class="${(state.envelope.preferences.bookSpread || 'Auto') === sp ? 'active' : ''}" onclick="setPref('bookSpread','${sp}')">${sp}</button>`).join('')}
+            </div>
+          </div>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Global App Font Scale (${Math.round((state.envelope.preferences.globalFontScale || 1) * 100)}%)</span>
+            <input type="range" min="0.85" max="1.4" step="0.05" style="width:140px;accent-color:var(--accent);" value="${state.envelope.preferences.globalFontScale || 1}" oninput="setPref('globalFontScale', Number(this.value))">
+          </div>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Passage Base Size (${Math.round(state.envelope.preferences.fontSizePoints || 18)} pt)</span>
+            <div class="row" style="gap:6px;">
+              <button class="btn small" onclick="adjustPassageSize(-1)">A−</button>
+              <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
+            </div>
+          </div>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Verse Line Numbers (1, 5, 10…)</span>
+            <button class="btn small ${state.envelope.preferences.showLineNumbersForVerse !== false ? 'primary' : ''}" onclick="setPref('showLineNumbersForVerse', state.envelope.preferences.showLineNumbersForVerse === false)">${state.envelope.preferences.showLineNumbersForVerse !== false ? 'ON' : 'OFF'}</button>
+          </div>
+          <div class="space-between" style="margin-bottom:12px;">
+            <span>Quiet / Minimalist Edition</span>
+            <button class="btn small ${state.envelope.preferences.minimalistMode ? 'primary' : ''}" onclick="toggleQuietMode()">${state.envelope.preferences.minimalistMode ? 'ON (Pure Reading)' : 'OFF (Full)'}</button>
+          </div>
           <div class="space-between" style="margin-bottom:12px;">
             <span>Spoiler-Free Daily Cadence</span>
             <button class="btn small ${state.envelope.preferences.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${state.envelope.preferences.hideFutureSpoilers !== false ? 'ON (No Spoilers)' : 'OFF (Show All 28 Days)'}</button>
@@ -2041,10 +2764,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
 
     function render() {
+      const prefs = state.envelope.preferences || {};
+      const isBookView = state.tab === 'reader' && (state.readerSubTab === 'passage' || state.focusMode) && prefs.layoutMode === 'Book Pages';
       document.getElementById('subDate').textContent = `BJT ${todayBJTString()}`;
       document.getElementById('topbar').classList.toggle('hidden', state.focusMode);
       document.getElementById('tabbar').classList.toggle('hidden', state.focusMode);
       document.getElementById('focusPill').classList.toggle('hidden', !state.focusMode);
+      const shell = document.getElementById('appShell');
+      if (shell) {
+        shell.classList.toggle('book-active', isBookView);
+        shell.classList.toggle('focus-active', state.focusMode);
+      }
+      const focusLayoutBtn = document.getElementById('focusModeLayoutBtn');
+      if (focusLayoutBtn) {
+        focusLayoutBtn.textContent = prefs.layoutMode === 'Book Pages' ? '📜' : '📖';
+        focusLayoutBtn.title = prefs.layoutMode === 'Book Pages' ? 'Switch to Web Scroll' : 'Switch to Book Pages';
+      }
 
       ['today', 'reader', 'vocab', 'progress', 'settings'].forEach((t) => {
         const btn = document.getElementById('tab-' + t);
@@ -2057,6 +2792,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       else if (state.tab === 'vocab') root.innerHTML = renderVocabAndCraft();
       else if (state.tab === 'progress') root.innerHTML = renderProgress();
       else root.innerHTML = renderSettings();
+      state.bookTurnDir = '';
     }
 
     async function bootstrap() {
@@ -2104,6 +2840,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       applyThemeAndScale();
       render();
+
+      window.addEventListener('resize', () => {
+        clearTimeout(window.__resizeTimer);
+        window.__resizeTimer = setTimeout(() => {
+          if (state.tab === 'reader' && state.envelope?.preferences?.layoutMode === 'Book Pages' && (state.readerSubTab === 'passage' || state.focusMode)) {
+            render();
+          }
+        }, 120);
+      });
+      document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement?.tagName || '').toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+        if (state.tab === 'reader' && state.envelope?.preferences?.layoutMode === 'Book Pages' && (state.readerSubTab === 'passage' || state.focusMode)) {
+          if (e.key === 'ArrowRight') { e.preventDefault(); turnBookSpread(1); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); turnBookSpread(-1); }
+        }
+      });
 
       // Automatic background sync on launch, foreground return, and every 60s
       runAutoSync(false);

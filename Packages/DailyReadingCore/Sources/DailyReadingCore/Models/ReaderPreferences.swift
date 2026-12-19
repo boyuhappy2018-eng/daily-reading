@@ -61,17 +61,104 @@ public enum ReaderFontFamily: String, Codable, CaseIterable, Hashable, Sendable,
     case newYork = "New York"
     case palatino = "Palatino"
     case baskerville = "Baskerville"
+    case charter = "Charter"
+    case sfRounded = "SF Soft Rounded"
+    case avenirNext = "Avenir Next"
+    case optima = "Optima"
+    case gillSans = "Gill Sans"
+    case systemSans = "San Francisco"
 
     public var id: String { rawValue }
 
     public var postScriptFamilyName: String {
         switch self {
-        case .georgia: return "Georgia"
-        case .newYork: return "New York"
-        case .palatino: return "Palatino"
-        case .baskerville: return "Baskerville"
+        case .systemSans: return "SF Pro Text"
+        case .sfRounded: return "SF Pro Rounded"
+        default: return rawValue
         }
     }
+
+    public var isSans: Bool {
+        switch self {
+        case .avenirNext, .optima, .gillSans, .systemSans, .sfRounded: return true
+        default: return false
+        }
+    }
+
+    public var blurb: String {
+        switch self {
+        case .georgia: return "Classic screen serif"
+        case .newYork: return "Editorial Apple serif"
+        case .palatino: return "Renaissance calligraphic"
+        case .baskerville: return "Eighteenth-century transitional"
+        case .charter: return "Crisp book serif"
+        case .sfRounded: return "Gentle rounded humanist"
+        case .avenirNext: return "Warm humanist sans (Frutiger school)"
+        case .optima: return "Soft flared humanist"
+        case .gillSans: return "Friendly British humanist"
+        case .systemSans: return "Clean modern sans"
+        }
+    }
+
+    public var cssStack: String {
+        switch self {
+        case .georgia: return "Georgia, 'Times New Roman', serif"
+        case .newYork: return "'New York', ui-serif, Georgia, serif"
+        case .palatino: return "Palatino, 'Palatino Linotype', 'Book Antiqua', serif"
+        case .baskerville: return "Baskerville, 'Baskerville Old Face', Georgia, serif"
+        case .charter: return "Charter, 'Bitstream Charter', Georgia, serif"
+        case .sfRounded: return "ui-rounded, 'SF Pro Rounded', 'Avenir Next', system-ui, sans-serif"
+        case .avenirNext: return "'Avenir Next', Avenir, 'Segoe UI', Candara, sans-serif"
+        case .optima: return "Optima, Candara, 'Segoe UI', sans-serif"
+        case .gillSans: return "'Gill Sans', 'Gill Sans MT', Calibri, sans-serif"
+        case .systemSans: return "-apple-system, 'SF Pro Text', system-ui, sans-serif"
+        }
+    }
+}
+
+public enum ReaderLayoutMode: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case webScroll = "Web Scroll"
+    case bookPages = "Book Pages"
+    public var id: String { rawValue }
+}
+
+public enum PageTurnStyle: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case slide = "Slide"
+    case curl = "Page Curl"
+    case fade = "Fade"
+    case instant = "Instant"
+    public var id: String { rawValue }
+}
+
+public enum PageDensity: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case airy = "Airy"
+    case balanced = "Balanced"
+    case compact = "Compact"
+    public var id: String { rawValue }
+
+    /// Horizontal and vertical page margin as a fraction of the page size.
+    public var marginFraction: Double {
+        switch self {
+        case .airy: return 0.11
+        case .balanced: return 0.08
+        case .compact: return 0.05
+        }
+    }
+
+    public var lineHeightMultiplier: Double {
+        switch self {
+        case .airy: return 1.62
+        case .balanced: return 1.48
+        case .compact: return 1.34
+        }
+    }
+}
+
+public enum BookSpreadPreference: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
+    case auto = "Auto"
+    case single = "Single Page"
+    case twoPage = "Two Pages"
+    public var id: String { rawValue }
 }
 
 public enum ReadingColumnWidth: String, Codable, CaseIterable, Hashable, Sendable, Identifiable {
@@ -126,6 +213,10 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var requireCompletionBeforeAdvancing: Bool
     public var manuallyUnlockedDays: [Int]
     public var preferredNarrationVoice: String
+    public var layoutMode: ReaderLayoutMode
+    public var pageTurnStyle: PageTurnStyle
+    public var pageDensity: PageDensity
+    public var bookSpread: BookSpreadPreference
 
     public init(
         theme: ReaderTheme = .paper,
@@ -151,7 +242,11 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         hideFutureSpoilers: Bool = true,
         requireCompletionBeforeAdvancing: Bool = true,
         manuallyUnlockedDays: [Int] = [],
-        preferredNarrationVoice: String = "Charon"
+        preferredNarrationVoice: String = "Charon",
+        layoutMode: ReaderLayoutMode = .webScroll,
+        pageTurnStyle: PageTurnStyle = .slide,
+        pageDensity: PageDensity = .balanced,
+        bookSpread: BookSpreadPreference = .auto
     ) {
         self.theme = theme
         self.fontFamily = fontFamily
@@ -177,6 +272,10 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = requireCompletionBeforeAdvancing
         self.manuallyUnlockedDays = manuallyUnlockedDays
         self.preferredNarrationVoice = preferredNarrationVoice
+        self.layoutMode = layoutMode
+        self.pageTurnStyle = pageTurnStyle
+        self.pageDensity = pageDensity
+        self.bookSpread = bookSpread
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -204,12 +303,16 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case requireCompletionBeforeAdvancing
         case manuallyUnlockedDays
         case preferredNarrationVoice
+        case layoutMode
+        case pageTurnStyle
+        case pageDensity
+        case bookSpread
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.theme = try c.decodeIfPresent(ReaderTheme.self, forKey: .theme) ?? .paper
-        self.fontFamily = try c.decodeIfPresent(ReaderFontFamily.self, forKey: .fontFamily) ?? .georgia
+        self.fontFamily = (try c.decodeIfPresent(String.self, forKey: .fontFamily)).flatMap(ReaderFontFamily.init(rawValue:)) ?? .georgia
         self.fontSizePoints = try c.decodeIfPresent(Double.self, forKey: .fontSizePoints) ?? 18.0
         self.globalFontScale = try c.decodeIfPresent(Double.self, forKey: .globalFontScale) ?? 1.0
         self.lineSpacingPoints = try c.decodeIfPresent(Double.self, forKey: .lineSpacingPoints) ?? 7.0
@@ -232,5 +335,9 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = try c.decodeIfPresent(Bool.self, forKey: .requireCompletionBeforeAdvancing) ?? true
         self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
+        self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll
+        self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .slide
+        self.pageDensity = (try c.decodeIfPresent(String.self, forKey: .pageDensity)).flatMap(PageDensity.init(rawValue:)) ?? .balanced
+        self.bookSpread = (try c.decodeIfPresent(String.self, forKey: .bookSpread)).flatMap(BookSpreadPreference.init(rawValue:)) ?? .auto
     }
 }

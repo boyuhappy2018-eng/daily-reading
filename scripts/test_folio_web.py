@@ -6,7 +6,8 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1] / 'docs'
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    exe = shutil.which('chromium') or shutil.which('google-chrome')
+    browser = pw.chromium.launch(headless=True, **({'executable_path': exe} if exe else {}))
     page = browser.new_page(service_workers='block', viewport={'width':390,'height':844})
     page.set_default_timeout(3200)
     errors = []

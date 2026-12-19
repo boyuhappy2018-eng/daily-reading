@@ -19,6 +19,8 @@ public struct ReadingDetailView: View {
     @State private var showInspector: Bool = true
     @State private var inspectorTab: InspectorStudyTab = .quiz
     @State private var showFocusAI: Bool = false
+    @State private var showStudySheet: Bool = false
+    @State private var isOuterLandscape: Bool = true
     @State private var useTwoColumnInFocus: Bool = true
     @State private var isHoveringFocusPill: Bool = false
     @State private var narration = PassageNarrationService.shared
@@ -47,8 +49,12 @@ public struct ReadingDetailView: View {
     }
 
     private var activeColumnMaxWidth: CGFloat {
-        if isFocusMode && useTwoColumnInFocus {
+        if let entry = resolvedEntry, isFocusMode && useTwoColumnInFocus && canTwoColumnWeb(entry) {
             return 1180
+        }
+        if let entry = resolvedEntry,
+           isFocusMode && !entry.textBlocks.contains(where: { $0.type != .proseParagraph }) && store.preferences.readingColumnWidth == .standard {
+            return 760
         }
         let base = isFocusMode
             ? store.preferences.readingColumnWidth.focusMaxWidth
@@ -82,7 +88,24 @@ public struct ReadingDetailView: View {
                 )
             }
         }
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { isOuterLandscape = geo.size.width > geo.size.height }
+                    .onChange(of: geo.size) { _, newSize in
+                        isOuterLandscape = newSize.width > newSize.height
+                    }
+            }
+        )
         .background(palette.canvasBackground.ignoresSafeArea())
+        .onAppear {
+            if store.preferences.minimalistMode { showInspector = false }
+        }
+        .onChange(of: store.preferences.minimalistMode) { _, minimal in
+            withAnimation(.easeInOut(duration: 0.18)) {
+                showInspector = !minimal
+            }
+        }
         .onChange(of: isFocusMode) { _, nowFocused in
             if !nowFocused {
                 showFocusAI = false
@@ -96,6 +119,9 @@ public struct ReadingDetailView: View {
         let defaultInspectorWidth = LiteraryTypography.scaled(390, by: max(0.95, scale))
 
         let contentScroll = ZStack(alignment: .topTrailing) {
+            if store.preferences.layoutMode == .bookPages {
+                bookBody(for: entry)
+            } else {
             ScrollView {
                 VStack(alignment: .center, spacing: isFocusMode ? 32 : 26) {
                     LiteraryPassageView(
@@ -139,6 +165,7 @@ public struct ReadingDetailView: View {
                 .padding(.top, isFocusMode ? 44 : 24)
                 .padding(.bottom, 40)
             }
+            }
 
             if isFocusMode {
                 floatingFocusControlsPill(for: entry)
@@ -156,6 +183,17 @@ public struct ReadingDetailView: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    toggleLayoutMode()
+                } label: {
+                    Label(
+                        store.preferences.layoutMode == .bookPages ? "Web Scroll" : "Book Pages",
+                        systemImage: store.preferences.layoutMode == .bookPages ? "scroll" : "book"
+                    )
+                }
+                .help("Switch between continuous web scrolling and Book Pages")
+                .accessibilityIdentifier("toggle_layout_mode_button")
+
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         isFocusMode.toggle()
@@ -230,6 +268,71 @@ public struct ReadingDetailView: View {
         }
     }
 
+    private func toggleLayoutMode() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            store.preferences.layoutMode = store.preferences.layoutMode == .bookPages ? .webScroll : .bookPages
+        }
+    }
+
+    private func canTwoColumnWeb(_ entry: ReadingEntryDTO) -> Bool {
+        let verse = entry.textBlocks.contains { $0.type != .proseParagraph }
+        if verse {
+            let lines = entry.textBlocks.reduce(0) { $0 + $1.lines.count }
+            return lines >= 14
+        }
+        let words = entry.textBlocks.reduce(0) { sum, b in
+            sum + b.lines.reduce(0) { $0 + $1.text.split(whereSeparator: { $0.isWhitespace }).count }
+        }
+        return words >= 140
+    }
+
+    @ViewBuilder
+    private func studyCardsStack(for entry: ReadingEntryDTO) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            QuickCheckQuizView(entry: entry, store: store)
+            VocabularyFiveCardView(entry: entry, store: store)
+            AuthorBackgroundCardView(entry: entry, palette: palette)
+            OpenQuestionReflectionCardView(entry: entry, store: store)
+            GeminiSeminarTutorView(entry: entry, store: store)
+        }
+    }
+
+    @ViewBuilder
+    private func bookBody(for entry: ReadingEntryDTO) -> some View {
+        BookPagedReaderView(
+            entry: entry,
+            store: store,
+            palette: palette,
+            isFocusMode: isFocusMode,
+            isOuterLandscape: isOuterLandscape
+        ) {
+            if allowRightInspector && !isFocusMode {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    showInspector = true
+                    inspectorTab = .quiz
+                }
+            } else {
+                showStudySheet = true
+            }
+        }
+        .padding(.top, isFocusMode ? 38 : 4)
+        .sheet(isPresented: $showStudySheet) {
+            NavigationStack {
+                ScrollView {
+                    studyCardsStack(for: entry)
+                        .padding()
+                }
+                .background(palette.canvasBackground)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showStudySheet = false }
+                    }
+                }
+            }
+            .frame(minWidth: 420, minHeight: 520)
+        }
+    }
+
     private func floatingFocusControlsPill(for entry: ReadingEntryDTO) -> some View {
         let isPlayingThis = (narration.activeDayNumber == entry.dayNumber && narration.isPlaying)
         return HStack(spacing: 8) {
@@ -275,15 +378,26 @@ public struct ReadingDetailView: View {
             Divider().frame(height: 12)
 
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    useTwoColumnInFocus.toggle()
-                }
+                toggleLayoutMode()
             } label: {
-                Image(systemName: useTwoColumnInFocus ? "rectangle.split.2x1" : "rectangle")
+                Image(systemName: store.preferences.layoutMode == .bookPages ? "scroll" : "book")
                     .font(.caption.weight(.semibold))
             }
             .buttonStyle(.plain)
-            .help(useTwoColumnInFocus ? "Switch to Single Column" : "Switch to Two-Column Book Spread")
+            .help(store.preferences.layoutMode == .bookPages ? "Switch to Web Scroll" : "Switch to Book Pages")
+
+            if store.preferences.layoutMode == .webScroll && canTwoColumnWeb(entry) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        useTwoColumnInFocus.toggle()
+                    }
+                } label: {
+                    Image(systemName: useTwoColumnInFocus ? "rectangle.split.2x1" : "rectangle")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.plain)
+                .help(useTwoColumnInFocus ? "Switch to Single Column" : "Switch to Two-Column Spread")
+            }
 
             Button("A-") {
                 store.preferences.fontSizePoints = max(14, store.preferences.fontSizePoints - 1)

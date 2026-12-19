@@ -38,11 +38,13 @@ public struct TodayDashboardView: View {
                     streakHeroBanner
                 }
                 morningReadingCard
-                unitStripSelector
-                if !store.preferences.minimalistMode {
+                if store.preferences.minimalistMode {
+                    quietDaySwitcher
+                } else {
+                    unitStripSelector
                     owlAccountabilityBanner
+                    eveningModuleSection
                 }
-                eveningModuleSection
             }
             .frame(maxWidth: 780, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -117,6 +119,31 @@ public struct TodayDashboardView: View {
         let unitNum = activeReading.unitNumber
         let sameUnit = store.readings.filter { $0.unitNumber == unitNum }
         return sameUnit.isEmpty ? Array(store.readings.prefix(7)) : sameUnit
+    }
+
+    private var quietDaySwitcher: some View {
+        let unlockedDays = store.visibleReadings
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(unlockedDays.enumerated()), id: \.element.id) { idx, item in
+                    if idx > 0 {
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(palette.mutedInk.opacity(0.6))
+                    }
+                    Button {
+                        openReading(day: item.dayNumber)
+                    } label: {
+                        Text(item.completed ? "\(item.studyLabel) ✓" : item.studyLabel)
+                            .font(.caption.weight(item.dayNumber == activeReading.dayNumber ? .semibold : .regular))
+                            .foregroundStyle(item.dayNumber == activeReading.dayNumber ? palette.accent : palette.secondaryInk)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("unit_strip_day_\(item.dayNumber)")
+                }
+            }
+            .padding(.horizontal, 2)
+        }
     }
 
     private var unitStripSelector: some View {
@@ -211,22 +238,25 @@ public struct TodayDashboardView: View {
                     .foregroundStyle(palette.secondaryInk)
             }
 
-            GeometryReader { proxy in
-                HStack(spacing: 4) {
-                    ForEach(currentUnitReadings) { reading in
-                        Capsule().fill(reading.completed ? palette.accent : palette.borderHairline)
+            if !store.preferences.minimalistMode {
+                GeometryReader { proxy in
+                    HStack(spacing: 4) {
+                        ForEach(currentUnitReadings) { reading in
+                            Capsule().fill(reading.completed ? palette.accent : palette.borderHairline)
+                        }
                     }
+                    .frame(width: proxy.size.width)
                 }
-                .frame(width: proxy.size.width)
+                .frame(height: 4)
+                .accessibilityHidden(true)
             }
-            .frame(height: 4)
-            .accessibilityHidden(true)
 
             Text(activeReading.excerptLabel)
                 .font(.subheadline)
                 .foregroundStyle(palette.secondaryInk)
 
-            if PassageLayoutEngine.shouldDisplayExcerptContext(for: activeReading),
+            if !store.preferences.minimalistMode,
+               PassageLayoutEngine.shouldDisplayExcerptContext(for: activeReading),
                let ctx = activeReading.excerptContext {
                 Text(ctx)
                     .font(.footnote)
@@ -238,9 +268,11 @@ public struct TodayDashboardView: View {
             }
 
             VStack(alignment: .leading, spacing: 12) {
-                Text("\(activeReading.vocabulary.count) words · \(activeReading.quiz.count) questions")
-                    .font(.caption)
-                    .foregroundStyle(palette.mutedInk)
+                if !store.preferences.minimalistMode {
+                    Text("\(activeReading.vocabulary.count) words · \(activeReading.quiz.count) questions")
+                        .font(.caption)
+                        .foregroundStyle(palette.mutedInk)
+                }
                 Button {
                     openReading(day: activeReading.dayNumber)
                 } label: {
