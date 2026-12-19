@@ -7,6 +7,20 @@ public struct RenderedLineDescriptor: Hashable, Sendable, Identifiable {
     public let globalVerseLineNumber: Int?
     public let text: String
     public let indentPoints: Double
+
+    public init(
+        blockIndex: Int,
+        lineIndex: Int,
+        globalVerseLineNumber: Int?,
+        text: String,
+        indentPoints: Double
+    ) {
+        self.blockIndex = blockIndex
+        self.lineIndex = lineIndex
+        self.globalVerseLineNumber = globalVerseLineNumber
+        self.text = text
+        self.indentPoints = indentPoints
+    }
 }
 
 public struct RenderedBlockDescriptor: Hashable, Sendable, Identifiable {

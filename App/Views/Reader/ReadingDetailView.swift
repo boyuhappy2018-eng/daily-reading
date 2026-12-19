@@ -281,7 +281,7 @@ public struct ReadingDetailView: View {
             return lines >= 14
         }
         let words = entry.textBlocks.reduce(0) { sum, b in
-            sum + b.lines.reduce(0) { $0 + $1.text.split(whereSeparator: { $0.isWhitespace }).count }
+            sum + b.lines.reduce(0) { $0 + $1.split(whereSeparator: { $0.isWhitespace }).count }
         }
         return words >= 140
     }
