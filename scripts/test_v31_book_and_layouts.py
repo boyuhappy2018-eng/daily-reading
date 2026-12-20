@@ -170,6 +170,37 @@ with sync_playwright() as pw:
     assert "Optima" in page_m.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--passage-font')")
     print("PASS Aa drawer + Optima humanist sans live switch")
 
+    # 6. Verify PWA Gemini 3.8 TTS uses speech_metadata and pure verbatim text
+    tts_check = page_m.evaluate("""async () => {
+      state.aiConfig.provider = 'googleGemini';
+      state.aiConfig.apiKey = 'test-key-tts';
+      state.envelope.preferences.preferredNarrationVoice = 'Aoede';
+      let capturedUrl = '';
+      let capturedBody = null;
+      const origFetch = window.fetch;
+      window.fetch = async (u, o) => {
+        capturedUrl = String(u);
+        capturedBody = JSON.parse(o.body);
+        const dummyPcm = btoa(String.fromCharCode(...new Uint8Array(64)));
+        return new Response(JSON.stringify({
+          candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/l16', data: dummyPcm } }] } }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      };
+      const entry = state.envelope.readings.find(r => r.dayNumber === 3);
+      const blobUrl = await fetchGeminiTTSBlobURL(entry, 'Aoede');
+      window.fetch = origFetch;
+      const part = capturedBody?.contents?.[0]?.parts?.[0] || {};
+      return {
+        urlOk: capturedUrl.includes('/v1beta/models/gemini-3.8-flash-tts:generateContent'),
+        hasMetaStyle: Boolean(part.speech_metadata?.style),
+        verbatimOnly: !String(part.text || '').includes('Royal Shakespeare Company') && String(part.text || '').includes(entry.workTitle),
+        voiceOk: capturedBody?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName === 'Aoede',
+        blobOk: typeof blobUrl === 'string' && blobUrl.startsWith('blob:')
+      };
+    }""")
+    assert all(tts_check.values()), f"Gemini 3.8 TTS check failed: {tts_check}"
+    print("PASS Gemini 3.8 Flash TTS payload (speech_metadata + pure verbatim text + WAV blob)")
+
     assert not errors, f"Desktop JS errors: {errors}"
     assert not errors_m, f"Mobile JS errors: {errors_m}"
     ctx.close()

@@ -133,19 +133,15 @@ public final class PassageNarrationService: NSObject {
 
     // MARK: - Gemini 3.8 Flash TTS (Studio-Grade Expressive Recitation)
 
+    private static let recitationStyle = "Unhurried, warm Royal Shakespeare Company audiobook narrator; expressive cadence honoring punctuation, verse pauses, and dramatic tension."
+
     private func buildRecitationScript(for entry: ReadingEntryDTO) -> String {
         let passage = entry.textBlocks.map { block in
             let header = block.speaker.map { "\($0).\n" } ?? ""
             return header + block.lines.joined(separator: "\n")
         }.joined(separator: "\n\n")
 
-        return """
-        Read the following classical literary passage aloud like a Royal Shakespeare Company audiobook narrator: unhurried, warm, deeply expressive, honoring punctuation, verse pauses, and dramatic tension. Do not add any commentary before or after the text.
-
-        \(entry.workTitle), by \(entry.author).
-
-        \(passage)
-        """
+        return "\(entry.workTitle), by \(entry.author).\n\n\(passage)"
     }
 
     private func cacheFileURL(dayNumber: Int, voiceName: String) -> URL? {
@@ -154,7 +150,46 @@ public final class PassageNarrationService: NSObject {
         }
         let dir = caches.appendingPathComponent("DailyReadingTTSCache", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("day_\(dayNumber)_\(voiceName).wav")
+        return dir.appendingPathComponent("day_\(dayNumber)_\(voiceName)_v2.wav")
+    }
+
+    private func buildTTSRequestBody(script: String, voiceName: String, includeMetadata: Bool) -> [String: Any] {
+        var part: [String: Any] = ["text": script]
+        if includeMetadata {
+            part["speech_metadata"] = [
+                "style": Self.recitationStyle
+            ]
+        }
+        return [
+            "contents": [
+                [
+                    "role": "user",
+                    "parts": [part]
+                ]
+            ],
+            "generationConfig": [
+                "responseModalities": ["AUDIO"],
+                "speechConfig": [
+                    "voiceConfig": [
+                        "prebuiltVoiceConfig": [
+                            "voiceName": voiceName
+                        ]
+                    ]
+                ]
+            ]
+        ]
+    }
+
+    private func sendTTSRequest(url: URL, apiKey: String, body: [String: Any]) async throws -> (Data, Int) {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        return (data, status)
     }
 
     private func fetchOrLoadCachedGeminiTTS(
@@ -175,36 +210,21 @@ public final class PassageNarrationService: NSObject {
         }
 
         let script = buildRecitationScript(for: entry)
-        let body: [String: Any] = [
-            "contents": [
-                [
-                    "role": "user",
-                    "parts": [["text": script]]
-                ]
-            ],
-            "generationConfig": [
-                "responseModalities": ["AUDIO"],
-                "speechConfig": [
-                    "voiceConfig": [
-                        "prebuiltVoiceConfig": [
-                            "voiceName": voiceName
-                        ]
-                    ]
-                ]
-            ]
-        ]
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 120
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+        var (data, status) = try await sendTTSRequest(
+            url: url,
+            apiKey: apiKey,
+            body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: true)
+        )
+        if status == 400 {
+            (data, status) = try await sendTTSRequest(
+                url: url,
+                apiKey: apiKey,
+                body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: false)
+            )
+        }
+        if !(200...299).contains(status) {
             let errText = String(decoding: data, as: UTF8.self)
-            throw CurriculumExpansionError.networkFailure("TTS HTTP \(http.statusCode): \(errText.prefix(180))")
+            throw CurriculumExpansionError.networkFailure("TTS HTTP \(status): \(errText.prefix(180))")
         }
 
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],

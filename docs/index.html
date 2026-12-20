@@ -587,6 +587,9 @@
       syncBusy: false,
       lastSyncText: 'Local',
       isSpeaking: false,
+      isLoadingAudio: false,
+      audioEl: null,
+      ttsCache: {},
       pairingShareURL: ''
     };
 
@@ -689,6 +692,7 @@
           pageTurnStyle: 'Slide',
           pageDensity: 'Balanced',
           bookSpread: 'Auto',
+          preferredNarrationVoice: 'Charon',
           hideFutureSpoilers: true,
           requireCompletionBeforeAdvancing: true,
           manuallyUnlockedDays: []
@@ -1766,19 +1770,104 @@
       }
     }
 
-    // --- Narration (Web Speech API on iOS/iPadOS) ---
-    function toggleNarration() {
-      if (!('speechSynthesis' in window)) { showToast('Speech not supported in this browser'); return; }
-      if (state.isSpeaking) {
-        window.speechSynthesis.cancel();
-        state.isSpeaking = false;
-        render();
-        return;
+    // --- Narration (Gemini 3.8 Flash TTS with speech_metadata + Web Speech Fallback) ---
+    const STUDIO_VOICES = [
+      { id: 'Charon', label: 'Charon — Deep Resonant Baritone' },
+      { id: 'Aoede', label: 'Aoede — Warm Lyric Alto' },
+      { id: 'Kore', label: 'Kore — Clear Seminar Voice' },
+      { id: 'Fenrir', label: 'Fenrir — Dramatic Stage Voice' },
+      { id: 'Puck', label: 'Puck — Lively Essayist' }
+    ];
+    const TTS_RECITATION_STYLE = 'Unhurried, warm Royal Shakespeare Company audiobook narrator; expressive cadence honoring punctuation, verse pauses, and dramatic tension.';
+
+    function buildVerbatimRecitationScript(entry) {
+      const passage = (entry.textBlocks || []).map((b) => {
+        const head = b.speaker ? `${b.speaker}.\n` : '';
+        return head + (b.lines || []).join('\n');
+      }).join('\n\n');
+      return `${entry.workTitle}, by ${entry.author}.\n\n${passage}`;
+    }
+
+    function ensureWavBytes(rawBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+      if (rawBytes.length >= 4 && rawBytes[0] === 0x52 && rawBytes[1] === 0x49 && rawBytes[2] === 0x46 && rawBytes[3] === 0x46) {
+        return rawBytes;
       }
-      const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay);
-      if (!entry) return;
-      const text = `${entry.workTitle}, by ${entry.author}. ` + (entry.textBlocks || []).map((b) => b.lines.join(' ')).join(' ');
-      const u = new SpeechSynthesisUtterance(text);
+      const byteRate = sampleRate * channels * (bitsPerSample / 8);
+      const blockAlign = channels * (bitsPerSample / 8);
+      const dataSize = rawBytes.length;
+      const out = new Uint8Array(44 + dataSize);
+      const view = new DataView(out.buffer);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) out[off + i] = s.charCodeAt(i); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, channels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+      out.set(rawBytes, 44);
+      return out;
+    }
+
+    function stopNarration() {
+      if (state.audioEl) {
+        try { state.audioEl.pause(); state.audioEl.currentTime = 0; } catch (_) {}
+        state.audioEl = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      state.isLoadingAudio = false;
+      state.isSpeaking = false;
+    }
+
+    async function fetchGeminiTTSBlobURL(entry, voiceName) {
+      const cacheKey = `${entry.dayNumber}:${voiceName}`;
+      if (state.ttsCache[cacheKey]) return state.ttsCache[cacheKey];
+      const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+      const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
+      const url = `${versioned}/models/gemini-3.8-flash-tts:generateContent`;
+      const script = buildVerbatimRecitationScript(entry);
+      const makePayload = (withMeta) => {
+        const part = withMeta ? { text: script, speech_metadata: { style: TTS_RECITATION_STYLE } } : { text: script };
+        return {
+          contents: [{ role: 'user', parts: [part] }],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+          }
+        };
+      };
+      const send = (withMeta) => fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.aiConfig.apiKey.trim() },
+        body: JSON.stringify(makePayload(withMeta))
+      });
+      let res = await send(true);
+      if (res.status === 400) res = await send(false);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const b64 = parts.find((p) => p.inlineData?.data)?.inlineData?.data;
+      if (!b64) throw new Error('No audio bytes returned by Gemini TTS.');
+      const bin = atob(b64);
+      const raw = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+      const wav = ensureWavBytes(raw);
+      const blobURL = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      state.ttsCache[cacheKey] = blobURL;
+      return blobURL;
+    }
+
+    function speakWithBrowserFallback(entry) {
+      if (!('speechSynthesis' in window)) { showToast('Speech not supported in this browser'); return; }
+      const u = new SpeechSynthesisUtterance(buildVerbatimRecitationScript(entry));
       u.lang = 'en-US';
       u.rate = 0.94;
       u.onend = () => { state.isSpeaking = false; render(); };
@@ -1786,6 +1875,40 @@
       state.isSpeaking = true;
       window.speechSynthesis.speak(u);
       render();
+    }
+
+    async function toggleNarration() {
+      if (state.isSpeaking || state.isLoadingAudio) {
+        stopNarration();
+        render();
+        return;
+      }
+      const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay);
+      if (!entry) return;
+      const canUseGeminiTTS = state.aiConfig.provider === 'googleGemini' && Boolean((state.aiConfig.apiKey || '').trim());
+      const voiceName = state.envelope.preferences?.preferredNarrationVoice || 'Charon';
+      if (canUseGeminiTTS) {
+        state.isLoadingAudio = true;
+        render();
+        try {
+          const blobURL = await fetchGeminiTTSBlobURL(entry, voiceName);
+          if (!state.isLoadingAudio) return; // cancelled while loading
+          const audio = new Audio(blobURL);
+          audio.onended = () => { state.isSpeaking = false; state.audioEl = null; render(); };
+          audio.onerror = () => { state.isSpeaking = false; state.audioEl = null; render(); };
+          state.audioEl = audio;
+          state.isLoadingAudio = false;
+          state.isSpeaking = true;
+          render();
+          await audio.play();
+          showToast(`Gemini 3.8 Studio Voice (${voiceName})`);
+          return;
+        } catch (err) {
+          state.isLoadingAudio = false;
+          showToast(`Gemini TTS unavailable (${err.message || err}); using device voice.`);
+        }
+      }
+      speakWithBrowserFallback(entry);
     }
 
     // --- Actions ---
@@ -2201,7 +2324,7 @@
                 <span class="muted" style="font-size:0.78rem;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
                 <div class="row" style="gap:6px;">
                   ${!state.focusMode ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
-                  ${!state.focusMode && !isMinimal ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop' : '🔊 Listen'}</button>` : ''}
+                  ${!state.focusMode && !isMinimal ? `<button class="btn small" onclick="toggleNarration()">${state.isLoadingAudio ? '⏳ Loading…' : (state.isSpeaking ? '⏹ Stop' : '🔊 Listen')}</button>` : ''}
                 </div>
               </div>
               <div class="book-stage" id="bookStage" ontouchstart="window.__btx=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-(window.__btx||0);if(Math.abs(dx)>44)turnBookSpread(dx<0?1:-1)">
@@ -2241,7 +2364,7 @@
             ${!isMinimal ? `
               <div class="space-between" style="margin-bottom:8px;">
                 <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
-                ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen'}</button>` : ''}
+                ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isLoadingAudio ? '⏳ Loading…' : (state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen')}</button>` : ''}
               </div>
             ` : ''}
             <h1 style="font-size:${isMinimal ? '1.5rem' : '1.65rem'};">${escHTML(entry.workTitle)}</h1>
@@ -2506,13 +2629,14 @@
           <div class="strip" style="margin-bottom:10px;">
             <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
             <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+            <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
             <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
             <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
           </div>
-          <p class="sub">OpenAI API usage is billed separately from ChatGPT Plus. Clear the current key before switching services.</p>
+          <p class="sub">One Google Gemini API key covers Seminar chat, Search grounding, and Gemini 3.8 Studio Voice narration. Clear the current key before switching services.</p>
           <label class="muted">Provider</label>
           <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
-            <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search)</option>
+            <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
             <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
           </select>
           <label class="muted">API Key</label>
@@ -2535,6 +2659,12 @@
             <label class="muted">Reading Typeface</label>
             <select style="margin-top:4px;" onchange="setPref('fontFamily', this.value)">
               ${fontOptionsHTML(state.envelope.preferences.fontFamily || 'Georgia')}
+            </select>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label class="muted">AI Studio Narration Voice (Gemini 3.8 TTS)</label>
+            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
+              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(state.envelope.preferences.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
             </select>
           </div>
           <div class="aa-row" style="margin-bottom:12px;">
