@@ -441,11 +441,11 @@ public struct LiteraryPassageView: View {
             }
         }
         .padding(isActive ? 12 : 0)
-        .background(isActive ? palette.cardBackground : Color.clear)
+        .background(isActive ? palette.elevatedCard : Color.clear)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(isActive ? palette.hairline : Color.clear, lineWidth: 1)
+                .stroke(isActive ? palette.borderHairline : Color.clear, lineWidth: 1)
         )
     }
 
@@ -1597,10 +1597,10 @@ public struct CompactNarrationDockView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
         .frame(maxWidth: 680)
-        .background(palette.cardBackground.opacity(0.96))
+        .background(palette.elevatedCard.opacity(0.96))
         .clipShape(Capsule())
         .overlay(
-            Capsule().stroke(palette.hairline, lineWidth: 1)
+            Capsule().stroke(palette.borderHairline, lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 4)
         .accessibilityIdentifier("compact_narration_dock")
