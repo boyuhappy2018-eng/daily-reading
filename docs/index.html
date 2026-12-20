@@ -509,23 +509,146 @@
     .tabbar button { min-width:0; padding:5px; color:var(--ink2) }
     .tabbar svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65; fill:none; stroke-linejoin:round; stroke-linecap:round }
     [data-theme="dark"] .btn.primary { color:#211913 }
+
+    /* Audiobook Narration Card & Floating Mini-Dock */
+    .narration-card {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin: 10px 0 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .narration-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .narration-scrub-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .narration-scrubber {
+      flex: 1;
+      accent-color: var(--accent);
+      min-width: 72px;
+      height: 18px;
+      cursor: pointer;
+    }
+    .narration-time {
+      font-family: var(--sans);
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink2);
+      white-space: nowrap;
+      background: none;
+      border: 0;
+      padding: 0;
+      min-width: 34px;
+      text-align: center;
+    }
+    .narration-time.clickable { cursor: pointer; }
+    .narration-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--ink2);
+    }
+    .narration-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+    }
+    .narration-select {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      font-family: var(--sans);
+      cursor: pointer;
+    }
+    .audio-dock {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      z-index: 90;
+      width: min(680px, calc(100vw - 24px));
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .audio-dock.in-focus {
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+    .audio-dock.in-book {
+      bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    }
+    .audio-dock.in-focus.in-book {
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+    .audio-dock .dock-btn {
+      background: var(--subtle);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .audio-dock .dock-btn.play {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .audio-dock.hidden { display: none; }
+    .has-audio-dock #mainContent { padding-bottom: 140px; }
     @media(max-width:560px) {
       .folio .copy { max-width:100% }
       .folio svg { width:72%; height:65%; opacity:.64 }
       .folio .btn { margin-top:48px }
       .tabbar button { font-size:.68rem; padding-inline:2px }
+      .audio-dock { gap: 5px; padding: 6px 9px; }
     }
   </style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
   <div id="focusPill" class="focus-pill hidden">
-    <button class="btn small" onclick="toggleNarration()" title="Listen">🔊</button>
+    <button id="focusNarrationBtn" class="btn small" onclick="toggleNarration()" title="Listen / Pause">🔊</button>
     <button id="focusModeLayoutBtn" class="btn small" onclick="toggleLayoutMode()" title="Switch Web Scroll / Book Pages">📖</button>
     <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
     <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
     <button class="btn small primary" onclick="toggleFocusMode()">Exit Focus</button>
   </div>
+  <div id="audioDock" class="audio-dock hidden" role="region" aria-label="Narration player"></div>
 
   <div id="appShell" class="app-shell">
     <div id="topbar" class="topbar">
@@ -588,8 +711,27 @@
       lastSyncText: 'Local',
       isSpeaking: false,
       isLoadingAudio: false,
+      audioPaused: false,
+      audioDay: null,
+      audioVoice: null,
+      audioCurrentTime: 0,
+      audioDuration: 0,
+      audioRate: 1.0,
+      audioShowRemaining: false,
+      audioEngine: '',
+      audioUsingFallback: false,
+      audioError: '',
+      audioIsScrubbing: false,
+      audioLoadingToken: 0,
+      audioFallbackScript: '',
+      audioFallbackSliceOffset: 0,
+      audioFallbackCharOffset: 0,
+      audioLastPersistTick: 0,
+      audioPositions: {},
       audioEl: null,
       ttsCache: {},
+      britishVoices: [],
+      loadingBritishVoices: false,
       pairingShareURL: ''
     };
 
@@ -1771,14 +1913,109 @@
     }
 
     // --- Narration (Gemini 3.8 Flash TTS with speech_metadata + Web Speech Fallback) ---
+    const BRITISH_VOICES_KEY = 'DailyReading.pwa.britishVoices.v1';
     const STUDIO_VOICES = [
-      { id: 'Charon', label: 'Charon — Deep Resonant Baritone' },
-      { id: 'Aoede', label: 'Aoede — Warm Lyric Alto' },
-      { id: 'Kore', label: 'Kore — Clear Seminar Voice' },
-      { id: 'Fenrir', label: 'Fenrir — Dramatic Stage Voice' },
-      { id: 'Puck', label: 'Puck — Lively Essayist' }
+      { id: 'Charon', label: 'Charon — Oxford Scholar (Deep Baritone)', short: 'Charon', style: 'Measured, erudite Oxford scholar and BBC Radio 4 narrator; refined diction, unhurried breath, quiet gravitas honoring verse meter and punctuation.' },
+      { id: 'Algenib', label: 'Algenib — Tragic Stage (Gravelly & Weighty)', short: 'Algenib', style: 'Seasoned classical stage actor delivering Shakespearean tragedy; resonant gravelly timbre, deliberate dramatic pauses, restrained power.' },
+      { id: 'Gacrux', label: 'Gacrux — Royal Matriarch (Poised Authority)', short: 'Gacrux', style: 'Dignified, aristocratic matron with regal poise and cultured enunciation; calm sovereign authority, crystal-clear consonants, measured cadence.' },
+      { id: 'Sadaltager', label: 'Sadaltager — Senior Fellow (Erudite Lecturer)', short: 'Sadaltager', style: 'Well-educated university don reading literary prose aloud in a quiet library; lucid phrasing, warm intellectual curiosity, classic pacing.' },
+      { id: 'Fenrir', label: 'Fenrir — Tempestuous Stage (Bold Drama)', short: 'Fenrir', style: 'Passionate West End and Royal Shakespeare Company performer; sweeping dynamic range, charged dramatic tension, theatrical clarity.' },
+      { id: 'Orus', label: 'Orus — Stern Orator (Commanding Cadence)', short: 'Orus', style: 'Formal, commanding classical orator; crisp rhetorical emphasis, balanced antitheses, stately gravity suited to epics and soliloquies.' },
+      { id: 'Iapetus', label: 'Iapetus — Classic Announcer (Sculpted Diction)', short: 'Iapetus', style: 'Classic literary broadcast voice; spotless articulation, balanced warmth, serene pacing suited to essays and nineteenth-century novels.' },
+      { id: 'Rasalgethi', label: 'Rasalgethi — Literary Historian (Thoughtful)', short: 'Rasalgethi', style: 'Reflective historian and essayist; articulate, poised storytelling with subtle intellectual emphasis and generous breathing room.' },
+      { id: 'Aoede', label: 'Aoede — Lyric Alto (Musical & Poetic)', short: 'Aoede', style: 'Warm, graceful lyric alto reading poetry; delicate musical phrasing, tender emotional nuance, honoring line breaks and assonance.' },
+      { id: 'Sulafat', label: 'Sulafat — Fireside Storyteller (Intimate)', short: 'Sulafat', style: 'Gentle, cultured fireside audiobook narrator; enveloping warmth, unhurried intimacy, soft transitions suited to reflective prose.' },
+      { id: 'Despina', label: 'Despina — Velvet Prose (Smooth & Refined)', short: 'Despina', style: 'Silky, poised literary reader; effortless elegance, smooth legato phrasing, refined classical sensibility.' },
+      { id: 'Kore', label: 'Kore — Clear Seminar (Crisp & Incisive)', short: 'Kore', style: 'Sharp, articulate seminar leader; clean modern diction, confident steady pacing, attentive to irony and argument structure.' },
+      { id: 'Puck', label: 'Puck — Witty Essayist (Sprightly & Dry)', short: 'Puck', style: 'Cultured, nimble reader with dry literary wit; agile comedic timing, sparkling irony, expressive charm without rushing.' },
+      { id: 'Enceladus', label: 'Enceladus — Midnight Reader (Soft & Reflective)', short: 'Enceladus', style: 'Quiet, breathy late-night reader of gothic verse and confessions; hushed atmosphere, delicate pauses, haunting intimacy.' }
     ];
-    const TTS_RECITATION_STYLE = 'Unhurried, warm Royal Shakespeare Company audiobook narrator; expressive cadence honoring punctuation, verse pauses, and dramatic tension.';
+    const TTS_RECITATION_STYLE = 'Unhurried, cultured Royal Shakespeare Company audiobook narrator; refined British cadence honoring punctuation, verse pauses, and dramatic tension.';
+
+    function voiceOptionFor(id) {
+      const uk = (state.britishVoices || []).find((v) => v.id === id);
+      if (uk) return uk;
+      return STUDIO_VOICES.find((v) => v.id === id) || null;
+    }
+    function voiceShortLabel(id) {
+      const opt = voiceOptionFor(id);
+      return opt ? (opt.short || opt.label) : id;
+    }
+    function voiceStyleFor(id) {
+      const opt = voiceOptionFor(id);
+      return (opt && opt.style) ? opt.style : TTS_RECITATION_STYLE;
+    }
+    function loadCachedBritishVoices() {
+      try {
+        const parsed = safeParseJSON(localStorage.getItem(BRITISH_VOICES_KEY), []);
+        if (Array.isArray(parsed)) state.britishVoices = parsed;
+      } catch (_) {}
+    }
+    function rankBritishLibraryVoices(raw) {
+      const seen = new Set();
+      const scored = [];
+      for (const item of (raw || [])) {
+        const id = String(item?.id || '').trim();
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const disp = String(item.display_name || item.displayName || id);
+        const accent = String(item.accent || 'British');
+        const persona = String(item.persona || '');
+        const ctx = String(item.context || '');
+        const gender = String(item.gender || '');
+        const pitch = String(item.pitch || '').toLowerCase();
+        const desc = String(item.description || '');
+        const hay = `${id} ${disp} ${accent} ${persona} ${ctx} ${desc}`.toLowerCase();
+        let score = 0;
+        if (/rp|received|posh|royal|oxford|cambridge|upper/.test(hay)) score += 45;
+        if (/london|southern|british|bbc|england/.test(hay)) score += 20;
+        if (/audiobook|narrat|story|classic|literar|poetry/.test(hay)) score += 35;
+        if (/dramat|theat|stage|actor|shakespear/.test(hay)) score += 30;
+        if (/advisor|educat|professor|author|host|documentary/.test(hay)) score += 22;
+        if (/warm|calm|deep|rich|resonant|refined|authorit/.test(hay)) score += 16;
+        if (pitch === 'low') score += 14;
+        else if (pitch === 'medium') score += 8;
+        if (/scottish|irish|welsh/.test(hay)) score += 12;
+        if (/kid|child|teen|gamer|sales/.test(hay)) score -= 40;
+        const cleanRole = persona.split('/').pop().trim();
+        const short = (disp && disp !== id && !disp.toLowerCase().startsWith('en-gb-'))
+          ? disp
+          : id.replace(/^en-gb-/i, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        const meta = [gender ? gender[0].toUpperCase() + gender.slice(1) : '', pitch ? `${pitch[0].toUpperCase() + pitch.slice(1)} Pitch` : '', accent, cleanRole].filter(Boolean).join(' · ');
+        scored.push({
+          score,
+          voice: {
+            id,
+            short,
+            label: `${short} — ${meta || 'British Library Voice'}`,
+            style: `Native British literary audiobook narrator; authentic ${accent} accent, unhurried refined phrasing, honoring punctuation, verse pauses, and dramatic tension.`
+          }
+        });
+      }
+      return scored.sort((a, b) => (b.score - a.score) || a.voice.short.localeCompare(b.voice.short)).slice(0, 18).map((x) => x.voice);
+    }
+    async function loadBritishVoicesIfNeeded(force = false) {
+      if (state.aiConfig.provider !== 'googleGemini' || !(state.aiConfig.apiKey || '').trim()) return;
+      if (!force && Array.isArray(state.britishVoices) && state.britishVoices.length > 0) return;
+      if (state.loadingBritishVoices) return;
+      state.loadingBritishVoices = true;
+      try {
+        const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+        const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
+        const url = `${versioned}/voices?type=prebuilt&language_code=en-GB&page_size=200`;
+        const res = await fetch(url, { headers: { 'x-goog-api-key': state.aiConfig.apiKey.trim() } });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        const ranked = rankBritishLibraryVoices(data.voices || []);
+        if (ranked.length > 0) {
+          state.britishVoices = ranked;
+          try { localStorage.setItem(BRITISH_VOICES_KEY, JSON.stringify(ranked)); } catch (_) {}
+          if (state.tab === 'reader') render();
+        }
+      } catch (_) {} finally {
+        state.loadingBritishVoices = false;
+      }
+    }
 
     function buildVerbatimRecitationScript(entry) {
       const passage = (entry.textBlocks || []).map((b) => {
@@ -1815,9 +2052,91 @@
       return out;
     }
 
-    function stopNarration() {
+    const AUDIO_POS_KEY = 'DailyReading.pwa.audioPositions.v1';
+    const AUDIO_RATE_KEY = 'DailyReading.pwa.audioRate.v1';
+    const AUDIO_RATES = [0.75, 0.85, 1.0, 1.15, 1.25, 1.5, 1.75, 2.0];
+    const FALLBACK_CHARS_PER_SEC = 14.5;
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '0:00';
+      const total = Math.floor(sec);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      const ss = String(s).padStart(2, '0');
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}`;
+      return `${m}:${ss}`;
+    }
+
+    function formatRate(rate) {
+      const n = Number(rate) || 1;
+      if (Math.abs(n - Math.round(n)) < 0.01) return `${Math.round(n)}x`;
+      return `${n.toFixed(2).replace(/0$/, '')}x`;
+    }
+
+    function loadAudioPrefsAndPositions() {
+      try {
+        const rawRate = parseFloat(localStorage.getItem(AUDIO_RATE_KEY) || '1');
+        if (Number.isFinite(rawRate) && rawRate >= 0.5 && rawRate <= 2.0) state.audioRate = rawRate;
+        const parsed = safeParseJSON(localStorage.getItem(AUDIO_POS_KEY), {});
+        if (parsed && typeof parsed === 'object') state.audioPositions = parsed;
+      } catch (_) {}
+    }
+
+    function saveAudioPositions() {
+      try { localStorage.setItem(AUDIO_POS_KEY, JSON.stringify(state.audioPositions || {})); } catch (_) {}
+    }
+
+    function savedAudioPos(day) {
+      const p = state.audioPositions?.[String(day)];
+      if (!p || !Number.isFinite(p.currentTime) || p.currentTime < 2.0) return null;
+      if (p.duration > 0 && p.currentTime >= p.duration - 1.5) return null;
+      return p;
+    }
+
+    function persistCurrentAudioPosition(force = false) {
+      if (state.audioDay == null || !Number.isFinite(state.audioCurrentTime) || state.audioCurrentTime < 1.0) return;
+      if (state.audioDuration > 0 && state.audioCurrentTime >= state.audioDuration - 1.5) {
+        clearAudioPos(state.audioDay);
+        return;
+      }
+      const now = Date.now();
+      if (!force && now - (state.audioLastPersistTick || 0) < 2500) return;
+      state.audioLastPersistTick = now;
+      state.audioPositions[String(state.audioDay)] = {
+        currentTime: state.audioCurrentTime,
+        duration: state.audioDuration || 0,
+        voiceName: state.audioVoice || (state.envelope?.preferences?.preferredNarrationVoice || 'Charon'),
+        updatedAt: now
+      };
+      saveAudioPositions();
+    }
+
+    function clearAudioPos(day) {
+      if (state.audioPositions && state.audioPositions[String(day)]) {
+        delete state.audioPositions[String(day)];
+        saveAudioPositions();
+      }
+    }
+
+    function isAudioActive(day = null) {
+      const active = Boolean(state.isLoadingAudio || state.isSpeaking || state.audioPaused);
+      if (!active) return false;
+      return day == null ? true : state.audioDay === day;
+    }
+
+    function stopNarration(clearSaved = false) {
+      if (clearSaved && state.audioDay != null) clearAudioPos(state.audioDay);
+      state.audioLoadingToken += 1;
       if (state.audioEl) {
-        try { state.audioEl.pause(); state.audioEl.currentTime = 0; } catch (_) {}
+        try {
+          state.audioEl.ontimeupdate = null;
+          state.audioEl.onloadedmetadata = null;
+          state.audioEl.onended = null;
+          state.audioEl.onerror = null;
+          state.audioEl.pause();
+          state.audioEl.currentTime = 0;
+        } catch (_) {}
         state.audioEl = null;
       }
       if ('speechSynthesis' in window) {
@@ -1825,32 +2144,197 @@
       }
       state.isLoadingAudio = false;
       state.isSpeaking = false;
+      state.audioPaused = false;
+      state.audioUsingFallback = false;
+      state.audioIsScrubbing = false;
+      state.audioDay = null;
+      state.audioCurrentTime = 0;
+      state.audioDuration = 0;
+      state.audioFallbackScript = '';
+      state.audioFallbackSliceOffset = 0;
+      state.audioFallbackCharOffset = 0;
+      updateMediaSession(null);
+    }
+
+    function dismissNarration() {
+      persistCurrentAudioPosition(true);
+      stopNarration(false);
+      render();
+    }
+
+    function cancelNarrationLoading() {
+      state.audioLoadingToken += 1;
+      state.isLoadingAudio = false;
+      state.audioError = '';
+      state.audioDay = null;
+      render();
+    }
+
+    function snapWordBoundary(text, near) {
+      const clamped = Math.min(Math.max(0, Math.floor(near)), Math.max(0, text.length - 1));
+      if (clamped <= 0) return 0;
+      if (/\s/.test(text[clamped])) return clamped;
+      let i = clamped;
+      while (i > 0 && !/\s/.test(text[i - 1])) i--;
+      return i;
+    }
+
+    function recomputeFallbackMetrics() {
+      const total = Math.max(1, (state.audioFallbackScript || '').length);
+      const cps = Math.max(6, FALLBACK_CHARS_PER_SEC * (state.audioRate || 1));
+      state.audioDuration = total / cps;
+      state.audioCurrentTime = Math.min(state.audioDuration, (state.audioFallbackCharOffset || 0) / cps);
+    }
+
+    function trailingLabelFor(cur, dur) {
+      if (state.audioShowRemaining && dur > 0) return `-${formatTime(Math.max(0, dur - cur))}`;
+      return formatTime(dur);
+    }
+
+    function updateAudioPlayerDOM(previewSec = null) {
+      const cur = previewSec != null ? previewSec : (state.audioCurrentTime || 0);
+      const dur = state.audioDuration || 0;
+      const maxVal = Math.max(dur, 0.1);
+      const pctStr = String(Math.min(maxVal, Math.max(0, cur)));
+      const elStr = formatTime(cur);
+      const trStr = trailingLabelFor(cur, dur);
+
+      ['audio', 'dock'].forEach((prefix) => {
+        const scrub = document.getElementById(prefix + 'Scrubber');
+        if (scrub && (previewSec != null || !state.audioIsScrubbing)) {
+          scrub.max = String(maxVal);
+          scrub.value = pctStr;
+        }
+        const elapsed = document.getElementById(prefix + 'Elapsed');
+        if (elapsed) elapsed.textContent = elStr;
+        const trailing = document.getElementById(prefix + 'Trailing');
+        if (trailing) trailing.textContent = trStr;
+      });
+
+      const focusBtn = document.getElementById('focusNarrationBtn');
+      if (focusBtn) {
+        const playingThis = state.audioDay === state.selectedDay && state.isSpeaking;
+        focusBtn.textContent = playingThis ? '⏸' : '🔊';
+        focusBtn.title = playingThis ? 'Pause narration' : 'Listen / Resume narration';
+      }
+      const bookBtn = document.getElementById('bookNarrationBtn');
+      if (bookBtn) {
+        const activeThis = isAudioActive(state.selectedDay);
+        const saved = savedAudioPos(state.selectedDay);
+        if (state.isLoadingAudio && activeThis) bookBtn.textContent = '⏳ Cancel';
+        else if (activeThis && state.isSpeaking) bookBtn.textContent = '⏸ Pause';
+        else if (activeThis && state.audioPaused) bookBtn.textContent = '▶ Resume';
+        else if (saved) bookBtn.textContent = `▶ Resume ${formatTime(saved.currentTime)}`;
+        else bookBtn.textContent = '🔊 Listen';
+      }
+    }
+
+    function shouldShowAudioDock() {
+      if (!isAudioActive()) return false;
+      const prefs = state.envelope?.preferences || {};
+      const inWebPassage = state.tab === 'reader' && state.readerSubTab === 'passage' && !state.focusMode && prefs.layoutMode !== 'Book Pages' && !prefs.minimalistMode;
+      return !inWebPassage;
+    }
+
+    function updateAudioDock() {
+      const dock = document.getElementById('audioDock');
+      const shell = document.getElementById('appShell');
+      if (!dock) return;
+      const visible = shouldShowAudioDock();
+      dock.classList.toggle('hidden', !visible);
+      if (shell) shell.classList.toggle('has-audio-dock', visible);
+      if (!visible) return;
+      const prefs = state.envelope?.preferences || {};
+      const isBook = state.tab === 'reader' && (state.readerSubTab === 'passage' || state.focusMode) && prefs.layoutMode === 'Book Pages';
+      dock.classList.toggle('in-focus', Boolean(state.focusMode));
+      dock.classList.toggle('in-book', Boolean(isBook));
+
+      if (state.isLoadingAudio) {
+        const voice = state.audioVoice || prefs.preferredNarrationVoice || 'Charon';
+        dock.innerHTML = `
+          <span style="font-size:0.78rem;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⏳ Loading studio voice (${escHTML(voiceShortLabel(voice))})…</span>
+          <button class="dock-btn" onclick="cancelNarrationLoading()" title="Cancel">✕</button>
+        `;
+        return;
+      }
+
+      const cur = state.audioCurrentTime || 0;
+      const dur = state.audioDuration || 0;
+      const maxVal = Math.max(dur, 0.1);
+      const dayBadge = state.audioDay != null && state.audioDay !== state.selectedDay ? `<span class="muted" style="font-size:0.7rem;white-space:nowrap;">D${state.audioDay}</span>` : '';
+      dock.innerHTML = `
+        ${dayBadge}
+        <button class="dock-btn" onclick="skipNarration(-10)" title="Back 10s">−10</button>
+        <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? '⏸' : '▶'}</button>
+        <button class="dock-btn" onclick="skipNarration(10)" title="Forward 10s">+10</button>
+        <span id="dockElapsed" class="narration-time">${formatTime(cur)}</span>
+        <input id="dockScrubber" class="narration-scrubber" type="range" min="0" max="${maxVal}" step="0.1" value="${Math.min(maxVal, cur)}"
+          oninput="previewScrub(this.value)" onchange="commitScrub(this.value)">
+        <button id="dockTrailing" class="narration-time clickable" onclick="toggleNarrationRemaining()" title="Toggle total / remaining time">${trailingLabelFor(cur, dur)}</button>
+        <button class="dock-btn" onclick="cycleNarrationRate()" title="Change speed">${formatRate(state.audioRate)}</button>
+        <button class="dock-btn" onclick="dismissNarration()" title="Close & save position">✕</button>
+      `;
+    }
+
+    function updateMediaSession(entry) {
+      if (!('mediaSession' in navigator)) return;
+      try {
+        if (!entry || !isAudioActive()) {
+          navigator.mediaSession.metadata = null;
+          navigator.mediaSession.playbackState = 'none';
+          return;
+        }
+        if (typeof MediaMetadata !== 'undefined') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: entry.workTitle,
+            artist: entry.author,
+            album: `Daily Reading · Day ${entry.dayNumber}`
+          });
+        }
+        navigator.mediaSession.playbackState = state.isSpeaking ? 'playing' : 'paused';
+        navigator.mediaSession.setActionHandler('play', () => resumeNarration());
+        navigator.mediaSession.setActionHandler('pause', () => pauseNarration());
+        navigator.mediaSession.setActionHandler('seekbackward', (d) => skipNarration(-(d?.seekOffset || 10)));
+        navigator.mediaSession.setActionHandler('seekforward', (d) => skipNarration(d?.seekOffset || 10));
+        navigator.mediaSession.setActionHandler('seekto', (d) => { if (Number.isFinite(d?.seekTime)) seekNarration(d.seekTime); });
+        if (state.audioDuration > 0 && navigator.mediaSession.setPositionState) {
+          navigator.mediaSession.setPositionState({
+            duration: state.audioDuration,
+            playbackRate: state.audioRate || 1,
+            position: Math.min(state.audioDuration, Math.max(0, state.audioCurrentTime || 0))
+          });
+        }
+      } catch (_) {}
     }
 
     async function fetchGeminiTTSBlobURL(entry, voiceName) {
-      const cacheKey = `${entry.dayNumber}:${voiceName}`;
+      const cacheKey = `${entry.dayNumber}:${voiceName}:v3`;
       if (state.ttsCache[cacheKey]) return state.ttsCache[cacheKey];
       const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
       const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
       const url = `${versioned}/models/gemini-3.8-flash-tts:generateContent`;
       const script = buildVerbatimRecitationScript(entry);
-      const makePayload = (withMeta) => {
-        const part = withMeta ? { text: script, speech_metadata: { style: TTS_RECITATION_STYLE } } : { text: script };
+      const style = voiceStyleFor(voiceName);
+      const makePayload = (withMeta, withLang) => {
+        const part = withMeta ? { text: script, speech_metadata: { style } } : { text: script };
+        const speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName } } };
+        if (withLang) speechConfig.languageCode = 'en-GB';
         return {
           contents: [{ role: 'user', parts: [part] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+            speechConfig
           }
         };
       };
-      const send = (withMeta) => fetch(url, {
+      const send = (withMeta, withLang) => fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.aiConfig.apiKey.trim() },
-        body: JSON.stringify(makePayload(withMeta))
+        body: JSON.stringify(makePayload(withMeta, withLang))
       });
-      let res = await send(true);
-      if (res.status === 400) res = await send(false);
+      let res = await send(true, true);
+      if (res.status === 400) res = await send(true, false);
+      if (res.status === 400) res = await send(false, false);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
       const parts = data.candidates?.[0]?.content?.parts || [];
@@ -1865,50 +2349,374 @@
       return blobURL;
     }
 
-    function speakWithBrowserFallback(entry) {
-      if (!('speechSynthesis' in window)) { showToast('Speech not supported in this browser'); return; }
-      const u = new SpeechSynthesisUtterance(buildVerbatimRecitationScript(entry));
-      u.lang = 'en-US';
-      u.rate = 0.94;
-      u.onend = () => { state.isSpeaking = false; render(); };
-      u.onerror = () => { state.isSpeaking = false; render(); };
-      state.isSpeaking = true;
-      window.speechSynthesis.speak(u);
-      render();
+    function bestBritishBrowserVoice() {
+      if (!('speechSynthesis' in window) || !window.speechSynthesis.getVoices) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const gb = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('en-gb'));
+      const score = (v) => {
+        const n = String(v.name || '').toLowerCase();
+        let s = 0;
+        if (n.includes('premium')) s += 40;
+        if (n.includes('enhanced') || n.includes('natural')) s += 30;
+        if (n.includes('daniel') || n.includes('serena') || n.includes('kate') || n.includes('arthur') || n.includes('oliver') || n.includes('martha')) s += 20;
+        if (n.includes('google uk english')) s += 15;
+        return s;
+      };
+      if (gb.length > 0) return gb.sort((a, b) => score(b) - score(a))[0];
+      return voices.find((v) => String(v.lang || '').toLowerCase().startsWith('en')) || null;
     }
 
-    async function toggleNarration() {
-      if (state.isSpeaking || state.isLoadingAudio) {
-        stopNarration();
+    function speakFallbackFromCharOffset(offset) {
+      if (!('speechSynthesis' in window)) { showToast('Speech not supported in this browser'); return; }
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+      const full = state.audioFallbackScript || '';
+      const safe = Math.min(Math.max(0, offset), Math.max(0, full.length - 1));
+      const slice = full.slice(safe);
+      if (!slice.trim()) return;
+      state.audioFallbackSliceOffset = safe;
+      state.audioFallbackCharOffset = safe;
+      const u = new SpeechSynthesisUtterance(slice);
+      u.lang = 'en-GB';
+      const chosen = bestBritishBrowserVoice();
+      if (chosen) u.voice = chosen;
+      u.rate = Math.min(2.0, Math.max(0.5, 0.94 * (state.audioRate || 1)));
+      u.onboundary = (e) => {
+        if (!state.audioUsingFallback || !state.isSpeaking || state.audioIsScrubbing) return;
+        const local = Number.isFinite(e.charIndex) ? e.charIndex : 0;
+        state.audioFallbackCharOffset = Math.min(full.length, state.audioFallbackSliceOffset + local);
+        recomputeFallbackMetrics();
+        updateAudioPlayerDOM();
+        persistCurrentAudioPosition(false);
+      };
+      u.onend = () => {
+        // Ignore synthetic cancel events during seek/pause/rate change
+        if (!state.audioUsingFallback || !state.isSpeaking) return;
+        if (state.audioDay != null) clearAudioPos(state.audioDay);
+        stopNarration(false);
+        render();
+      };
+      u.onerror = () => {
+        if (!state.audioUsingFallback || !state.isSpeaking) return;
+        stopNarration(false);
+        render();
+      };
+      window.speechSynthesis.speak(u);
+    }
+
+    function startFallbackSpeech(entry, startSec = 0, startFrac = null) {
+      if (!('speechSynthesis' in window)) {
+        state.isLoadingAudio = false;
+        showToast('Speech not supported in this browser');
         render();
         return;
       }
-      const entry = state.envelope.readings.find((r) => r.dayNumber === state.selectedDay);
+      state.audioFallbackScript = buildVerbatimRecitationScript(entry);
+      state.audioUsingFallback = true;
+      state.audioEngine = 'Device Neural Voice';
+      state.audioDay = entry.dayNumber;
+      const cps = Math.max(6, FALLBACK_CHARS_PER_SEC * (state.audioRate || 1));
+      const estTotal = Math.max(1, state.audioFallbackScript.length) / cps;
+      const targetSec = startFrac != null ? estTotal * Math.min(0.98, Math.max(0, startFrac)) : Math.min(Math.max(0, startSec), Math.max(0, estTotal - 1));
+      const offset = snapWordBoundary(state.audioFallbackScript, state.audioFallbackScript.length * (targetSec / estTotal));
+      state.audioDuration = estTotal;
+      state.audioCurrentTime = targetSec;
+      state.isLoadingAudio = false;
+      state.isSpeaking = true;
+      state.audioPaused = false;
+      speakFallbackFromCharOffset(offset);
+      updateMediaSession(entry);
+      render();
+    }
+
+    function attachAudioListeners(audio, entry, startSec, startFrac) {
+      let sought = false;
+      const applyStartSeek = () => {
+        if (sought) return;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          state.audioDuration = audio.duration;
+          const target = startFrac != null
+            ? audio.duration * Math.min(0.98, Math.max(0, startFrac))
+            : Math.min(Math.max(0, startSec), Math.max(0, audio.duration - 1.0));
+          if (target > 0.2) {
+            try { audio.currentTime = target; } catch (_) {}
+            state.audioCurrentTime = target;
+          }
+          sought = true;
+          updateAudioPlayerDOM();
+          updateMediaSession(entry);
+        }
+      };
+      audio.onloadedmetadata = applyStartSeek;
+      audio.ontimeupdate = () => {
+        if (state.audioEl !== audio || state.audioIsScrubbing) return;
+        state.audioCurrentTime = audio.currentTime || 0;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) state.audioDuration = audio.duration;
+        updateAudioPlayerDOM();
+        persistCurrentAudioPosition(false);
+      };
+      audio.onended = () => {
+        if (state.audioEl !== audio) return;
+        if (state.audioDay != null) clearAudioPos(state.audioDay);
+        stopNarration(false);
+        render();
+      };
+      audio.onerror = () => {
+        if (state.audioEl !== audio) return;
+        state.audioError = 'Audio playback failed.';
+        stopNarration(false);
+        render();
+      };
+      audio.playbackRate = state.audioRate || 1.0;
+    }
+
+    async function startNarration(entry, { voiceName = null, startSec = null, startFrac = null } = {}) {
       if (!entry) return;
+      const voice = voiceName || state.envelope?.preferences?.preferredNarrationVoice || 'Charon';
+      const saved = savedAudioPos(entry.dayNumber);
+      const desiredSec = startSec != null ? startSec : (saved ? saved.currentTime : 0);
+
+      stopNarration(false);
+      const token = ++state.audioLoadingToken;
+      state.audioDay = entry.dayNumber;
+      state.audioVoice = voice;
+      state.audioError = '';
+
       const canUseGeminiTTS = state.aiConfig.provider === 'googleGemini' && Boolean((state.aiConfig.apiKey || '').trim());
-      const voiceName = state.envelope.preferences?.preferredNarrationVoice || 'Charon';
       if (canUseGeminiTTS) {
+        loadBritishVoicesIfNeeded(false);
         state.isLoadingAudio = true;
+        state.audioEngine = `Gemini 3.8 Studio · ${voiceShortLabel(voice)}`;
         render();
         try {
-          const blobURL = await fetchGeminiTTSBlobURL(entry, voiceName);
-          if (!state.isLoadingAudio) return; // cancelled while loading
+          const blobURL = await fetchGeminiTTSBlobURL(entry, voice);
+          if (state.audioLoadingToken !== token) return;
           const audio = new Audio(blobURL);
-          audio.onended = () => { state.isSpeaking = false; state.audioEl = null; render(); };
-          audio.onerror = () => { state.isSpeaking = false; state.audioEl = null; render(); };
           state.audioEl = audio;
+          attachAudioListeners(audio, entry, desiredSec, startFrac);
           state.isLoadingAudio = false;
           state.isSpeaking = true;
-          render();
+          state.audioPaused = false;
+          state.audioUsingFallback = false;
           await audio.play();
-          showToast(`Gemini 3.8 Studio Voice (${voiceName})`);
+          updateMediaSession(entry);
+          render();
           return;
         } catch (err) {
+          if (state.audioLoadingToken !== token) return;
           state.isLoadingAudio = false;
-          showToast(`Gemini TTS unavailable (${err.message || err}); using device voice.`);
+          state.audioError = err.message || String(err);
+          showToast(`Studio voice unavailable; using device voice.`);
         }
+      } else {
+        state.audioError = '';
       }
-      speakWithBrowserFallback(entry);
+      if (state.audioLoadingToken !== token) return;
+      startFallbackSpeech(entry, desiredSec, startFrac);
+    }
+
+    function pauseNarration() {
+      if (!state.isSpeaking) return;
+      if (state.audioUsingFallback) {
+        try { window.speechSynthesis.pause(); } catch (_) {}
+      } else if (state.audioEl) {
+        try {
+          state.audioEl.pause();
+          state.audioCurrentTime = state.audioEl.currentTime || state.audioCurrentTime;
+          if (Number.isFinite(state.audioEl.duration) && state.audioEl.duration > 0) state.audioDuration = state.audioEl.duration;
+        } catch (_) {}
+      }
+      state.isSpeaking = false;
+      state.audioPaused = true;
+      persistCurrentAudioPosition(true);
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
+      updateMediaSession(entry);
+      render();
+    }
+
+    function resumeNarration() {
+      if (!state.audioPaused) return;
+      if (state.audioUsingFallback) {
+        try {
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          else speakFallbackFromCharOffset(state.audioFallbackCharOffset || 0);
+        } catch (_) {
+          speakFallbackFromCharOffset(state.audioFallbackCharOffset || 0);
+        }
+      } else if (state.audioEl) {
+        state.audioEl.playbackRate = state.audioRate || 1.0;
+        state.audioEl.play().catch(() => {});
+      }
+      state.isSpeaking = true;
+      state.audioPaused = false;
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
+      updateMediaSession(entry);
+      render();
+    }
+
+    function previewScrub(val) {
+      state.audioIsScrubbing = true;
+      const sec = Math.max(0, Number(val) || 0);
+      updateAudioPlayerDOM(sec);
+    }
+
+    function commitScrub(val) {
+      state.audioIsScrubbing = false;
+      seekNarration(Number(val) || 0);
+    }
+
+    function seekNarration(targetSec) {
+      if (!isAudioActive() || state.audioDuration <= 0) return;
+      const clamped = Math.min(Math.max(0, Number(targetSec) || 0), Math.max(0, state.audioDuration - 0.1));
+      state.audioCurrentTime = clamped;
+      if (state.audioUsingFallback) {
+        const ratio = clamped / Math.max(0.1, state.audioDuration);
+        const snapped = snapWordBoundary(state.audioFallbackScript, state.audioFallbackScript.length * ratio);
+        state.audioFallbackCharOffset = snapped;
+        if (state.isSpeaking) {
+          speakFallbackFromCharOffset(snapped);
+        } else {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+      } else if (state.audioEl) {
+        try { state.audioEl.currentTime = clamped; } catch (_) {}
+      }
+      persistCurrentAudioPosition(true);
+      updateAudioPlayerDOM();
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
+      updateMediaSession(entry);
+    }
+
+    function skipNarration(delta) {
+      seekNarration((state.audioCurrentTime || 0) + delta);
+    }
+
+    function restartNarration(dayNumber = null) {
+      const targetDay = dayNumber ?? state.audioDay ?? state.selectedDay;
+      clearAudioPos(targetDay);
+      if (isAudioActive(targetDay) && !state.isLoadingAudio) {
+        seekNarration(0);
+        if (state.audioPaused) resumeNarration();
+        return;
+      }
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === targetDay);
+      if (entry) startNarration(entry, { startSec: 0 });
+    }
+
+    function setNarrationRate(rate) {
+      const clamped = Math.min(2.0, Math.max(0.5, Number(rate) || 1.0));
+      state.audioRate = clamped;
+      try { localStorage.setItem(AUDIO_RATE_KEY, String(clamped)); } catch (_) {}
+      if (state.audioUsingFallback) {
+        recomputeFallbackMetrics();
+        if (state.isSpeaking) speakFallbackFromCharOffset(state.audioFallbackCharOffset || 0);
+      } else if (state.audioEl) {
+        state.audioEl.playbackRate = clamped;
+      }
+      updateAudioPlayerDOM();
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
+      updateMediaSession(entry);
+      render();
+    }
+
+    function cycleNarrationRate() {
+      const idx = AUDIO_RATES.findIndex((r) => Math.abs(r - state.audioRate) < 0.02);
+      const next = AUDIO_RATES[(idx + 1) % AUDIO_RATES.length];
+      setNarrationRate(next);
+    }
+
+    function setNarrationVoice(voice) {
+      setPref('preferredNarrationVoice', voice);
+      if (isAudioActive(state.selectedDay)) {
+        const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.selectedDay);
+        const rel = state.audioDuration > 0.5 ? Math.min(0.98, Math.max(0, state.audioCurrentTime / state.audioDuration)) : 0;
+        const wasPaused = state.audioPaused;
+        startNarration(entry, { voiceName: voice, startFrac: rel }).then(() => {
+          if (wasPaused && state.isSpeaking) pauseNarration();
+        });
+      }
+    }
+
+    function retryStudioNarration() {
+      const entry = state.envelope?.readings?.find((r) => r.dayNumber === (state.audioDay ?? state.selectedDay));
+      if (!entry) return;
+      const rel = state.audioDuration > 0.5 ? Math.min(0.98, Math.max(0, state.audioCurrentTime / state.audioDuration)) : 0;
+      startNarration(entry, { startFrac: rel });
+    }
+
+    function toggleNarrationRemaining() {
+      state.audioShowRemaining = !state.audioShowRemaining;
+      updateAudioPlayerDOM();
+    }
+
+    async function toggleNarration(dayNumber = null) {
+      const targetDay = dayNumber ?? state.selectedDay;
+      if (state.audioDay === targetDay) {
+        if (state.isLoadingAudio) { cancelNarrationLoading(); return; }
+        if (state.isSpeaking) { pauseNarration(); return; }
+        if (state.audioPaused) { resumeNarration(); return; }
+      }
+      const entry = state.envelope.readings.find((r) => r.dayNumber === targetDay);
+      if (!entry) return;
+      await startNarration(entry);
+    }
+
+    function renderNarrationCard(entry) {
+      const active = isAudioActive(entry.dayNumber);
+      const saved = savedAudioPos(entry.dayNumber);
+      const cur = active ? (state.audioCurrentTime || 0) : 0;
+      const dur = active ? (state.audioDuration || 0) : 0;
+      const maxVal = Math.max(dur, 0.1);
+      const currentVoice = state.envelope.preferences?.preferredNarrationVoice || 'Charon';
+
+      const mainLabel = (state.isLoadingAudio && active) ? '⏳ Cancel'
+        : (active && state.isSpeaking) ? '⏸ Pause'
+        : (active && state.audioPaused) ? '▶ Resume'
+        : saved ? `▶ Resume ${formatTime(saved.currentTime)}`
+        : '▶ Listen · AI Studio Voice';
+
+      const ukVoices = state.britishVoices || [];
+      const hasGeminiKey = state.aiConfig.provider === 'googleGemini' && Boolean((state.aiConfig.apiKey || '').trim());
+      const ukOptGroup = ukVoices.length > 0
+        ? `<optgroup label="British Library (en-GB)">${ukVoices.map((v) => `<option value="${escHTML(v.id)}" ${currentVoice === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}</optgroup>`
+        : '';
+      const studioOptGroup = `<optgroup label="Studio Cast (Literary Direction)">${STUDIO_VOICES.map((v) => `<option value="${escHTML(v.id)}" ${currentVoice === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}</optgroup>`;
+      const voiceOptions = ukOptGroup + studioOptGroup;
+      const rateOptions = AUDIO_RATES.map((r) =>
+        `<option value="${r}" ${Math.abs((state.audioRate || 1) - r) < 0.01 ? 'selected' : ''}>${formatRate(r)}</option>`
+      ).join('');
+
+      return `
+        <div class="narration-card" id="narrationCard">
+          <div class="narration-controls">
+            ${active && !state.isLoadingAudio ? `<button class="btn small" onclick="skipNarration(-10)" title="Back 10 seconds">−10s</button>` : ''}
+            <button class="btn small primary" id="narrationMainBtn" onclick="toggleNarration(${entry.dayNumber})">${mainLabel}</button>
+            ${active && !state.isLoadingAudio ? `<button class="btn small" onclick="skipNarration(10)" title="Forward 10 seconds">+10s</button>` : ''}
+            ${(active && !state.isLoadingAudio) || (!active && saved) ? `<button class="btn small" onclick="restartNarration(${entry.dayNumber})" title="Restart from beginning">↺</button>` : ''}
+            <select class="narration-select" style="max-width:210px;" aria-label="Voice" onchange="setNarrationVoice(this.value)">${voiceOptions}</select>
+            ${hasGeminiKey && ukVoices.length === 0 ? `<button class="btn small" onclick="loadBritishVoicesIfNeeded(true)" title="Load authentic British (en-GB) voices">${state.loadingBritishVoices ? '⏳ UK…' : '🇬🇧 UK Voices'}</button>` : ''}
+            <select class="narration-select" aria-label="Speed" onchange="setNarrationRate(this.value)">${rateOptions}</select>
+            <span style="flex:1;"></span>
+            ${active
+              ? `<button class="btn small" onclick="dismissNarration()" title="Close & save position">✕</button>`
+              : (saved && saved.duration > 0 ? `<span class="narration-time">${formatTime(saved.currentTime)} / ${formatTime(saved.duration)}</span>` : '')}
+          </div>
+          ${active && !state.isLoadingAudio && dur > 0 ? `
+            <div class="narration-scrub-row">
+              <span id="audioElapsed" class="narration-time">${formatTime(cur)}</span>
+              <input id="audioScrubber" class="narration-scrubber" type="range" min="0" max="${maxVal}" step="0.1" value="${Math.min(maxVal, cur)}"
+                oninput="previewScrub(this.value)" onchange="commitScrub(this.value)">
+              <button id="audioTrailing" class="narration-time clickable" onclick="toggleNarrationRemaining()" title="Toggle total / remaining time">${trailingLabelFor(cur, dur)}</button>
+            </div>
+          ` : ''}
+          ${active && (state.audioEngine || state.audioError) ? `
+            <div class="narration-meta">
+              ${state.audioEngine ? `<span class="narration-badge">${escHTML(state.audioEngine)}</span>` : ''}
+              ${state.audioError ? `<span>${escHTML(String(state.audioError).slice(0, 120))}</span>` : ''}
+              ${state.audioUsingFallback && state.audioError ? `<button class="btn small" onclick="retryStudioNarration()">Retry Studio</button>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      `;
     }
 
     // --- Actions ---
@@ -2324,7 +3132,7 @@
                 <span class="muted" style="font-size:0.78rem;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
                 <div class="row" style="gap:6px;">
                   ${!state.focusMode ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
-                  ${!state.focusMode && !isMinimal ? `<button class="btn small" onclick="toggleNarration()">${state.isLoadingAudio ? '⏳ Loading…' : (state.isSpeaking ? '⏹ Stop' : '🔊 Listen')}</button>` : ''}
+                  ${!state.focusMode && !isMinimal ? `<button id="bookNarrationBtn" class="btn small" onclick="toggleNarration(${entry.dayNumber})">${state.isLoadingAudio && isAudioActive(entry.dayNumber) ? '⏳ Cancel' : (isAudioActive(entry.dayNumber) && state.isSpeaking ? '⏸ Pause' : (isAudioActive(entry.dayNumber) && state.audioPaused ? '▶ Resume' : (savedAudioPos(entry.dayNumber) ? '▶ Resume ' + formatTime(savedAudioPos(entry.dayNumber).currentTime) : '🔊 Listen')))}</button>` : ''}
                 </div>
               </div>
               <div class="book-stage" id="bookStage" ontouchstart="window.__btx=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-(window.__btx||0);if(Math.abs(dx)>44)turnBookSpread(dx<0?1:-1)">
@@ -2364,12 +3172,12 @@
             ${!isMinimal ? `
               <div class="space-between" style="margin-bottom:8px;">
                 <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
-                ${!state.focusMode ? `<button class="btn small" onclick="toggleNarration()">${state.isLoadingAudio ? '⏳ Loading…' : (state.isSpeaking ? '⏹ Stop Voice' : '🔊 Listen')}</button>` : ''}
               </div>
             ` : ''}
             <h1 style="font-size:${isMinimal ? '1.5rem' : '1.65rem'};">${escHTML(entry.workTitle)}</h1>
             <div class="sub" style="margin-bottom:8px;">${escHTML(entry.author)} · ${escHTML(entry.year)}${isMinimal ? '' : ' · ' + escHTML(entry.excerptLabel)}</div>
             ${translatorLine}
+            ${(!state.focusMode && !isMinimal) ? renderNarrationCard(entry) : ''}
             ${(!state.focusMode && !isMinimal) ? `
               <div class="row" style="margin-bottom:12px;">
                 <button class="btn small ${prefs.theme === 'Paper' ? 'primary' : ''}" onclick="setTheme('Paper')">Paper</button>
@@ -2759,6 +3567,8 @@
       else if (state.tab === 'progress') root.innerHTML = renderProgress();
       else root.innerHTML = renderSettings();
       state.bookTurnDir = '';
+      updateAudioDock();
+      updateAudioPlayerDOM();
     }
 
     async function bootstrap() {
@@ -2769,6 +3579,9 @@
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         try { swReg = await navigator.serviceWorker.register('./sw.js'); } catch (_) {}
       }
+
+      loadAudioPrefsAndPositions();
+      loadCachedBritishVoices();
 
       const parsedEnv = [await idbGet(STORAGE_KEY),localStorage.getItem(STORAGE_KEY),localStorage.getItem(STORAGE_KEY+'.previous')]
         .map(v=>safeParseJSON(v,null)).filter(validEnvelope).sort((a,b)=>Date.parse(b.updatedAtISO)-Date.parse(a.updatedAtISO))[0];
@@ -2798,6 +3611,7 @@
       }
 
       consumePairingHashIfPresent();
+      loadBritishVoicesIfNeeded(false);
 
       const visible = getVisibleReadings();
       const regular=visible.filter(r=>!r.unitTheme.startsWith('Special Edition'));
@@ -2831,10 +3645,11 @@
           if (swReg) swReg.update().catch(() => {});
           runAutoSync(false);
         } else {
+          persistCurrentAudioPosition(true);
           persistLocal(false);
         }
       });
-      window.addEventListener('pagehide', () => persistLocal(false));
+      window.addEventListener('pagehide', () => { persistCurrentAudioPosition(true); persistLocal(false); });
       setInterval(() => { if (document.visibilityState === 'visible') runAutoSync(false); }, 60000);
     }
 

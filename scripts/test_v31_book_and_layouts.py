@@ -170,11 +170,11 @@ with sync_playwright() as pw:
     assert "Optima" in page_m.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--passage-font')")
     print("PASS Aa drawer + Optima humanist sans live switch")
 
-    # 6. Verify PWA Gemini 3.8 TTS uses speech_metadata and pure verbatim text
+    # 6. Verify PWA Gemini 3.8 TTS uses speech_metadata, languageCode en-GB, per-voice style, and pure verbatim text
     tts_check = page_m.evaluate("""async () => {
       state.aiConfig.provider = 'googleGemini';
       state.aiConfig.apiKey = 'test-key-tts';
-      state.envelope.preferences.preferredNarrationVoice = 'Aoede';
+      state.envelope.preferences.preferredNarrationVoice = 'Gacrux';
       let capturedUrl = '';
       let capturedBody = null;
       const origFetch = window.fetch;
@@ -187,23 +187,134 @@ with sync_playwright() as pw:
         }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       };
       const entry = state.envelope.readings.find(r => r.dayNumber === 3);
-      const blobUrl = await fetchGeminiTTSBlobURL(entry, 'Aoede');
+      const blobUrl = await fetchGeminiTTSBlobURL(entry, 'Gacrux');
       window.fetch = origFetch;
       const part = capturedBody?.contents?.[0]?.parts?.[0] || {};
       return {
         urlOk: capturedUrl.includes('/v1beta/models/gemini-3.8-flash-tts:generateContent'),
-        hasMetaStyle: Boolean(part.speech_metadata?.style),
-        verbatimOnly: !String(part.text || '').includes('Royal Shakespeare Company') && String(part.text || '').includes(entry.workTitle),
-        voiceOk: capturedBody?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName === 'Aoede',
+        hasMetaStyle: Boolean(part.speech_metadata?.style) && String(part.speech_metadata.style).toLowerCase().includes('aristocratic'),
+        langGb: capturedBody?.generationConfig?.speechConfig?.languageCode === 'en-GB',
+        verbatimOnly: !String(part.text || '').includes('aristocratic') && String(part.text || '').includes(entry.workTitle),
+        voiceOk: capturedBody?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName === 'Gacrux',
+        studioCountOk: STUDIO_VOICES.length === 14,
         blobOk: typeof blobUrl === 'string' && blobUrl.startsWith('blob:')
       };
     }""")
     assert all(tts_check.values()), f"Gemini 3.8 TTS check failed: {tts_check}"
-    print("PASS Gemini 3.8 Flash TTS payload (speech_metadata + pure verbatim text + WAV blob)")
+    print("PASS Gemini 3.8 Flash TTS payload (en-GB + per-voice literary style + 14 voices + WAV blob)")
+
+    # 7. Verify British Extended Voice Library loader + audiobook player pause/resume/seek/skip/rate/dock
+    player_check = page_m.evaluate("""async () => {
+      // formatTime edge cases
+      const ft = {
+        z: formatTime(0),
+        neg: formatTime(-5),
+        nan: formatTime(NaN),
+        sec: formatTime(42.8),
+        min: formatTime(135),
+        hr: formatTime(3725)
+      };
+
+      // British library ranking
+      const ranked = rankBritishLibraryVoices([
+        { id: 'en-gb-kid-1', display_name: 'Kid Sales', accent: 'British', persona: 'kid sales', pitch: 'high' },
+        { id: 'en-gb-royal-narrator-1', display_name: 'Royal Narrator', accent: 'Received Pronunciation', persona: 'Audiobook / Narrator', pitch: 'low', gender: 'male' },
+        { id: 'en-gb-stage-2', display_name: 'West End Stage', accent: 'London', persona: 'Dramatic Actor', pitch: 'medium', gender: 'female' }
+      ]);
+
+      // Switch to Web Scroll normal mode to check inline card
+      state.envelope.preferences.minimalistMode = false;
+      state.envelope.preferences.layoutMode = 'Web Scroll';
+      state.britishVoices = ranked;
+      state.selectedDay = 3;
+      state.tab = 'reader';
+      state.readerSubTab = 'passage';
+      state.focusMode = false;
+      render();
+      const hasUkOptGroup = Boolean(document.querySelector('#narrationCard optgroup[label="British Library (en-GB)"]'));
+      const hasStudioOptGroup = Boolean(document.querySelector('#narrationCard optgroup[label="Studio Cast (Literary Direction)"]'));
+      const dockHiddenInWeb = document.getElementById('audioDock').classList.contains('hidden');
+
+      // Mock an active audio element with duration 120s
+      const fakeAudio = {
+        currentTime: 25,
+        duration: 120,
+        playbackRate: 1,
+        paused: false,
+        play() { this.paused = false; return Promise.resolve(); },
+        pause() { this.paused = true; }
+      };
+      state.audioEl = fakeAudio;
+      state.audioDay = 3;
+      state.audioVoice = 'en-gb-royal-narrator-1';
+      state.audioCurrentTime = 25;
+      state.audioDuration = 120;
+      state.isSpeaking = true;
+      state.audioPaused = false;
+      state.audioUsingFallback = false;
+      state.isLoadingAudio = false;
+      render();
+
+      // Pause preserves timestamp (does NOT reset to 0!)
+      pauseNarration();
+      const pausedAt = state.audioCurrentTime;
+      const pausedFlag = state.audioPaused && !state.isSpeaking && fakeAudio.paused;
+
+      // Skip forward +10s and seek
+      skipNarration(10);
+      const afterSkip = state.audioCurrentTime;
+      seekNarration(72);
+      const afterSeek = state.audioCurrentTime;
+
+      // Toggle remaining time
+      toggleNarrationRemaining();
+      const trailingText = document.getElementById('audioTrailing')?.textContent || '';
+
+      // Change speed and verify persistence
+      setNarrationRate(1.5);
+      const savedRate = localStorage.getItem(AUDIO_RATE_KEY);
+
+      // Resume keeps position
+      resumeNarration();
+      const resumedOk = state.isSpeaking && !state.audioPaused && Math.abs(state.audioCurrentTime - 72) < 0.2;
+
+      // Floating dock shows in Book Mode when active
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      render();
+      const dockVisibleInBook = !document.getElementById('audioDock').classList.contains('hidden');
+
+      // Dismiss saves position to localStorage and idle card displays Resume timestamp
+      dismissNarration();
+      const savedPos = savedAudioPos(3);
+      state.envelope.preferences.layoutMode = 'Web Scroll';
+      render();
+      const mainBtnText = document.getElementById('narrationMainBtn')?.textContent || '';
+      const dockHiddenAfterDismiss = document.getElementById('audioDock').classList.contains('hidden');
+
+      return {
+        ftOk: ft.z === '0:00' && ft.neg === '0:00' && ft.nan === '0:00' && ft.sec === '0:42' && ft.min === '2:15' && ft.hr === '1:02:05',
+        rankOk: ranked[0]?.id === 'en-gb-royal-narrator-1' && ranked[1]?.id === 'en-gb-stage-2',
+        hasUkOptGroup,
+        hasStudioOptGroup,
+        dockHiddenInWeb,
+        pausedOk: pausedFlag && pausedAt === 25,
+        skipOk: afterSkip === 35,
+        seekOk: afterSeek === 72,
+        trailingOk: trailingText === '-0:48',
+        rateOk: savedRate === '1.5' && fakeAudio.playbackRate === 1.5,
+        resumedOk,
+        dockVisibleInBook,
+        savedPosOk: savedPos && Math.abs(savedPos.currentTime - 72) < 0.2,
+        resumeBtnOk: mainBtnText.includes('Resume 1:12'),
+        dockHiddenAfterDismiss
+      };
+    }""")
+    assert all(player_check.values()), f"Audiobook player check failed: {player_check}"
+    print("PASS British Library ranking + audiobook player (pause/resume/seek/skip/remaining/rate/dock/persist)")
 
     assert not errors, f"Desktop JS errors: {errors}"
     assert not errors_m, f"Mobile JS errors: {errors_m}"
     ctx.close()
     ctx_m.close()
     browser.close()
-    print("ALL V31 MULTI-GENRE, MULTI-VIEWPORT, AND QUIET EDITION CHECKS PASSED!")
+    print("ALL V31 + V34 AUDIOBOOK & BRITISH VOICES CHECKS PASSED!")

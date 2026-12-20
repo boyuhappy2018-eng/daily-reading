@@ -12,6 +12,7 @@ public struct LiteraryPassageView: View {
 
     @State private var seminarLine: String?
     @State private var narration = PassageNarrationService.shared
+    @State private var scrubPreview: Double? = nil
     @State private var availableReadingWidth: CGFloat = 1000
 
     public init(
@@ -129,9 +130,34 @@ public struct LiteraryPassageView: View {
     }
 
     private var narrationPlayerBar: some View {
-        let isThisDayActive = (narration.activeDayNumber == entry.dayNumber)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
+        let isActive = narration.isSessionActive(forDay: entry.dayNumber)
+        let saved = narration.savedPosition(forDay: entry.dayNumber)
+        let displayedTime = scrubPreview ?? narration.currentTime
+        let effectiveDuration = max(narration.duration, 0.1)
+        let trailingText: String = {
+            if narration.showRemainingTime && narration.duration > 0 {
+                return "-\(PassageNarrationService.formatTimestamp(max(0, narration.duration - displayedTime)))"
+            }
+            return PassageNarrationService.formatTimestamp(narration.duration)
+        }()
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                if isActive && !narration.isLoadingAudio {
+                    Button {
+                        narration.skip(by: -10)
+                    } label: {
+                        Image(systemName: "gobackward.10")
+                            .font(.subheadline.weight(.medium))
+                            .padding(7)
+                            .background(palette.subtleSurface)
+                            .foregroundStyle(palette.primaryInk)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Skip back 10 seconds")
+                }
+
                 Button {
                     Task {
                         await narration.togglePlayPause(
@@ -142,14 +168,28 @@ public struct LiteraryPassageView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        if narration.isLoadingAudio && isThisDayActive {
+                        if narration.isLoadingAudio && isActive {
                             ProgressView()
                                 .controlSize(.small)
+                            Text("Cancel")
+                                .font(.caption.weight(.semibold))
+                        } else if isActive && narration.isPlaying {
+                            Image(systemName: "pause.fill")
+                            Text("Pause")
+                                .font(.caption.weight(.semibold))
+                        } else if isActive && narration.isPaused {
+                            Image(systemName: "play.fill")
+                            Text("Resume")
+                                .font(.caption.weight(.semibold))
+                        } else if let saved {
+                            Image(systemName: "play.fill")
+                            Text("Resume \(PassageNarrationService.formatTimestamp(saved.currentTime))")
+                                .font(.caption.weight(.semibold).monospacedDigit())
                         } else {
-                            Image(systemName: (isThisDayActive && narration.isPlaying) ? "pause.fill" : "play.fill")
+                            Image(systemName: "play.fill")
+                            Text("Listen · AI Studio Voice")
+                                .font(.caption.weight(.semibold))
                         }
-                        Text((isThisDayActive && narration.isPlaying) ? "Pause Reading" : "Listen · AI Studio Voice")
-                            .font(.caption.weight(.semibold))
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -160,11 +200,32 @@ public struct LiteraryPassageView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("passage_narration_play_button")
 
-                if isThisDayActive && (narration.isPlaying || narration.isPaused) {
+                if isActive && !narration.isLoadingAudio {
                     Button {
-                        narration.stop()
+                        narration.skip(by: 10)
                     } label: {
-                        Image(systemName: "stop.fill")
+                        Image(systemName: "goforward.10")
+                            .font(.subheadline.weight(.medium))
+                            .padding(7)
+                            .background(palette.subtleSurface)
+                            .foregroundStyle(palette.primaryInk)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Skip forward 10 seconds")
+                }
+
+                if (isActive && !narration.isLoadingAudio) || (!isActive && saved != nil) {
+                    Button {
+                        Task {
+                            await narration.restart(
+                                entry: entry,
+                                config: store.aiConfiguration,
+                                voiceName: store.preferences.preferredNarrationVoice
+                            )
+                        }
+                    } label: {
+                        Image(systemName: "backward.end.fill")
                             .font(.caption)
                             .padding(7)
                             .background(palette.subtleSurface)
@@ -172,23 +233,79 @@ public struct LiteraryPassageView: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .help("Restart from beginning")
                 }
 
                 Menu {
-                    ForEach(NarrationVoiceOption.studioPresets) { voice in
-                        Button {
-                            store.preferences.preferredNarrationVoice = voice.apiName
-                        } label: {
-                            HStack {
-                                Text("\(voice.displayLabel) — \(voice.styleTag)")
-                                if store.preferences.preferredNarrationVoice == voice.apiName {
-                                    Image(systemName: "checkmark")
+                    if !narration.britishLibraryVoices.isEmpty {
+                        Section("British Library (en-GB)") {
+                            ForEach(narration.britishLibraryVoices) { voice in
+                                Button {
+                                    store.preferences.preferredNarrationVoice = voice.apiName
+                                    if isActive {
+                                        Task {
+                                            await narration.changeVoice(
+                                                to: voice.apiName,
+                                                entry: entry,
+                                                config: store.aiConfiguration
+                                            )
+                                        }
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text("\(voice.displayLabel) — \(voice.styleTag)")
+                                        if store.preferences.preferredNarrationVoice == voice.apiName {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if store.aiConfiguration.provider == .googleGemini && !store.aiConfiguration.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Section("British Library (en-GB)") {
+                            Button(narration.isLoadingBritishVoices ? "Loading British Voices…" : "Load Authentic British Voices (en-GB)") {
+                                Task {
+                                    await narration.loadBritishVoicesIfNeeded(config: store.aiConfiguration, force: true)
+                                }
+                            }
+                            .disabled(narration.isLoadingBritishVoices)
+                        }
+                    }
+
+                    Section("Studio Cast (Literary Direction)") {
+                        ForEach(NarrationVoiceOption.studioPresets) { voice in
+                            Button {
+                                store.preferences.preferredNarrationVoice = voice.apiName
+                                if isActive {
+                                    Task {
+                                        await narration.changeVoice(
+                                            to: voice.apiName,
+                                            entry: entry,
+                                            config: store.aiConfiguration
+                                        )
+                                    }
+                                }
+                            } label: {
+                                HStack {
+                                    Text("\(voice.displayLabel) — \(voice.styleTag)")
+                                    if store.preferences.preferredNarrationVoice == voice.apiName {
+                                        Image(systemName: "checkmark")
+                                    }
                                 }
                             }
                         }
                     }
+
+                    if !narration.britishLibraryVoices.isEmpty {
+                        Divider()
+                        Button("Refresh British Library (en-GB)") {
+                            Task {
+                                await narration.loadBritishVoicesIfNeeded(config: store.aiConfiguration, force: true)
+                            }
+                        }
+                    }
                 } label: {
-                    Label(store.preferences.preferredNarrationVoice, systemImage: "waveform")
+                    Label(narration.displayLabel(for: store.preferences.preferredNarrationVoice), systemImage: "waveform")
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -197,15 +314,25 @@ public struct LiteraryPassageView: View {
                         .clipShape(Capsule())
                 }
                 .menuStyle(.borderlessButton)
+                .task(id: store.aiConfiguration.apiKey) {
+                    await narration.loadBritishVoicesIfNeeded(config: store.aiConfiguration)
+                }
 
                 Menu {
-                    ForEach([Float(0.85), Float(1.0), Float(1.15)], id: \.self) { speed in
-                        Button(String(format: "%.2gx", speed)) {
+                    ForEach(PassageNarrationService.supportedRates, id: \.self) { speed in
+                        Button {
                             narration.playbackRate = speed
+                        } label: {
+                            HStack {
+                                Text(Self.formatRateLabel(speed))
+                                if abs(narration.playbackRate - speed) < 0.01 {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
                         }
                     }
                 } label: {
-                    Text(String(format: "%.2gx", narration.playbackRate))
+                    Text(Self.formatRateLabel(narration.playbackRate))
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
@@ -215,16 +342,120 @@ public struct LiteraryPassageView: View {
                 }
                 .menuStyle(.borderlessButton)
 
-                Spacer()
+                Spacer(minLength: 4)
+
+                if isActive {
+                    Button {
+                        scrubPreview = nil
+                        narration.dismissAndSave()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption2.weight(.bold))
+                            .padding(6)
+                            .background(palette.subtleSurface)
+                            .foregroundStyle(palette.secondaryInk)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Close player and save your listening position")
+                } else if let saved, saved.duration > 0 {
+                    Text("\(PassageNarrationService.formatTimestamp(saved.currentTime)) / \(PassageNarrationService.formatTimestamp(saved.duration))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(palette.mutedInk)
+                }
             }
 
-            if isThisDayActive, let msg = narration.statusMessage {
-                Text(msg)
-                    .font(.caption2)
-                    .foregroundStyle(palette.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
+            if isActive && !narration.isLoadingAudio && narration.duration > 0 {
+                HStack(spacing: 10) {
+                    Text(PassageNarrationService.formatTimestamp(displayedTime))
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(palette.secondaryInk)
+                        .frame(minWidth: 36, alignment: .trailing)
+
+                    Slider(
+                        value: Binding(
+                            get: { min(effectiveDuration, max(0, scrubPreview ?? narration.currentTime)) },
+                            set: { newValue in
+                                scrubPreview = newValue
+                            }
+                        ),
+                        in: 0...effectiveDuration,
+                        onEditingChanged: { editing in
+                            narration.isScrubbing = editing
+                            if !editing, let target = scrubPreview {
+                                narration.seek(to: target)
+                                scrubPreview = nil
+                            }
+                        }
+                    )
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("narration_scrubber_slider")
+
+                    Button {
+                        narration.showRemainingTime.toggle()
+                    } label: {
+                        Text(trailingText)
+                            .font(.caption2.weight(.medium).monospacedDigit())
+                            .foregroundStyle(palette.secondaryInk)
+                            .frame(minWidth: 42, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Toggle total / remaining time")
+                }
+            }
+
+            if isActive, (narration.statusMessage != nil || narration.usingFallbackSpeech) {
+                HStack(spacing: 8) {
+                    Text(narration.engineBadge)
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(palette.accentSoftFill)
+                        .foregroundStyle(palette.accent)
+                        .clipShape(Capsule())
+
+                    if let msg = narration.statusMessage {
+                        Text(msg)
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if narration.usingFallbackSpeech && narration.lastFallbackReason != nil {
+                        Button("Retry Studio") {
+                            Task {
+                                await narration.retryStudioVoice(
+                                    entry: entry,
+                                    config: store.aiConfiguration,
+                                    voiceName: store.preferences.preferredNarrationVoice
+                                )
+                            }
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
+        .padding(isActive ? 12 : 0)
+        .background(isActive ? palette.cardBackground : Color.clear)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isActive ? palette.hairline : Color.clear, lineWidth: 1)
+        )
+    }
+
+    static func formatRateLabel(_ rate: Float) -> String {
+        if abs(rate - Float(Int(rate))) < 0.01 {
+            return String(format: "%.0fx", rate)
+        }
+        let twoDec = String(format: "%.2f", rate)
+        let trimmed = twoDec.hasSuffix("0") ? String(twoDec.dropLast()) : twoDec
+        return "\(trimmed)x"
     }
 
     private var translatorAlreadyCredited: Bool {
@@ -787,10 +1018,12 @@ public struct BookPagedReaderView: View {
     public var body: some View {
         GeometryReader { geo in
             let prefs = store.preferences
+            let showDock = narration.isSessionActive(forDay: entry.dayNumber)
+            let dockH: CGFloat = showDock ? 60 : 0
             let footerH: CGFloat = 54
             let headerH: CGFloat = isFocusMode ? 28 : 42
             let availW = max(160, geo.size.width - 32)
-            let availH = max(240, geo.size.height - footerH - headerH - 8)
+            let availH = max(240, geo.size.height - footerH - headerH - dockH - 8)
             let isPhone = isPhoneDevice || (sizeClass == .compact && !isDesktopPlatform && geo.size.width < 700)
             let cols = BookPaginationEngine.spreadColumns(
                 width: Double(geo.size.width),
@@ -854,6 +1087,12 @@ public struct BookPagedReaderView: View {
                             .frame(width: geo.size.width * 0.16)
                             .onTapGesture { jump(to: idx + 1, count: spreadCount) }
                     }
+                }
+
+                if showDock {
+                    CompactNarrationDockView(entry: entry, store: store, palette: palette)
+                        .padding(.horizontal, 16)
+                        .frame(height: dockH)
                 }
 
                 footer(idx: idx, spreadCount: spreadCount, cols: cols, totalPages: pages.count)
@@ -1197,3 +1436,174 @@ public struct BookPagedReaderView: View {
         }
     }
 }
+
+public struct CompactNarrationDockView: View {
+    public let entry: ReadingEntryDTO
+    public let store: CurriculumStore
+    public let palette: ThemePalette
+
+    @State private var narration = PassageNarrationService.shared
+    @State private var scrubPreview: Double? = nil
+
+    public init(entry: ReadingEntryDTO, store: CurriculumStore, palette: ThemePalette) {
+        self.entry = entry
+        self.store = store
+        self.palette = palette
+    }
+
+    public var body: some View {
+        let displayedTime = scrubPreview ?? narration.currentTime
+        let effectiveDuration = max(narration.duration, 0.1)
+        let trailingText: String = {
+            if narration.showRemainingTime && narration.duration > 0 {
+                return "-\(PassageNarrationService.formatTimestamp(max(0, narration.duration - displayedTime)))"
+            }
+            return PassageNarrationService.formatTimestamp(narration.duration)
+        }()
+
+        HStack(spacing: 8) {
+            if narration.isLoadingAudio {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Loading studio voice (\(narration.displayLabel(for: store.preferences.preferredNarrationVoice)))…")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(palette.secondaryInk)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    narration.cancelLoading()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                        .padding(6)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.secondaryInk)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Cancel loading")
+            } else {
+                Button {
+                    narration.skip(by: -10)
+                } label: {
+                    Image(systemName: "gobackward.10")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryInk)
+                }
+                .buttonStyle(.plain)
+                .help("Back 10 seconds")
+
+                Button {
+                    Task {
+                        await narration.togglePlayPause(
+                            entry: entry,
+                            config: store.aiConfiguration,
+                            voiceName: store.preferences.preferredNarrationVoice
+                        )
+                    }
+                } label: {
+                    Image(systemName: narration.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 28, height: 28)
+                        .background(palette.accent)
+                        .foregroundStyle(Color.white)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("compact_narration_play_pause_button")
+
+                Button {
+                    narration.skip(by: 10)
+                } label: {
+                    Image(systemName: "goforward.10")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryInk)
+                }
+                .buttonStyle(.plain)
+                .help("Forward 10 seconds")
+
+                Text(PassageNarrationService.formatTimestamp(displayedTime))
+                    .font(.caption2.weight(.medium).monospacedDigit())
+                    .foregroundStyle(palette.secondaryInk)
+                    .frame(minWidth: 32, alignment: .trailing)
+
+                Slider(
+                    value: Binding(
+                        get: { min(effectiveDuration, max(0, scrubPreview ?? narration.currentTime)) },
+                        set: { scrubPreview = $0 }
+                    ),
+                    in: 0...effectiveDuration,
+                    onEditingChanged: { editing in
+                        narration.isScrubbing = editing
+                        if !editing, let target = scrubPreview {
+                            narration.seek(to: target)
+                            scrubPreview = nil
+                        }
+                    }
+                )
+                .tint(palette.accent)
+                .frame(minWidth: 70)
+
+                Button {
+                    narration.showRemainingTime.toggle()
+                } label: {
+                    Text(trailingText)
+                        .font(.caption2.weight(.medium).monospacedDigit())
+                        .foregroundStyle(palette.secondaryInk)
+                        .frame(minWidth: 36, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .help("Toggle total / remaining time")
+
+                Menu {
+                    ForEach(PassageNarrationService.supportedRates, id: \.self) { speed in
+                        Button {
+                            narration.playbackRate = speed
+                        } label: {
+                            HStack {
+                                Text(LiteraryPassageView.formatRateLabel(speed))
+                                if abs(narration.playbackRate - speed) < 0.01 {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Text(LiteraryPassageView.formatRateLabel(narration.playbackRate))
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.primaryInk)
+                        .clipShape(Capsule())
+                }
+                .menuStyle(.borderlessButton)
+
+                Button {
+                    scrubPreview = nil
+                    narration.dismissAndSave()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.caption2.weight(.bold))
+                        .padding(6)
+                        .background(palette.subtleSurface)
+                        .foregroundStyle(palette.secondaryInk)
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Close and save listening position")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .frame(maxWidth: 680)
+        .background(palette.cardBackground.opacity(0.96))
+        .clipShape(Capsule())
+        .overlay(
+            Capsule().stroke(palette.hairline, lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 4)
+        .accessibilityIdentifier("compact_narration_dock")
+    }
+}
+

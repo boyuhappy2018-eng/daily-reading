@@ -163,7 +163,7 @@ public struct ReadingDetailView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, isFocusMode ? (showFocusAI ? 36 : 52) : 20)
                 .padding(.top, isFocusMode ? 44 : 24)
-                .padding(.bottom, 40)
+                .padding(.bottom, (showFloatingNarrationDock(for: entry) ? 108 : 40))
             }
             }
 
@@ -171,6 +171,18 @@ public struct ReadingDetailView: View {
                 floatingFocusControlsPill(for: entry)
                     .padding(.top, 14)
                     .padding(.trailing, 20)
+            }
+
+            if showFloatingNarrationDock(for: entry) {
+                VStack {
+                    Spacer()
+                    CompactNarrationDockView(entry: entry, store: store, palette: palette)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(true)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -266,6 +278,12 @@ public struct ReadingDetailView: View {
                     focusAIColumn(for: entry, paneWidth: 380)
                 }
         }
+    }
+
+    private func showFloatingNarrationDock(for entry: ReadingEntryDTO) -> Bool {
+        store.preferences.layoutMode != .bookPages
+            && (isFocusMode || store.preferences.minimalistMode)
+            && narration.isSessionActive(forDay: entry.dayNumber)
     }
 
     private func toggleLayoutMode() {

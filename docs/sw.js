@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daily-reading-pwa-v6';
+const CACHE_NAME = 'daily-reading-pwa-v7';
 const ASSETS = [
   './',
   './index.html',
