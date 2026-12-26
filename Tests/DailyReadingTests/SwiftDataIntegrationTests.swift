@@ -149,6 +149,7 @@ struct SwiftDataIntegrationTests {
     #if os(macOS)
     @Test("macOS WKWebView book stage mounts StPageFlip, fills pages cleanly, and flips via API, wheel swipe, and mouse click")
     func verifyMacBookStageMountsStPageFlipAndAnimatesFlips() async throws {
+        #expect(BookFlipAssetLoader.stPageFlipScript() != nil)
         let day4 = try #require(CurriculumBundleLoader.loadBootstrappedCurriculum().readings.first { $0.dayNumber == 4 })
         let spy = BookBridgeTestSpy()
         let rect = CGRect(x: 0, y: 0, width: 1120, height: 740)
@@ -169,7 +170,7 @@ struct SwiftDataIntegrationTests {
             if spy.didReceiveReady { break }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
-        #expect(spy.didReceiveReady == true)
+        try #require(spy.didReceiveReady == true)
 
         var prefs = ReaderPreferences()
         prefs.layoutMode = .bookPages

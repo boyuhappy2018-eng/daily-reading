@@ -1732,14 +1732,6 @@ public enum MacBookStageHTMLBuilder {
         messageHandler: WKScriptMessageHandler
     ) -> WKWebView {
         let contentController = WKUserContentController()
-        if let stScript = BookFlipAssetLoader.stPageFlipScript() {
-            let userScript = WKUserScript(
-                source: stScript,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true
-            )
-            contentController.addUserScript(userScript)
-        }
         let weakProxy = WeakBookBridgeHandler(target: messageHandler)
         contentController.add(weakProxy, name: "bookBridge")
 
@@ -1753,6 +1745,8 @@ public enum MacBookStageHTMLBuilder {
     }
 
     public static func buildShellHTML() -> String {
+        let stScript = (BookFlipAssetLoader.stPageFlipScript() ?? "")
+            .replacingOccurrences(of: "</script", with: "<\\/script")
         return """
 <!DOCTYPE html>
 <html lang="en">
@@ -2060,6 +2054,7 @@ public enum MacBookStageHTMLBuilder {
   <div id="bookContainer"></div>
   <button id="navNext" class="stage-nav-btn next" aria-label="Next spread" onclick="window.bookTurnDelta(1, true)">&#8250;</button>
 </div>
+<script>\(stScript)</script>
 <script>
 (function() {
   let currentPayload = null;
