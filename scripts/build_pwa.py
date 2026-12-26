@@ -90,7 +90,7 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v8';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -605,6 +605,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       margin: 0 auto;
       box-shadow: 0 12px 32px rgba(0,0,0,0.16);
       position: relative;
+    }
+    .stf__parent {
+      position: relative;
+      display: block;
+      box-sizing: border-box;
+      transform: translateZ(0);
+    }
+    .stf__wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+    }
+    .stf__block {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      perspective: 2000px;
+    }
+    .stf__item {
+      display: none;
+      position: absolute !important;
+      transform-style: preserve-3d;
+    }
+    .stf__outerShadow, .stf__innerShadow, .stf__hardShadow, .stf__hardInnerShadow {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
     }
     .book-st-host .stf__wrapper { margin: 0 auto; }
     .book-spine {
@@ -1639,7 +1669,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const maxShell = cols === 2 ? 1200 : 720;
       const availW = Math.max(260, Math.min(window.innerWidth, maxShell) - shellPad);
       const spineW = cols === 2 ? 12 : 0;
-      const reservedY = state.focusMode ? 108 : (state.showAaDrawer ? 390 : 206);
+      const reservedY = state.focusMode ? 114 : (state.showAaDrawer ? 430 : 264);
       const pageH = Math.max(320, Math.min(780, window.innerHeight - reservedY));
       const idealMaxW = cols === 2
         ? Math.min(520, Math.max(320, Math.round(pageH * 0.72)))
@@ -3103,6 +3133,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           maxShadowOpacity: 0.48,
           flippingTime: 650,
           showCover: false,
+          showPageCorners: true,
           mobileScrollSupport: true,
           useMouseEvents: true,
           swipeDistance: 26,
@@ -4052,6 +4083,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         ? parsedEnv
         : makeDefaultEnvelope();
 
+      try {
+        const migKey = 'dailyReading.migratedPageCurlV37';
+        if (!localStorage.getItem(migKey)) {
+          localStorage.setItem(migKey, '1');
+          state.envelope.preferences = state.envelope.preferences || {};
+          if ((state.envelope.preferences.pageTurnStyle || 'Slide') === 'Slide') {
+            state.envelope.preferences.pageTurnStyle = 'Page Curl';
+            persistLocal(false);
+          }
+        }
+      } catch (_) {}
+
       const rawSync = (await idbGet(SYNC_CFG_KEY)) || localStorage.getItem(SYNC_CFG_KEY);
       const parsedSync = safeParseJSON(rawSync, null);
       if (parsedSync && typeof parsedSync === 'object') state.syncConfig = { ...state.syncConfig, ...parsedSync };
@@ -4100,6 +4143,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           else if (e.key === 'ArrowLeft') { e.preventDefault(); turnBookSpread(-1); }
         }
       });
+
+      let __wheelAccumX = 0;
+      let __wheelCooldownUntil = 0;
+      let __wheelResetTimer = null;
+      window.addEventListener('wheel', (e) => {
+        const inBook = state.tab === 'reader' && state.envelope?.preferences?.layoutMode === 'Book Pages' && (state.readerSubTab === 'passage' || state.focusMode);
+        if (!inBook) return;
+        const absX = Math.abs(e.deltaX || 0);
+        const absY = Math.abs(e.deltaY || 0);
+        if (absX > absY && absX > 2) {
+          const target = e.target;
+          if (target && target.closest && target.closest('#aaDrawer, #audioDock')) return;
+          e.preventDefault();
+          const now = Date.now();
+          if (now < __wheelCooldownUntil) return;
+          __wheelAccumX += e.deltaX;
+          clearTimeout(__wheelResetTimer);
+          __wheelResetTimer = setTimeout(() => { __wheelAccumX = 0; }, 160);
+          if (Math.abs(__wheelAccumX) >= 34) {
+            const dir = __wheelAccumX > 0 ? 1 : -1;
+            __wheelAccumX = 0;
+            __wheelCooldownUntil = now + 460;
+            turnBookSpread(dir, true);
+          }
+        }
+      }, { passive: false });
 
       // Automatic background sync on launch, foreground return, and every 60s
       runAutoSync(false);

@@ -280,3 +280,12 @@ public enum BookPaginationEngine {
         return pages.count - 1
     }
 }
+
+public enum BookFlipAssetLoader {
+    public static func stPageFlipScript() -> String? {
+        guard let url = Bundle.module.url(forResource: "page-flip.browser", withExtension: "js") else {
+            return nil
+        }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+}

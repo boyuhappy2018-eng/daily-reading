@@ -19,7 +19,8 @@ let package = Package(
             resources: [
                 .process("Resources/SeedPayload_Days1_2.json"),
                 .process("Resources/Curriculum_Unit1_Full.json"),
-                .process("Resources/Curriculum_Month1_Units2_to_4.json")
+                .process("Resources/Curriculum_Month1_Units2_to_4.json"),
+                .copy("Resources/page-flip.browser.js")
             ]
         ),
         .testTarget(

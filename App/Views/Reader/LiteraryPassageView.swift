@@ -1,9 +1,8 @@
 import SwiftUI
 import CoreText
-import CoreImage
-import CoreImage.CIFilterBuiltins
 #if os(macOS)
 import AppKit
+import WebKit
 #elseif os(iOS)
 import UIKit
 #endif
@@ -1482,86 +1481,1120 @@ private struct UIKitPageCurlBookView: UIViewControllerRepresentable {
 #endif
 
 #if os(macOS)
-/// GPU-accelerated real conical paper-curl transition using Apple CoreImage `CIPageCurlWithShadowTransition`
-/// with live interactive mouse/trackpad corner-peeling and translucent mirrored paper backside.
-@MainActor
-private struct MacPageCurlEngine {
-    static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+// MARK: - macOS Interactive Physical Book Stage (WKWebView + Vendored StPageFlip)
 
-    static func snapshot<V: View>(_ view: V, size: CGSize, colorScheme: ColorScheme, scale: CGFloat = 2.0) -> CIImage? {
-        let wrapped = view
-            .frame(width: size.width, height: size.height)
-            .environment(\.colorScheme, colorScheme)
-        let renderer = ImageRenderer(content: wrapped)
-        renderer.scale = scale
-        renderer.proposedSize = ProposedViewSize(size)
-        guard let cg = renderer.cgImage else { return nil }
-        return CIImage(cgImage: cg)
+public struct MacBookLayoutMetrics: Equatable, Sendable {
+    public let totalPages: Int
+    public let spreadCount: Int
+    public let cols: Int
+    public let spokenRanges: [Range<Int>]
+    public let minFillRatio: Double
+
+    public init(totalPages: Int, spreadCount: Int, cols: Int, spokenRanges: [Range<Int>], minFillRatio: Double) {
+        self.totalPages = totalPages
+        self.spreadCount = spreadCount
+        self.cols = cols
+        self.spokenRanges = spokenRanges
+        self.minFillRatio = minFillRatio
     }
 
-    static func makeBackside(from source: CIImage, extent: CGRect, isDark: Bool) -> CIImage {
-        let mirrored = source
-            .transformed(by: CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -extent.width, y: 0))
-            .cropped(to: extent)
-        let veilColor: CIColor = isDark
-            ? CIColor(red: 0.145, green: 0.145, blue: 0.165, alpha: 0.86)
-            : CIColor(red: 0.965, green: 0.945, blue: 0.905, alpha: 0.86)
-        let veil = CIImage(color: veilColor).cropped(to: extent)
-        return veil.composited(over: mirrored).cropped(to: extent)
-    }
-
-    static func renderFrame(
-        from frontImage: CIImage,
-        to targetImage: CIImage,
-        backside: CIImage,
-        progress: Double,
-        forward: Bool,
-        angle: Float
-    ) -> CGImage? {
-        let extent = frontImage.extent
-        guard extent.width > 4, extent.height > 4 else { return nil }
-        let clamped = min(0.999, max(0.001, progress))
-        let filter = CIFilter.pageCurlWithShadowTransition()
-        if forward {
-            filter.inputImage = frontImage
-            filter.targetImage = targetImage
-            filter.backsideImage = backside
-            filter.time = Float(clamped)
-        } else {
-            // Reverse curl: lay the leaf cleanly from left back down onto the book
-            filter.inputImage = targetImage
-            filter.targetImage = frontImage
-            filter.backsideImage = backside
-            filter.time = Float(1.0 - clamped)
+    public func pageIndex(forSpokenFraction fraction: Double, lookahead: Double = 0.012) -> Int {
+        guard !spokenRanges.isEmpty else { return 0 }
+        let total = max(1, spokenRanges.last?.upperBound ?? 1)
+        let effective = min(1.0, max(0.0, fraction + (fraction > 0.01 && fraction < 0.99 ? lookahead : 0)))
+        let targetChar = Int((effective * Double(total)).rounded())
+        for (idx, range) in spokenRanges.enumerated() where targetChar < range.upperBound {
+            return idx
         }
-        filter.extent = extent
-        filter.angle = angle
-        filter.radius = Float(min(extent.width, extent.height) * 0.14)
-        filter.shadowAmount = 0.62
-        filter.shadowSize = 0.42
-        filter.shadowExtent = extent
-        guard let output = filter.outputImage?.cropped(to: extent) else { return nil }
-        return ciContext.createCGImage(output, from: extent)
+        return spokenRanges.count - 1
     }
 }
 
-private struct ActiveCurlSession {
-    let id = UUID()
-    let fromSpread: Int
-    let toSpread: Int
-    let forward: Bool
-    let frontCI: CIImage
-    let targetCI: CIImage
-    let backsideCI: CIImage
-    let angle: Float
-    var isInteractiveDrag: Bool
-    var dragProgress: Double
-    var animStartDate: Date
-    var animStartProgress: Double
-    var animEndProgress: Double
-    var animDuration: Double
-    var commitsTarget: Bool
-    var isManual: Bool
+private struct MacBookFlipCommand: Equatable {
+    let id: UUID = UUID()
+    let spread: Int
+    let animated: Bool
+    let isManual: Bool
+}
+
+public struct MacBookStageBlock: Encodable, Equatable, Sendable {
+    public let type: String
+    public let lines: [String]
+    public let indentLevel: Int
+    public let speaker: String?
+
+    public init(type: String, lines: [String], indentLevel: Int, speaker: String?) {
+        self.type = type
+        self.lines = lines
+        self.indentLevel = indentLevel
+        self.speaker = speaker
+    }
+}
+
+public struct MacBookStagePayload: Encodable, Equatable, Sendable {
+    public let dayNumber: Int
+    public let workTitle: String
+    public let author: String
+    public let year: String
+    public let translator: String?
+    public let isExcerpt: Bool
+    public let excerptContext: String?
+    public let textBlocks: [MacBookStageBlock]
+
+    public let cols: Int
+    public let pageW: Double
+    public let pageH: Double
+    public let padX: Double
+    public let padY: Double
+    public let bottomPad: Double
+    public let innerPad: Double
+    public let outerPad: Double
+
+    public let fontStack: String
+    public let fontSize: Double
+    public let lineHeightMultiplier: Double
+    public let showLineNumbers: Bool
+    public let showTranslator: Bool
+    public let showExcerptContext: Bool
+
+    public let isDark: Bool
+    public let canvasHex: String
+    public let cardHex: String
+    public let borderHex: String
+    public let inkHex: String
+    public let secondaryInkHex: String
+    public let mutedInkHex: String
+    public let accentHex: String
+
+    public let pageTurnStyle: String
+    public let initialSpread: Int
+
+    public static func fontStack(for family: ReaderFontFamily) -> String {
+        switch family {
+        case .newYork:
+            return #"ui-serif, "New York", "Iowan Old Style", Georgia, serif"#
+        case .georgia:
+            return #"Georgia, "New York", serif"#
+        case .palatino:
+            return #"Palatino, "Palatino Linotype", Georgia, serif"#
+        case .baskerville:
+            return #"Baskerville, "Libre Baskerville", Georgia, serif"#
+        case .charter:
+            return #"Charter, "Bitstream Charter", Georgia, serif"#
+        case .sfRounded:
+            return #"ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, sans-serif"#
+        case .avenirNext:
+            return #""Avenir Next", "Frutiger", -apple-system, sans-serif"#
+        case .optima:
+            return #"Optima, "Candara", sans-serif"#
+        case .gillSans:
+            return #""Gill Sans", "Gill Sans MT", sans-serif"#
+        case .systemSans:
+            return #"-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif"#
+        }
+    }
+
+    public static func borderAndMutedHex(for theme: ReaderTheme) -> (border: String, muted: String) {
+        switch theme {
+        case .paper: return ("#DDD8CE", "#867F75")
+        case .sepia: return ("#D2C3AB", "#8D7A65")
+        case .dark: return ("#3F3F47", "#837F77")
+        }
+    }
+
+    public static func translatorAlreadyCredited(for entry: ReadingEntryDTO) -> Bool {
+        guard let tr = entry.translator?.trimmingCharacters(in: .whitespacesAndNewlines), !tr.isEmpty else { return true }
+        let name = (tr.split(separator: "(").first.map(String.init) ?? tr)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        let haystack = (entry.excerptLabel + " " + entry.year).lowercased()
+        return name.isEmpty || haystack.contains(name)
+    }
+
+    public static func make(
+        entry: ReadingEntryDTO,
+        cols: Int,
+        pageW: Double,
+        pageH: Double,
+        padX: Double,
+        padY: Double,
+        bottomPad: Double,
+        innerPad: Double,
+        outerPad: Double,
+        preferences: ReaderPreferences,
+        effectiveStyle: PageTurnStyle,
+        initialSpread: Int
+    ) -> MacBookStagePayload {
+        let theme = preferences.theme
+        let extras = borderAndMutedHex(for: theme)
+        let blocks = entry.textBlocks.map {
+            MacBookStageBlock(
+                type: $0.type.rawValue,
+                lines: $0.lines,
+                indentLevel: $0.indentLevel ?? 0,
+                speaker: $0.speaker
+            )
+        }
+        return MacBookStagePayload(
+            dayNumber: entry.dayNumber,
+            workTitle: entry.workTitle,
+            author: entry.author,
+            year: entry.year,
+            translator: entry.translator,
+            isExcerpt: entry.isExcerpt,
+            excerptContext: entry.excerptContext,
+            textBlocks: blocks,
+            cols: cols,
+            pageW: pageW,
+            pageH: pageH,
+            padX: padX,
+            padY: padY,
+            bottomPad: bottomPad,
+            innerPad: innerPad,
+            outerPad: outerPad,
+            fontStack: fontStack(for: preferences.fontFamily),
+            fontSize: preferences.fontSizePoints * preferences.globalFontScale,
+            lineHeightMultiplier: preferences.pageDensity.lineHeightMultiplier,
+            showLineNumbers: preferences.showLineNumbersForVerse,
+            showTranslator: !translatorAlreadyCredited(for: entry),
+            showExcerptContext: PassageLayoutEngine.shouldDisplayExcerptContext(for: entry),
+            isDark: theme == .dark,
+            canvasHex: theme.backgroundHex,
+            cardHex: theme.elevatedSurfaceHex,
+            borderHex: extras.border,
+            inkHex: theme.primaryTextHex,
+            secondaryInkHex: theme.secondaryTextHex,
+            mutedInkHex: extras.muted,
+            accentHex: theme.accentHex,
+            pageTurnStyle: effectiveStyle.rawValue,
+            initialSpread: initialSpread
+        )
+    }
+
+    public func hasSameLayout(as other: MacBookStagePayload) -> Bool {
+        dayNumber == other.dayNumber
+            && workTitle == other.workTitle
+            && author == other.author
+            && year == other.year
+            && translator == other.translator
+            && isExcerpt == other.isExcerpt
+            && excerptContext == other.excerptContext
+            && textBlocks == other.textBlocks
+            && cols == other.cols
+            && pageW == other.pageW
+            && pageH == other.pageH
+            && padX == other.padX
+            && padY == other.padY
+            && bottomPad == other.bottomPad
+            && innerPad == other.innerPad
+            && outerPad == other.outerPad
+            && fontStack == other.fontStack
+            && fontSize == other.fontSize
+            && lineHeightMultiplier == other.lineHeightMultiplier
+            && showLineNumbers == other.showLineNumbers
+            && showTranslator == other.showTranslator
+            && showExcerptContext == other.showExcerptContext
+            && isDark == other.isDark
+            && canvasHex == other.canvasHex
+            && cardHex == other.cardHex
+            && borderHex == other.borderHex
+            && inkHex == other.inkHex
+            && secondaryInkHex == other.secondaryInkHex
+            && mutedInkHex == other.mutedInkHex
+            && accentHex == other.accentHex
+            && pageTurnStyle == other.pageTurnStyle
+    }
+
+    public func jsonString() -> String? {
+        let encoder = JSONEncoder()
+        guard let data = try? encoder.encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+@MainActor
+private final class WeakBookBridgeHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+
+    init(target: WKScriptMessageHandler) {
+        self.target = target
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(userContentController, didReceive: message)
+    }
+}
+
+public enum MacBookStageHTMLBuilder {
+    @MainActor
+    public static func makeConfiguredWebView(
+        frame: CGRect,
+        messageHandler: WKScriptMessageHandler
+    ) -> WKWebView {
+        let contentController = WKUserContentController()
+        if let stScript = BookFlipAssetLoader.stPageFlipScript() {
+            let userScript = WKUserScript(
+                source: stScript,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            )
+            contentController.addUserScript(userScript)
+        }
+        let weakProxy = WeakBookBridgeHandler(target: messageHandler)
+        contentController.add(weakProxy, name: "bookBridge")
+
+        let config = WKWebViewConfiguration()
+        config.userContentController = contentController
+
+        let webView = WKWebView(frame: frame, configuration: config)
+        webView.allowsBackForwardNavigationGestures = false
+        webView.setValue(false, forKey: "drawsBackground")
+        return webView
+    }
+
+    public static func buildShellHTML() -> String {
+        return """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --canvas: #FAF8F3;
+    --card: #FFFFFF;
+    --border: #DDD8CE;
+    --ink: #1C1A17;
+    --ink2: #5C564E;
+    --muted: #867F75;
+    --accent: #7C2D26;
+    --passage-font: Georgia, serif;
+    --passage-size: 18px;
+    --passage-lh: 1.48;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stageRoot {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 64px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    color: var(--ink2);
+    font-size: 24px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.16;
+    transition: opacity 0.18s ease, background 0.18s ease, transform 0.18s ease;
+    z-index: 60;
+    padding: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  #stageRoot:hover .stage-nav-btn:not(:disabled) { opacity: 0.72; }
+  .stage-nav-btn:hover:not(:disabled) {
+    opacity: 1 !important;
+    background: var(--card);
+    color: var(--ink);
+  }
+  .stage-nav-btn:disabled { opacity: 0 !important; pointer-events: none; }
+  .stage-nav-btn.prev { left: 10px; }
+  .stage-nav-btn.next { right: 10px; }
+
+  /* Official StPageFlip layout & clipping rules */
+  .stf__parent {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    transform: translateZ(0);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .stf__wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .stf__block {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    perspective: 2000px;
+  }
+  .stf__item {
+    display: none;
+    position: absolute !important;
+    transform-style: preserve-3d;
+  }
+  .stf__outerShadow, .stf__innerShadow, .stf__hardShadow, .stf__hardInnerShadow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+
+  .book-st-host {
+    position: relative;
+    margin: 0 auto;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.18);
+    border-radius: 3px;
+    background: transparent;
+  }
+  .book-spread {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.16);
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--card);
+    position: relative;
+  }
+  .book-spine {
+    width: 12px;
+    flex-shrink: 0;
+    background: linear-gradient(90deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.24) 50%, rgba(0,0,0,0.06) 100%);
+    pointer-events: none;
+  }
+  body.dark-theme .book-spine {
+    background: linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.48) 50%, rgba(0,0,0,0.08) 100%);
+  }
+  .book-page {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  .book-page.book-verso::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; right: 0; width: 22px;
+    background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,0.11));
+    pointer-events: none;
+    z-index: 3;
+  }
+  .book-page.book-recto::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 0; width: 22px;
+    background: linear-gradient(90deg, rgba(0,0,0,0.11), rgba(0,0,0,0));
+    pointer-events: none;
+    z-index: 3;
+  }
+  body.dark-theme .book-page.book-verso::after {
+    background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,0.34));
+  }
+  body.dark-theme .book-page.book-recto::before {
+    background: linear-gradient(90deg, rgba(0,0,0,0.34), rgba(0,0,0,0));
+  }
+  .book-running-head {
+    position: absolute;
+    top: 10px;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0.78;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 22px;
+    z-index: 2;
+  }
+  .book-page-num {
+    position: absolute;
+    bottom: 10px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .book-page-content {
+    font-family: var(--passage-font);
+    font-size: var(--passage-size);
+    line-height: var(--passage-lh);
+    color: var(--ink);
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    word-break: break-word;
+  }
+  .book-page-header {
+    margin-bottom: 10px;
+  }
+  .book-page-header h2 {
+    margin: 0 0 4px 0;
+    font-family: ui-serif, "New York", Georgia, serif;
+    font-size: 1.28em;
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .book-page-header .meta {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font-size: 0.66em;
+    color: var(--ink2);
+    margin-bottom: 6px;
+  }
+  .book-page-header .ctx {
+    font-size: 0.68em;
+    line-height: 1.38;
+    font-style: italic;
+    color: var(--muted);
+    border-left: 2px solid var(--accent);
+    padding-left: 8px;
+    margin: 4px 0 8px 0;
+  }
+  .book-page-header hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 6px 0 8px 0;
+  }
+  .passage-block { margin: 0; }
+  .passage-block p { margin: 0; }
+  .passage-block.prose-block {
+    text-indent: 1.35em;
+    margin-bottom: 0.26em;
+    text-align: justify;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+  }
+  .passage-block.prose-block.is-continuation { text-indent: 0; }
+  .passage-block.verse-block { margin-bottom: 2px; }
+  .passage-block:last-child { margin-bottom: 0; }
+  .book-stanza-gap { height: 0.72em; }
+  .passage-speaker {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font-size: 0.62em;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 3px 0;
+  }
+  .verse-row {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    column-gap: 6px;
+    align-items: baseline;
+  }
+  .verse-row.no-nums { grid-template-columns: 1fr; }
+  .verse-ln {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    font-size: 0.62em;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    text-align: right;
+  }
+  .fallback-tap-zone {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 16%;
+    max-width: 76px;
+    z-index: 20;
+    cursor: pointer;
+  }
+  .fallback-tap-zone.left { left: 0; }
+  .fallback-tap-zone.right { right: 0; }
+
+  @keyframes slideNext { from { transform: translateX(34px); opacity: 0.35; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes slidePrev { from { transform: translateX(-34px); opacity: 0.35; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes fadeInPage { from { opacity: 0.25; } to { opacity: 1; } }
+  .turn-slide-next { animation: slideNext 0.26s ease-out; }
+  .turn-slide-prev { animation: slidePrev 0.26s ease-out; }
+  .turn-fade { animation: fadeInPage 0.24s ease-out; }
+
+  #bookMeasurer {
+    position: fixed;
+    left: -99999px;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+    box-sizing: border-box;
+    background: var(--card);
+  }
+</style>
+</head>
+<body>
+<div id="stageRoot">
+  <button id="navPrev" class="stage-nav-btn prev" aria-label="Previous spread" onclick="window.bookTurnDelta(-1, true)">&#8249;</button>
+  <div id="bookContainer"></div>
+  <button id="navNext" class="stage-nav-btn next" aria-label="Next spread" onclick="window.bookTurnDelta(1, true)">&#8250;</button>
+</div>
+<script>
+(function() {
+  let currentPayload = null;
+  let renderedPages = [];
+  let pageHeights = [];
+  let spokenRanges = [];
+  let minFillRatio = 1.0;
+  let currentSpread = 0;
+  let spreadCount = 1;
+  let activePF = null;
+  let inFlipCall = false;
+  let programmaticFlip = false;
+  let wheelAccumX = 0;
+  let wheelCooldownUntil = 0;
+  let wheelResetTimer = null;
+
+  function post(msg) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bookBridge) {
+        window.webkit.messageHandlers.bookBridge.postMessage(msg);
+      }
+    } catch (_) {}
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function destroyPF() {
+    const pf = activePF;
+    activePF = null;
+    if (pf) {
+      try { if (pf.render && typeof pf.render.finishAnimation === 'function') pf.render.finishAnimation(); } catch (_) {}
+      try { pf.destroy(); } catch (_) {}
+    }
+  }
+
+  function updateNavButtons() {
+    const prev = document.getElementById('navPrev');
+    const next = document.getElementById('navNext');
+    if (prev) prev.disabled = spreadCount <= 1 || currentSpread <= 0;
+    if (next) next.disabled = spreadCount <= 1 || currentSpread >= spreadCount - 1;
+  }
+
+  function applyThemeAndTypography(p) {
+    const r = document.documentElement.style;
+    r.setProperty('--canvas', p.canvasHex);
+    r.setProperty('--card', p.cardHex);
+    r.setProperty('--border', p.borderHex);
+    r.setProperty('--ink', p.inkHex);
+    r.setProperty('--ink2', p.secondaryInkHex);
+    r.setProperty('--muted', p.mutedInkHex);
+    r.setProperty('--accent', p.accentHex);
+    r.setProperty('--passage-font', p.fontStack);
+    r.setProperty('--passage-size', p.fontSize + 'px');
+    r.setProperty('--passage-lh', String(p.lineHeightMultiplier));
+    document.body.classList.toggle('dark-theme', Boolean(p.isDark));
+  }
+
+  function makeHeaderHTML(p) {
+    const tr = (p.showTranslator && p.translator) ? (' &middot; tr. ' + esc(p.translator)) : '';
+    const ctx = (p.showExcerptContext && p.excerptContext) ? ('<div class="ctx">' + esc(p.excerptContext) + '</div>') : '';
+    return '<div class="book-page-header"><h2>' + esc(p.workTitle) + '</h2><div class="meta">' + esc(p.author) + ' &middot; ' + esc(p.year) + tr + '</div>' + ctx + '<hr></div>';
+  }
+
+  function paginateEntry(p) {
+    const measurer = document.createElement('div');
+    measurer.id = 'bookMeasurer';
+    measurer.className = 'book-page-content';
+    measurer.style.display = 'flow-root';
+    measurer.style.width = (p.pageW - 2) + 'px';
+    measurer.style.height = (p.pageH - 2) + 'px';
+    measurer.style.padding = p.padY + 'px ' + p.padX + 'px ' + p.bottomPad + 'px';
+    measurer.style.overflow = 'hidden';
+    document.body.appendChild(measurer);
+
+    const maxTotalH = p.pageH - 2;
+    const innerH = Math.max(120, maxTotalH - p.padY - p.bottomPad);
+    const fits = (html) => {
+      measurer.innerHTML = html;
+      return measurer.scrollHeight <= maxTotalH;
+    };
+    const naturalHeight = (html) => {
+      measurer.style.height = 'auto';
+      measurer.innerHTML = html;
+      const h = measurer.scrollHeight - p.padY - p.bottomPad;
+      measurer.style.height = maxTotalH + 'px';
+      return Math.max(0, h);
+    };
+
+    const pages = [];
+    const heights = [];
+    const ranges = [];
+    const introLen = (p.workTitle || '').length + (p.author || '').length + 7;
+    let spokenCursor = 0;
+    let pageStart = 0;
+    let pageChars = introLen;
+    let curHTML = makeHeaderHTML(p);
+
+    const flush = (force) => {
+      if (force || curHTML.trim()) {
+        pages.push(curHTML);
+        heights.push(naturalHeight(curHTML));
+        const end = Math.max(pageStart + 1, spokenCursor + pageChars);
+        ranges.push([pageStart, end]);
+        spokenCursor = end;
+        pageStart = spokenCursor;
+        pageChars = 0;
+      }
+      curHTML = '';
+    };
+
+    const chunkHTML = (isVerse, speaker, text, indentPx, isCont, vNum) => {
+      const cls = isVerse ? 'passage-block verse-block' : ('passage-block prose-block' + (isCont ? ' is-continuation' : ''));
+      const sp = speaker ? ('<div class="passage-speaker">' + esc(speaker) + '</div>') : '';
+      if (isVerse) {
+        const row = '<div class="verse-row' + (p.showLineNumbers ? '' : ' no-nums') + '">' +
+          (p.showLineNumbers ? ('<span class="verse-ln">' + (vNum || '') + '</span>') : '') +
+          '<span style="padding-left:' + indentPx + 'px">' + esc(text) + '</span></div>';
+        return '<div class="' + cls + '">' + sp + row + '</div>';
+      }
+      return '<div class="' + cls + '" style="padding-left:' + indentPx + 'px">' + sp + '<p>' + esc(text) + '</p></div>';
+    };
+
+    const blocks = p.textBlocks || [];
+    let runningVerse = 0;
+    for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+      const b = blocks[bIdx];
+      const isVerse = b.type !== 'prose_paragraph';
+      const indentPx = (b.indentLevel || 0) * 18;
+      const lines = b.lines || [];
+
+      if (bIdx > 0 && curHTML.trim()) {
+        const prevVerse = blocks[bIdx - 1].type !== 'prose_paragraph';
+        if (isVerse || prevVerse || b.speaker) {
+          const gap = '<div class="book-stanza-gap"></div>';
+          if (fits(curHTML + gap)) curHTML += gap;
+          else flush(false);
+        }
+      }
+
+      if (isVerse) {
+        for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+          const rawLine = lines[lIdx];
+          runningVerse += 1;
+          const vNum = (p.showLineNumbers && (runningVerse === 1 || runningVerse % 5 === 0)) ? runningVerse : '';
+          const spHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
+          const cand = chunkHTML(true, spHere, rawLine, indentPx, false, vNum);
+          const weight = rawLine.length + (spHere ? spHere.length + 2 : 0) + 2;
+          if (fits(curHTML + cand)) { curHTML += cand; pageChars += weight; continue; }
+          if (curHTML.trim() && fits(cand)) { flush(false); curHTML += cand; pageChars += weight; continue; }
+          const words = rawLine.split(/\\s+/).filter(Boolean);
+          let pos = 0, firstChunk = true;
+          while (pos < words.length) {
+            let lo = 1, hi = words.length - pos, best = 0;
+            while (lo <= hi) {
+              const mid = (lo + hi) >> 1;
+              const txt = words.slice(pos, pos + mid).join(' ');
+              const h = chunkHTML(true, firstChunk ? spHere : null, txt, indentPx, !firstChunk, firstChunk ? vNum : '');
+              if (fits(curHTML + h)) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+            }
+            if (best === 0 && curHTML.trim()) { flush(false); continue; }
+            const take = Math.max(1, best);
+            const txt = words.slice(pos, pos + take).join(' ');
+            curHTML += chunkHTML(true, firstChunk ? spHere : null, txt, indentPx, !firstChunk, firstChunk ? vNum : '');
+            pageChars += txt.length + (firstChunk && spHere ? spHere.length + 2 : 0) + 2;
+            pos += take;
+            firstChunk = false;
+            if (pos < words.length) flush(false);
+          }
+        }
+      } else {
+        for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+          const rawPara = lines[lIdx];
+          const spHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
+          const full = chunkHTML(false, spHere, rawPara, indentPx, false, '');
+          const weight = rawPara.length + (spHere ? spHere.length + 2 : 0) + 2;
+          if (fits(curHTML + full)) { curHTML += full; pageChars += weight; continue; }
+          const words = rawPara.split(/\\s+/).filter(Boolean);
+          let pos = 0, firstChunk = true;
+          while (pos < words.length) {
+            let lo = 1, hi = words.length - pos, best = 0;
+            while (lo <= hi) {
+              const mid = (lo + hi) >> 1;
+              const txt = words.slice(pos, pos + mid).join(' ');
+              const h = chunkHTML(false, firstChunk ? spHere : null, txt, indentPx, !firstChunk, '');
+              if (fits(curHTML + h)) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+            }
+            if (best === 0 && curHTML.trim()) { flush(false); continue; }
+            let take = Math.max(1, best);
+            if (take < 4 && curHTML.trim() && (words.length - pos) > 6) { flush(false); continue; }
+            const txt = words.slice(pos, pos + take).join(' ');
+            curHTML += chunkHTML(false, firstChunk ? spHere : null, txt, indentPx, !firstChunk, '');
+            pageChars += txt.length + (firstChunk && spHere ? spHere.length + 2 : 0) + 2;
+            pos += take;
+            firstChunk = false;
+            if (pos < words.length) flush(false);
+          }
+        }
+      }
+    }
+    flush(false);
+    measurer.remove();
+
+    const finalPages = pages.length ? pages : [makeHeaderHTML(p)];
+    const finalHeights = heights.length ? heights : [0];
+    const finalRanges = ranges.length ? ranges : [[0, Math.max(1, introLen)]];
+    const nonFinal = finalHeights.slice(0, Math.max(1, finalPages.length - 1));
+    const minFill = nonFinal.length ? Math.min(...nonFinal.map(h => h / innerH)) : 0;
+    return { pages: finalPages, heights: finalHeights, ranges: finalRanges, innerH, minFill };
+  }
+
+  function renderSinglePageHTML(p, pIdx, col, innerH, extraCls) {
+    const hasContent = pIdx < renderedPages.length;
+    const html = hasContent ? renderedPages[pIdx] : '';
+    const contentH = hasContent ? (pageHeights[pIdx] || 0) : 0;
+    const opticalSink = (renderedPages.length === 1 && pIdx === 0 && contentH > 0 && contentH < innerH * 0.64)
+      ? Math.round(Math.max(0, (innerH - contentH) * 0.24))
+      : 0;
+    const lead = p.cols === 2 ? (col === 0 ? p.outerPad : p.innerPad) : p.outerPad;
+    const trail = p.cols === 2 ? (col === 0 ? p.innerPad : p.outerPad) : p.outerPad;
+    const padStyle = 'padding:' + (p.padY + opticalSink) + 'px ' + trail + 'px ' + p.bottomPad + 'px ' + lead + 'px;';
+    const gutterCls = p.cols === 2 ? (col === 0 ? 'book-verso' : 'book-recto') : '';
+    const rh = (hasContent && pIdx > 0)
+      ? (p.cols === 2 ? (col === 0 ? p.author : p.workTitle) : p.workTitle)
+      : '';
+    const rhHTML = rh ? ('<div class="book-running-head">' + esc(rh) + '</div>') : '';
+    const numHTML = hasContent ? ('<div class="book-page-num">' + (pIdx + 1) + '</div>') : '';
+    return '<div class="book-page ' + gutterCls + ' ' + (extraCls || '') + '" style="width:' + p.pageW + 'px;height:' + p.pageH + 'px;" data-page-num="' + (pIdx + 1) + '">' +
+      rhHTML + '<div class="book-page-content" style="' + padStyle + '">' + html + '</div>' + numHTML + '</div>';
+  }
+
+  function mountStage(p, innerH, animCls) {
+    destroyPF();
+    const container = document.getElementById('bookContainer');
+    const useCurl = p.pageTurnStyle === 'Page Curl' && renderedPages.length > 1 && window.St && window.St.PageFlip;
+
+    if (useCurl) {
+      const totalStPages = (p.cols === 2 && renderedPages.length % 2 === 1) ? renderedPages.length + 1 : renderedPages.length;
+      const startPage = Math.min(totalStPages - 1, currentSpread * p.cols);
+      let allHTML = '';
+      for (let i = 0; i < totalStPages; i++) {
+        allHTML += renderSinglePageHTML(p, i, p.cols === 2 ? (i % 2) : 0, innerH, 'st-page');
+      }
+      container.innerHTML = '<div id="stFlipHost" class="book-st-host" style="width:' + (p.pageW * p.cols) + 'px;height:' + p.pageH + 'px;">' + allHTML + '</div>';
+      const host = document.getElementById('stFlipHost');
+      const nodes = host.querySelectorAll('.st-page');
+      if (nodes.length >= 2) {
+        const pf = new window.St.PageFlip(host, {
+          width: p.pageW,
+          height: p.pageH,
+          size: 'fixed',
+          usePortrait: p.cols === 1,
+          startPage: startPage,
+          drawShadow: true,
+          maxShadowOpacity: 0.48,
+          flippingTime: 650,
+          showCover: false,
+          showPageCorners: true,
+          useMouseEvents: true,
+          swipeDistance: 24,
+          clickEventForward: true
+        });
+        pf.loadFromHTML(nodes);
+        try {
+          if (pf.ui && typeof pf.ui.update === 'function') pf.ui.update();
+          if (pf.render && typeof pf.render.render === 'function') pf.render.render(0);
+        } catch (_) {}
+        pf.on('flip', (e) => {
+          if (activePF !== pf || inFlipCall) return;
+          const nextSpread = Math.max(0, Math.min(spreadCount - 1, Math.floor((Number(e && e.data) || 0) / Math.max(1, p.cols))));
+          const wasProgrammatic = programmaticFlip;
+          programmaticFlip = false;
+          currentSpread = nextSpread;
+          updateNavButtons();
+          post({ type: 'flip', spread: nextSpread, isManual: !wasProgrammatic });
+        });
+        activePF = pf;
+      }
+    } else {
+      let colsHTML = '';
+      for (let c = 0; c < p.cols; c++) {
+        colsHTML += renderSinglePageHTML(p, currentSpread * p.cols + c, c, innerH, '');
+        if (p.cols === 2 && c === 0) colsHTML += '<div class="book-spine"></div>';
+      }
+      container.innerHTML =
+        '<div class="fallback-tap-zone left" onclick="window.bookTurnDelta(-1, true)"></div>' +
+        '<div class="book-spread ' + (animCls || '') + '" style="width:' + (p.pageW * p.cols + (p.cols === 2 ? 12 : 0)) + 'px;height:' + p.pageH + 'px;">' + colsHTML + '</div>' +
+        '<div class="fallback-tap-zone right" onclick="window.bookTurnDelta(1, true)"></div>';
+    }
+    updateNavButtons();
+  }
+
+  window.bookUpdate = function(payload) {
+    if (!payload) return;
+    currentPayload = payload;
+    applyThemeAndTypography(payload);
+    const res = paginateEntry(payload);
+    renderedPages = res.pages;
+    pageHeights = res.heights;
+    spokenRanges = res.ranges;
+    minFillRatio = res.minFill;
+    spreadCount = Math.max(1, Math.ceil(renderedPages.length / Math.max(1, payload.cols)));
+    currentSpread = Math.max(0, Math.min(spreadCount - 1, Number(payload.initialSpread) || 0));
+    mountStage(payload, res.innerH, '');
+    post({
+      type: 'layout',
+      totalPages: renderedPages.length,
+      spreadCount: spreadCount,
+      cols: payload.cols,
+      spokenRanges: spokenRanges,
+      minFillRatio: Number(minFillRatio.toFixed(3))
+    });
+  };
+
+  window.bookFlipToSpread = function(targetSpread, animated, isManual) {
+    if (!currentPayload) return;
+    const next = Math.max(0, Math.min(spreadCount - 1, Number(targetSpread) || 0));
+    if (next === currentSpread) return;
+    const delta = next - currentSpread;
+    currentSpread = next;
+    updateNavButtons();
+    if (activePF) {
+      const targetPage = next * Math.max(1, currentPayload.cols);
+      programmaticFlip = true;
+      inFlipCall = true;
+      try {
+        if (!animated) activePF.turnToPage(targetPage);
+        else if (delta === 1) activePF.flipNext('bottom');
+        else if (delta === -1) activePF.flipPrev('bottom');
+        else activePF.flip(targetPage, 'bottom');
+      } catch (_) {
+        try { activePF.turnToPage(targetPage); } catch (__) {}
+      } finally {
+        inFlipCall = false;
+      }
+      if (!animated) programmaticFlip = false;
+    } else {
+      let animCls = '';
+      if (animated) {
+        if (currentPayload.pageTurnStyle === 'Slide') animCls = delta > 0 ? 'turn-slide-next' : 'turn-slide-prev';
+        else if (currentPayload.pageTurnStyle === 'Fade') animCls = 'turn-fade';
+      }
+      const innerH = Math.max(120, currentPayload.pageH - 2 - currentPayload.padY - currentPayload.bottomPad);
+      mountStage(currentPayload, innerH, animCls);
+    }
+    post({ type: 'flip', spread: next, isManual: Boolean(isManual) });
+  };
+
+  window.bookTurnDelta = function(delta, isManual) {
+    window.bookFlipToSpread(currentSpread + Number(delta || 0), currentPayload ? currentPayload.pageTurnStyle !== 'Instant' : true, isManual);
+  };
+
+  window.__bookDebug = function() {
+    let flipState = 'none';
+    if (activePF && typeof activePF.getState === 'function') {
+      try { flipState = activePF.getState(); } catch (_) {}
+    }
+    return {
+      hasStPageFlip: Boolean(activePF),
+      currentSpread: currentSpread,
+      totalPages: renderedPages.length,
+      spreadCount: spreadCount,
+      flipState: flipState,
+      minFillRatio: Number(minFillRatio.toFixed(3))
+    };
+  };
+
+  // MacBook Trackpad two-finger horizontal swipe & Magic Mouse horizontal scroll
+  window.addEventListener('wheel', function(e) {
+    const absX = Math.abs(e.deltaX || 0);
+    const absY = Math.abs(e.deltaY || 0);
+    if (absX > absY && absX > 2) {
+      e.preventDefault();
+      const now = Date.now();
+      if (now < wheelCooldownUntil) return;
+      wheelAccumX += e.deltaX;
+      clearTimeout(wheelResetTimer);
+      wheelResetTimer = setTimeout(function() { wheelAccumX = 0; }, 160);
+      if (Math.abs(wheelAccumX) >= 34) {
+        const dir = wheelAccumX > 0 ? 1 : -1;
+        wheelAccumX = 0;
+        wheelCooldownUntil = now + 460;
+        window.bookTurnDelta(dir, true);
+      }
+    }
+  }, { passive: false });
+
+  // Keyboard navigation directly inside WebView focus
+  window.addEventListener('keydown', function(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault();
+      window.bookTurnDelta(1, true);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault();
+      window.bookTurnDelta(-1, true);
+    }
+  });
+
+  // Right-click passage block to ask the native Socratic AI Seminar
+  window.addEventListener('contextmenu', function(e) {
+    const blk = e.target && e.target.closest ? e.target.closest('.passage-block') : null;
+    if (!blk) return;
+    e.preventDefault();
+    const quote = (blk.innerText || blk.textContent || '').trim().slice(0, 600);
+    if (quote) post({ type: 'askSeminar', quote: quote });
+  });
+
+  post({ type: 'ready' });
+})();
+</script>
+</body>
+</html>
+"""
+    }
+}
+
+private struct MacBookStageView: NSViewRepresentable {
+    let payload: MacBookStagePayload
+    let flipCommand: MacBookFlipCommand?
+    let onLayout: (MacBookLayoutMetrics) -> Void
+    let onFlip: (Int, Bool) -> Void
+    let onAskSeminar: (String) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let webView = MacBookStageHTMLBuilder.makeConfiguredWebView(
+            frame: CGRect(x: 0, y: 0, width: max(320, payload.pageW * Double(payload.cols) + 120), height: max(260, payload.pageH)),
+            messageHandler: context.coordinator
+        )
+        context.coordinator.webView = webView
+        context.coordinator.pendingPayload = payload
+        webView.loadHTMLString(MacBookStageHTMLBuilder.buildShellHTML(), baseURL: nil)
+        return webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {
+        context.coordinator.parent = self
+        context.coordinator.webView = webView
+        if !context.coordinator.isReady {
+            context.coordinator.pendingPayload = payload
+            return
+        }
+        if let prev = context.coordinator.lastPayload {
+            if !prev.hasSameLayout(as: payload) {
+                context.coordinator.pushUpdate(payload, to: webView)
+                context.coordinator.lastCommandID = flipCommand?.id
+                return
+            }
+        } else {
+            context.coordinator.pushUpdate(payload, to: webView)
+            context.coordinator.lastCommandID = flipCommand?.id
+            return
+        }
+        if let cmd = flipCommand, cmd.id != context.coordinator.lastCommandID {
+            context.coordinator.lastCommandID = cmd.id
+            let js = "window.bookFlipToSpread(\(cmd.spread), \(cmd.animated ? "true" : "false"), \(cmd.isManual ? "true" : "false"));"
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
+    static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) {
+        nsView.configuration.userContentController.removeScriptMessageHandler(forName: "bookBridge")
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKScriptMessageHandler {
+        var parent: MacBookStageView
+        weak var webView: WKWebView?
+        var isReady: Bool = false
+        var pendingPayload: MacBookStagePayload?
+        var lastPayload: MacBookStagePayload?
+        var lastCommandID: UUID?
+
+        init(parent: MacBookStageView) {
+            self.parent = parent
+        }
+
+        func pushUpdate(_ payload: MacBookStagePayload, to webView: WKWebView) {
+            guard let json = payload.jsonString() else { return }
+            lastPayload = payload
+            webView.evaluateJavaScript("window.bookUpdate(\(json));", completionHandler: nil)
+        }
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "bookBridge", let body = message.body as? [String: Any],
+                  let type = body["type"] as? String else { return }
+            switch type {
+            case "ready":
+                isReady = true
+                if let webView, let pending = pendingPayload {
+                    pendingPayload = nil
+                    pushUpdate(pending, to: webView)
+                }
+            case "layout":
+                let totalPages = (body["totalPages"] as? NSNumber)?.intValue ?? 1
+                let spreadCount = (body["spreadCount"] as? NSNumber)?.intValue ?? 1
+                let cols = (body["cols"] as? NSNumber)?.intValue ?? 1
+                let minFill = (body["minFillRatio"] as? NSNumber)?.doubleValue ?? 0
+                var ranges: [Range<Int>] = []
+                if let rawRanges = body["spokenRanges"] as? [[NSNumber]] {
+                    for pair in rawRanges where pair.count >= 2 {
+                        let lo = max(0, pair[0].intValue)
+                        let hi = max(lo + 1, pair[1].intValue)
+                        ranges.append(lo..<hi)
+                    }
+                }
+                parent.onLayout(MacBookLayoutMetrics(
+                    totalPages: max(1, totalPages),
+                    spreadCount: max(1, spreadCount),
+                    cols: max(1, cols),
+                    spokenRanges: ranges,
+                    minFillRatio: minFill
+                ))
+            case "flip":
+                let spread = (body["spread"] as? NSNumber)?.intValue ?? 0
+                let isManual = (body["isManual"] as? NSNumber)?.boolValue ?? true
+                parent.onFlip(spread, isManual)
+            case "askSeminar":
+                if let quote = body["quote"] as? String, !quote.isEmpty {
+                    parent.onAskSeminar(quote)
+                }
+            default:
+                break
+            }
+        }
+    }
 }
 #endif
 
@@ -1582,7 +2615,8 @@ public struct BookPagedReaderView: View {
     @State private var autoFollowAudio: Bool = true
     @State private var userPausedAutoFollow: Bool = false
     #if os(macOS)
-    @State private var curlSession: ActiveCurlSession? = nil
+    @State private var macLayout: MacBookLayoutMetrics? = nil
+    @State private var macFlipCommand: MacBookFlipCommand? = nil
     #endif
     @FocusState private var hasFocus: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -1656,20 +2690,14 @@ public struct BookPagedReaderView: View {
         let style = effectiveStyle
 
         #if os(macOS)
-        if style == .curl, let doc, let geom {
-            startMacProgrammaticCurl(
-                from: spreadIndex,
-                to: clamped,
-                forward: forward,
-                doc: doc,
-                geom: geom,
-                angle: curlAngle ?? Float.pi * 0.93,
-                isManual: isManual
-            )
-            return
-        }
-        #endif
-
+        spreadIndex = clamped
+        macFlipCommand = MacBookFlipCommand(
+            spread: clamped,
+            animated: style != .instant,
+            isManual: isManual
+        )
+        return
+        #else
         if style == .instant {
             spreadIndex = clamped
         } else if style == .curl {
@@ -1682,133 +2710,8 @@ public struct BookPagedReaderView: View {
                 }
             }
         }
+        #endif
     }
-
-    #if os(macOS)
-    @MainActor
-    private func startMacProgrammaticCurl(
-        from srcIdx: Int,
-        to dstIdx: Int,
-        forward: Bool,
-        doc: PaginatedBookDocument,
-        geom: BookPageLayoutGeometry,
-        angle: Float,
-        isManual: Bool
-    ) {
-        let spreadSize = CGSize(
-            width: geom.pageW * CGFloat(geom.cols) + (geom.cols == 2 ? 12 : 0),
-            height: geom.pageH
-        )
-        let scheme = palette.preferredColorScheme(for: store.preferences.theme)
-        guard let fromCI = MacPageCurlEngine.snapshot(
-            spreadView(doc: doc, idx: srcIdx, geom: geom),
-            size: spreadSize,
-            colorScheme: scheme
-        ),
-        let toCI = MacPageCurlEngine.snapshot(
-            spreadView(doc: doc, idx: dstIdx, geom: geom),
-            size: spreadSize,
-            colorScheme: scheme
-        ) else {
-            withAnimation(.easeInOut(duration: 0.28)) { spreadIndex = dstIdx }
-            return
-        }
-        let backSource = forward ? fromCI : toCI
-        let backside = MacPageCurlEngine.makeBackside(
-            from: backSource,
-            extent: fromCI.extent,
-            isDark: store.preferences.theme == .dark
-        )
-        curlSession = ActiveCurlSession(
-            fromSpread: srcIdx,
-            toSpread: dstIdx,
-            forward: forward,
-            frontCI: fromCI,
-            targetCI: toCI,
-            backsideCI: backside,
-            angle: angle,
-            isInteractiveDrag: false,
-            dragProgress: 0.01,
-            animStartDate: Date(),
-            animStartProgress: 0.01,
-            animEndProgress: 1.0,
-            animDuration: 0.56,
-            commitsTarget: true,
-            isManual: isManual
-        )
-    }
-
-    @MainActor
-    private func handleMacDragChanged(
-        value: DragGesture.Value,
-        idx: Int,
-        spreadCount: Int,
-        doc: PaginatedBookDocument,
-        geom: BookPageLayoutGeometry
-    ) {
-        let dx = value.translation.width
-        guard abs(dx) > 6 else { return }
-        let forward = dx < 0
-        let target = forward ? idx + 1 : idx - 1
-        guard target >= 0 && target < spreadCount else { return }
-
-        let spreadW = geom.pageW * CGFloat(geom.cols) + (geom.cols == 2 ? 12 : 0)
-        let progress = min(0.96, max(0.02, Double(abs(dx)) / Double(max(180, spreadW * 0.72))))
-        let grabUpper = value.startLocation.y < geom.pageH * 0.42
-        let angle: Float = grabUpper ? -Float.pi * 0.93 : Float.pi * 0.93
-
-        if var existing = curlSession, existing.isInteractiveDrag, existing.fromSpread == idx, existing.toSpread == target {
-            existing.dragProgress = progress
-            curlSession = existing
-            return
-        }
-
-        let spreadSize = CGSize(width: spreadW, height: geom.pageH)
-        let scheme = palette.preferredColorScheme(for: store.preferences.theme)
-        guard let fromCI = MacPageCurlEngine.snapshot(spreadView(doc: doc, idx: idx, geom: geom), size: spreadSize, colorScheme: scheme),
-              let toCI = MacPageCurlEngine.snapshot(spreadView(doc: doc, idx: target, geom: geom), size: spreadSize, colorScheme: scheme) else {
-            return
-        }
-        let backside = MacPageCurlEngine.makeBackside(
-            from: forward ? fromCI : toCI,
-            extent: fromCI.extent,
-            isDark: store.preferences.theme == .dark
-        )
-        curlSession = ActiveCurlSession(
-            fromSpread: idx,
-            toSpread: target,
-            forward: forward,
-            frontCI: fromCI,
-            targetCI: toCI,
-            backsideCI: backside,
-            angle: angle,
-            isInteractiveDrag: true,
-            dragProgress: progress,
-            animStartDate: Date(),
-            animStartProgress: progress,
-            animEndProgress: 1.0,
-            animDuration: 0.34,
-            commitsTarget: true,
-            isManual: true
-        )
-    }
-
-    @MainActor
-    private func handleMacDragEnded(value: DragGesture.Value) {
-        guard var session = curlSession, session.isInteractiveDrag else { return }
-        let predicted = abs(value.predictedEndTranslation.width)
-        let shouldCommit = session.dragProgress >= 0.22 || predicted >= 140
-        session.isInteractiveDrag = false
-        session.animStartDate = Date()
-        session.animStartProgress = session.dragProgress
-        session.animEndProgress = shouldCommit ? 1.0 : 0.0
-        session.animDuration = shouldCommit
-            ? max(0.18, 0.44 * (1.0 - session.dragProgress))
-            : max(0.16, 0.32 * session.dragProgress)
-        session.commitsTarget = shouldCommit
-        curlSession = session
-    }
-    #endif
 
     private func syncPageToAudioIfNeeded(doc: PaginatedBookDocument, geom: BookPageLayoutGeometry, spreadCount: Int, forceResync: Bool = false) {
         guard narration.activeDayNumber == entry.dayNumber else { return }
@@ -1816,10 +2719,22 @@ public struct BookPagedReaderView: View {
         guard autoFollowAudio else { return }
         if !forceResync && userPausedAutoFollow { return }
         if forceResync { userPausedAutoFollow = false }
+        #if os(macOS)
+        let spokenPage: Int = {
+            if let macLayout, !macLayout.spokenRanges.isEmpty {
+                return macLayout.pageIndex(forSpokenFraction: narration.spokenProgressFraction)
+            }
+            return BookPaginationEngine.pageIndex(
+                forSpokenFraction: narration.spokenProgressFraction,
+                pages: doc.pages
+            )
+        }()
+        #else
         let spokenPage = BookPaginationEngine.pageIndex(
             forSpokenFraction: narration.spokenProgressFraction,
             pages: doc.pages
         )
+        #endif
         let targetSpread = min(max(0, spokenPage / max(1, geom.cols)), max(0, spreadCount - 1))
         if targetSpread != spreadIndex {
             jump(to: targetSpread, count: spreadCount, isManual: false, doc: doc, geom: geom)
@@ -1859,7 +2774,13 @@ public struct BookPagedReaderView: View {
                 showLineNumbers: prefs.showLineNumbersForVerse,
                 globalScale: prefs.globalFontScale
             )
+            #if os(macOS)
+            let effectiveTotalPages = macLayout?.totalPages ?? doc.pages.count
+            let spreadCount = max(1, macLayout?.spreadCount ?? Int((Double(doc.pages.count) / Double(cols)).rounded(.up)))
+            #else
+            let effectiveTotalPages = doc.pages.count
             let spreadCount = max(1, Int((Double(doc.pages.count) / Double(cols)).rounded(.up)))
+            #endif
             let idx = min(max(0, spreadIndex), spreadCount - 1)
             let spreadW = geom.pageW * CGFloat(cols) + (cols == 2 ? 12 : 0)
 
@@ -1885,7 +2806,7 @@ public struct BookPagedReaderView: View {
                         .frame(height: dockH)
                 }
 
-                footer(idx: idx, spreadCount: spreadCount, doc: doc, geom: geom)
+                footer(idx: idx, spreadCount: spreadCount, totalPages: effectiveTotalPages, doc: doc, geom: geom)
                     .frame(height: footerH)
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -1900,7 +2821,8 @@ public struct BookPagedReaderView: View {
                 spreadIndex = 0
                 userPausedAutoFollow = false
                 #if os(macOS)
-                curlSession = nil
+                macLayout = nil
+                macFlipCommand = nil
                 #endif
             }
             .onChange(of: narration.currentTime) { _, _ in
@@ -1979,123 +2901,45 @@ public struct BookPagedReaderView: View {
             fallbackInteractiveStage(doc: doc, idx: idx, spreadCount: spreadCount, geom: geom, spreadW: spreadW, containerW: containerW)
         }
         #else
-        ZStack {
-            if let session = curlSession, effectiveStyle == .curl {
-                macCurlRenderView(session: session, spreadW: spreadW, pageH: geom.pageH)
-            } else {
-                spreadView(doc: doc, idx: idx, geom: geom)
-                    .id(idx)
-                    .transition(nonCurlTransition())
-            }
-        }
-        .frame(width: spreadW, height: geom.pageH)
-        .clipped()
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { value in
-                    if effectiveStyle == .curl && spreadCount > 1 {
-                        handleMacDragChanged(value: value, idx: idx, spreadCount: spreadCount, doc: doc, geom: geom)
-                    }
-                }
-                .onEnded { value in
-                    if effectiveStyle == .curl && curlSession != nil {
-                        handleMacDragEnded(value: value)
-                    } else if value.translation.width < -40 {
-                        jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
-                    } else if value.translation.width > 40 {
-                        jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
-                    }
-                }
+        let payload = MacBookStagePayload.make(
+            entry: entry,
+            cols: geom.cols,
+            pageW: Double(geom.pageW),
+            pageH: Double(geom.pageH),
+            padX: Double(geom.outerPad),
+            padY: Double(geom.topPad),
+            bottomPad: Double(geom.bottomPad),
+            innerPad: Double(geom.innerPad),
+            outerPad: Double(geom.outerPad),
+            preferences: store.preferences,
+            effectiveStyle: effectiveStyle,
+            initialSpread: idx
         )
-        .overlay {
-            HStack(spacing: 0) {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .frame(width: min(spreadW * 0.14, 72))
-                    .onTapGesture {
-                        jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
-                    }
-                Spacer(minLength: 0)
-                Color.clear
-                    .contentShape(Rectangle())
-                    .frame(width: min(spreadW * 0.14, 72))
-                    .onTapGesture {
-                        jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
-                    }
+        MacBookStageView(
+            payload: payload,
+            flipCommand: macFlipCommand,
+            onLayout: { metrics in
+                macLayout = metrics
+                if spreadIndex >= metrics.spreadCount {
+                    spreadIndex = max(0, metrics.spreadCount - 1)
+                }
+            },
+            onFlip: { newSpread, isManual in
+                if isManual && narration.activeDayNumber == entry.dayNumber && narration.isPlaying && newSpread != spreadIndex {
+                    userPausedAutoFollow = true
+                }
+                if spreadIndex != newSpread {
+                    spreadIndex = newSpread
+                }
+            },
+            onAskSeminar: { quote in
+                seminarLine = quote
             }
-        }
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: geom.pageH)
         #endif
     }
-
-    #if os(macOS)
-    @ViewBuilder
-    private func macCurlRenderView(session: ActiveCurlSession, spreadW: CGFloat, pageH: CGFloat) -> some View {
-        if session.isInteractiveDrag {
-            if let cg = MacPageCurlEngine.renderFrame(
-                from: session.frontCI,
-                to: session.targetCI,
-                backside: session.backsideCI,
-                progress: session.dragProgress,
-                forward: session.forward,
-                angle: session.angle
-            ) {
-                Image(decorative: cg, scale: 2.0)
-                    .resizable()
-                    .frame(width: spreadW, height: pageH)
-            }
-        } else {
-            TimelineView(.animation) { timeline in
-                let elapsed = timeline.date.timeIntervalSince(session.animStartDate)
-                let raw = min(1.0, max(0.0, elapsed / max(0.05, session.animDuration)))
-                // Smooth cubic ease-in-out paper settle curve
-                let eased = raw < 0.5
-                    ? 4.0 * raw * raw * raw
-                    : 1.0 - pow(-2.0 * raw + 2.0, 3.0) / 2.0
-                let t = session.animStartProgress + (session.animEndProgress - session.animStartProgress) * eased
-
-                Group {
-                    if let cg = MacPageCurlEngine.renderFrame(
-                        from: session.frontCI,
-                        to: session.targetCI,
-                        backside: session.backsideCI,
-                        progress: t,
-                        forward: session.forward,
-                        angle: session.angle
-                    ) {
-                        Image(decorative: cg, scale: 2.0)
-                            .resizable()
-                            .frame(width: spreadW, height: pageH)
-                    }
-                }
-                .onChange(of: raw >= 1.0) { _, done in
-                    if done {
-                        finishMacCurl(session)
-                    }
-                }
-            }
-            .task(id: session.id) {
-                let ns = UInt64((session.animDuration + 0.06) * 1_000_000_000)
-                try? await Task.sleep(nanoseconds: ns)
-                if curlSession?.id == session.id {
-                    finishMacCurl(session)
-                }
-            }
-        }
-    }
-
-    @MainActor
-    private func finishMacCurl(_ session: ActiveCurlSession) {
-        guard curlSession?.id == session.id else { return }
-        if session.commitsTarget {
-            spreadIndex = session.toSpread
-            if session.isManual && narration.activeDayNumber == entry.dayNumber && narration.isPlaying {
-                userPausedAutoFollow = true
-            }
-        }
-        curlSession = nil
-    }
-    #endif
 
     @ViewBuilder
     private func fallbackInteractiveStage(
@@ -2297,8 +3141,7 @@ public struct BookPagedReaderView: View {
         }
     }
 
-    private func footer(idx: Int, spreadCount: Int, doc: PaginatedBookDocument, geom: BookPageLayoutGeometry) -> some View {
-        let totalPages = doc.pages.count
+    private func footer(idx: Int, spreadCount: Int, totalPages: Int, doc: PaginatedBookDocument, geom: BookPageLayoutGeometry) -> some View {
         let first = idx * geom.cols + 1
         let last = min(first + geom.cols - 1, totalPages)
         let label = (geom.cols == 2 && last > first) ? "Pages \(first)–\(last) of \(totalPages)" : "Page \(first) of \(totalPages)"

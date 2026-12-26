@@ -125,4 +125,10 @@ struct BookPaginationTests {
         #expect(BookPaginationEngine.pageIndex(forSpokenFraction: 0.0, pages: pages) == 0)
         #expect(BookPaginationEngine.pageIndex(forSpokenFraction: 1.0, pages: pages) == pages.count - 1)
     }
+
+    @Test func stPageFlipScriptResourceLoads() throws {
+        let script = try #require(BookFlipAssetLoader.stPageFlipScript())
+        #expect(script.count > 30_000)
+        #expect(script.contains("PageFlip"))
+    }
 }

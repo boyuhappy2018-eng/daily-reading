@@ -344,9 +344,9 @@ with sync_playwright() as pw:
       updateBookHeaderAndFooterDOM();
       const btnTextOn = document.getElementById('bookAudioSyncBtn')?.textContent || '';
 
-      // Advance audio to 90% -> should auto-flip to final spread
-      state.audioCurrentTime = 110;
-      fakeAudio.currentTime = 110;
+      // Advance audio to ~98% -> should auto-flip to final spread
+      state.audioCurrentTime = 118;
+      fakeAudio.currentTime = 118;
       syncBookPageToAudio();
       const spreadAfterAudio90 = state.bookSpreadIndex;
       const expectedLastSpread = state.bookLastSpreadCount - 1;
@@ -358,8 +358,8 @@ with sync_playwright() as pw:
       const btnTextSync = document.getElementById('bookAudioSyncBtn')?.textContent || '';
 
       // Further audio ticks must respect user's manual peek
-      state.audioCurrentTime = 114;
-      fakeAudio.currentTime = 114;
+      state.audioCurrentTime = 119;
+      fakeAudio.currentTime = 119;
       syncBookPageToAudio();
       const stayedOnManualSpread = state.bookSpreadIndex === spreadAfterManualBack;
 
@@ -416,9 +416,65 @@ with sync_playwright() as pw:
     assert v36_mobile["cols"] == 1 and v36_mobile["hasStInstance"] and v36_mobile["hasStWrapper"] and v36_mobile["pages"] >= 3, f"Mobile StPageFlip failed: {v36_mobile}"
     print(f"PASS V36 Mobile 1-page StPageFlip ({v36_mobile['pages']} pages)")
 
+    # 9. V37: Footer clearance above tabbar, StPageFlip CSS position:absolute, real mouse corner drag, horizontal wheel swipe, and V37 migration
+    v37_footer = page.evaluate("""() => {
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      state.envelope.preferences.pageTurnStyle = 'Page Curl';
+      state.envelope.preferences.pageDensity = 'Balanced';
+      state.envelope.preferences.fontFamily = 'Georgia';
+      state.envelope.preferences.fontSizePoints = 18;
+      openDay(4);
+      const footer = document.querySelector('.book-footer').getBoundingClientRect();
+      const tabbar = document.querySelector('#tabbar').getBoundingClientRect();
+      const itemsAbsolute = Array.from(document.querySelectorAll('#stFlipHost .stf__item')).every(el => getComputedStyle(el).position === 'absolute');
+      return { footerBottom: footer.bottom, tabbarTop: tabbar.top, itemsAbsolute };
+    }""")
+    assert v37_footer["footerBottom"] <= v37_footer["tabbarTop"] + 2, f"Book footer clipped behind tabbar: {v37_footer}"
+    assert v37_footer["itemsAbsolute"], f"StPageFlip items must be position:absolute: {v37_footer}"
+
+    box = page.locator("#stFlipHost").bounding_box()
+    start_x = box["x"] + box["width"] - 24
+    start_y = box["y"] + box["height"] - 24
+    mid_x = box["x"] + box["width"] * 0.32
+    mid_y = box["y"] + box["height"] * 0.72
+    page.mouse.move(start_x, start_y)
+    page.mouse.down()
+    page.mouse.move(mid_x, mid_y, steps=12)
+    mid_drag_abs = page.evaluate("() => Array.from(document.querySelectorAll('#stFlipHost .stf__item')).every(el => getComputedStyle(el).position === 'absolute')")
+    assert mid_drag_abs, "Mid-drag .stf__item lost position:absolute"
+    page.mouse.up()
+    page.wait_for_timeout(850)
+    assert page.evaluate("() => state.bookSpreadIndex") == 1, "Real mouse corner drag did not turn spread 0 -> 1"
+
+    # Horizontal wheel swipe back 1 -> 0, then forward 0 -> 1 after cooldown
+    page.evaluate("() => window.dispatchEvent(new WheelEvent('wheel', { deltaX: -90, deltaY: 0, bubbles: true, cancelable: true }))")
+    page.wait_for_timeout(850)
+    assert page.evaluate("() => state.bookSpreadIndex") == 0, "Horizontal wheel swipe (-90) did not turn spread 1 -> 0"
+    page.evaluate("() => window.dispatchEvent(new WheelEvent('wheel', { deltaX: 90, deltaY: 0, bubbles: true, cancelable: true }))")
+    page.wait_for_timeout(850)
+    assert page.evaluate("() => state.bookSpreadIndex") == 1, "Horizontal wheel swipe (+90) did not turn spread 0 -> 1"
+    print("PASS V37 Footer above tabbar + StPageFlip position:absolute + real mouse corner drag + horizontal wheel swipe")
+
+    # One-time V37 migration check in a fresh browser context seeded with legacy 'Slide'
+    ctx_mig, page_mig, errors_mig = setup_page(browser, {"width": 1440, "height": 900}, "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")
+    migrated_style = page_mig.evaluate("""() => {
+      const env = makeDefaultEnvelope();
+      env.preferences.pageTurnStyle = 'Slide';
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(env));
+      localStorage.removeItem('dailyReading.migratedPageCurlV37');
+      return true;
+    }""")
+    page_mig.reload()
+    page_mig.wait_for_selector(".folio button")
+    after_mig = page_mig.evaluate("() => state.envelope.preferences.pageTurnStyle")
+    assert after_mig == "Page Curl", f"Expected legacy Slide to migrate to Page Curl, got {after_mig}"
+    assert not errors_mig, f"Migration context JS errors: {errors_mig}"
+    ctx_mig.close()
+    print("PASS V37 One-time Slide -> Page Curl migration")
+
     assert not errors, f"Desktop JS errors: {errors}"
     assert not errors_m, f"Mobile JS errors: {errors_m}"
     ctx.close()
     ctx_m.close()
     browser.close()
-    print("ALL V31 + V34 + V36 PHYSICAL PAGE-CURL, TYPOGRAPHY & AUDIO AUTO-FLIP CHECKS PASSED!")
+    print("ALL V31 + V34 + V36 + V37 PHYSICAL PAGE-CURL, TYPOGRAPHY, DRAG, WHEEL & MIGRATION CHECKS PASSED!")

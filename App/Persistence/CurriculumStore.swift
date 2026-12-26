@@ -137,8 +137,31 @@ public final class CurriculumStore {
         }
 
         recoverFromDiskSnapshotIfNeeded()
+        if containerOutcome.syncMode != .inMemoryTesting {
+            var migrated = self.preferences
+            if Self.applyOneTimePageCurlMigration(to: &migrated) {
+                self.preferences = migrated
+                savePreferences()
+                mark("preferences")
+            }
+        }
         ensureInitialDiskSnapshotExists()
         observeCloudKitRemoteChanges()
+    }
+
+    @discardableResult
+    public static func applyOneTimePageCurlMigration(
+        to preferences: inout ReaderPreferences,
+        defaults: UserDefaults = .standard,
+        key: String = "DailyReading.migratedPageCurlDefault.v37"
+    ) -> Bool {
+        guard !defaults.bool(forKey: key) else { return false }
+        defaults.set(true, forKey: key)
+        if preferences.pageTurnStyle == .slide {
+            preferences.pageTurnStyle = .curl
+            return true
+        }
+        return false
     }
 
     // MARK: - Derived Pedagogical State
