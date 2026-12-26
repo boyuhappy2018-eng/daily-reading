@@ -33,7 +33,9 @@ public struct StatsAndAnalyticsView: View {
             .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Progress & Streaks")
+        #endif
     }
 
     private func metricsGrid(stats: SummaryStatsDTO) -> some View {
@@ -70,15 +72,20 @@ public struct StatsAndAnalyticsView: View {
             Label(label, systemImage: icon)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(palette.accent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(value)
                 .font(.title2.weight(.bold).monospacedDigit())
                 .foregroundStyle(palette.primaryInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             Text(detail)
                 .font(.caption2)
                 .foregroundStyle(palette.mutedInk)
+                .lineLimit(2)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .literaryCard(palette: palette, cornerRadius: 14)
     }
 
@@ -115,7 +122,7 @@ public struct StatsAndAnalyticsView: View {
                                 .font(.caption2)
                                 .foregroundStyle(palette.mutedInk)
                             Spacer()
-                            Text(item.wasSkipped ? "Skipped" : "Picked \(item.chosenKey) -> \(item.question.correctKey)")
+                            Text(item.wasSkipped ? "Skipped" : "Picked \(item.chosenKey) → \(item.question.correctKey)")
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
@@ -212,11 +219,11 @@ public struct StatsAndAnalyticsView: View {
     private var heatmapSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("28-Day Seminar Consistency Heatmap (BJT)", systemImage: "calendar")
+                Label("28-Day Seminar Consistency Heatmap", systemImage: "calendar")
                     .font(LiteraryTypography.sectionHeadingFont(size: 18))
                     .foregroundStyle(palette.primaryInk)
                 Spacer()
-                Text("Dec 2026 Cycle")
+                Text("28-Day Cycle")
                     .font(.caption)
                     .foregroundStyle(palette.mutedInk)
             }

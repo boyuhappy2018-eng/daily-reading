@@ -60,6 +60,35 @@ public struct LibraryBrowserView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                #if os(macOS)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(palette.mutedInk)
+                    TextField("Search author, title, era, or genre", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.subheadline)
+                    if !searchQuery.isEmpty {
+                        Button {
+                            searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(palette.mutedInk)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(palette.elevatedCard)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(palette.borderHairline, lineWidth: 1)
+                )
+                #endif
+
                 Picker("Group By", selection: $grouping) {
                     ForEach(LibraryGroupingMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
@@ -99,7 +128,7 @@ public struct LibraryBrowserView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.primaryInk)
 
-                    Text("Next scheduled unit: \(store.horizonSnapshot.nextUnitBlueprint.title) (Days \(store.horizonSnapshot.nextUnitBlueprint.dayRange.lowerBound)–\(store.horizonSnapshot.nextUnitBlueprint.dayRange.upperBound)). Generate Units 5+ automatically via AI, Remote JSON Feed, or Pack Import in Settings -> 3-Year Horizon.")
+                    Text("Next scheduled unit: \(store.horizonSnapshot.nextUnitBlueprint.title) (Days \(store.horizonSnapshot.nextUnitBlueprint.dayRange.lowerBound)–\(store.horizonSnapshot.nextUnitBlueprint.dayRange.upperBound)). Generate Units 5+ automatically via AI, Remote JSON Feed, or Pack Import in Settings → AI & Memory.")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }
@@ -112,11 +141,13 @@ public struct LibraryBrowserView: View {
             .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Reading Archive")
         .searchable(text: $searchQuery, prompt: "Search author, title, era, or genre")
         .navigationDestination(item: $pushedDay) { dayNum in
             ReadingDetailView(dayNumber: dayNum, store: store, allowRightInspector: false)
         }
+        #endif
     }
 
     private func readingRowCard(_ entry: ReadingEntryDTO) -> some View {
@@ -138,9 +169,12 @@ public struct LibraryBrowserView: View {
                     Text(entry.workTitle)
                         .font(.headline)
                         .foregroundStyle(palette.primaryInk)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     if !entry.isExcerpt {
                         Text("Complete Text")
                             .font(.caption2.weight(.semibold))
+                            .fixedSize()
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(palette.subtleSurface)

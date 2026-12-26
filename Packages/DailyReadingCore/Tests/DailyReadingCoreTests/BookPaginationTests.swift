@@ -131,4 +131,33 @@ struct BookPaginationTests {
         #expect(script.count > 30_000)
         #expect(script.contains("PageFlip"))
     }
+
+    @Test func pageTurnSpeedDefaultsClampingAndTimezoneLabel() throws {
+        #expect(PageTurnStyle.allCases.contains(.slide))
+        #expect(PageTurnStyle.allCases.contains(.curl))
+
+        let def = ReaderPreferences()
+        #expect(def.pageTurnSpeed == 1.0)
+        #expect(def.curlFlippingTimeMs == 650)
+        #expect(def.friendlyTimezoneLabel == "Beijing Time")
+
+        let fast = ReaderPreferences(timezoneIdentifier: "Europe/London", pageTurnSpeed: 5.0)
+        #expect(fast.pageTurnSpeed == 2.0)
+        #expect(fast.curlFlippingTimeMs == 325)
+        #expect(fast.friendlyTimezoneLabel == "London")
+
+        let slow = ReaderPreferences(timezoneIdentifier: "America/Los_Angeles", pageTurnSpeed: 0.1)
+        #expect(slow.pageTurnSpeed == 0.5)
+        #expect(slow.curlFlippingTimeMs == 1300)
+        #expect(slow.friendlyTimezoneLabel == "Los Angeles")
+
+        let legacyJSON = #"{"theme":"Dark","pageTurnStyle":"Slide"}"#.data(using: .utf8)!
+        let decodedLegacy = try JSONDecoder().decode(ReaderPreferences.self, from: legacyJSON)
+        #expect(decodedLegacy.pageTurnStyle == .slide)
+        #expect(decodedLegacy.pageTurnSpeed == 1.0)
+
+        let overJSON = #"{"pageTurnSpeed":9.0}"#.data(using: .utf8)!
+        let decodedOver = try JSONDecoder().decode(ReaderPreferences.self, from: overJSON)
+        #expect(decodedOver.pageTurnSpeed == 2.0)
+    }
 }

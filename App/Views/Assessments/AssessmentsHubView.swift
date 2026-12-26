@@ -387,6 +387,8 @@ public struct AssessmentsHubView: View {
             .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Quizzes & Milestone Exams")
+        #endif
     }
 }

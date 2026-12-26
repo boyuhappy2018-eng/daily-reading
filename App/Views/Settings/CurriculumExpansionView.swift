@@ -16,6 +16,7 @@ public struct CurriculumExpansionView: View {
     @State private var showFileImporter: Bool = false
     @State private var showUnitCuratorSheet: Bool = false
     @State private var showSpecialEditionSheet: Bool = false
+    @State private var showImportTools: Bool = false
     @State private var localMessage: String? = nil
 
     public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
@@ -270,45 +271,46 @@ public struct CurriculumExpansionView: View {
 
             Divider()
 
-            // Pillar 3 & 4: Remote JSON Feed + File/Paste Importer
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Subscribe to Remote JSON Feed or Import Curriculum Pack")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(palette.primaryInk)
+            // Pillar 3 & 4: Remote JSON Feed + File/Paste Importer (Collapsible)
+            DisclosureGroup("Import Pack or Remote Feed", isExpanded: $showImportTools) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        TextField("https://... curriculum_pack.json", text: $bindableStore.aiConfiguration.remoteFeedURL)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.caption)
 
-                HStack(spacing: 8) {
-                    TextField("https://... curriculum_pack.json", text: $bindableStore.aiConfiguration.remoteFeedURL)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.caption)
-
-                    Button("Fetch Feed") {
-                        Task {
-                            await store.syncRemoteFeed()
+                        Button("Fetch Feed") {
+                            Task {
+                                await store.syncRemoteFeed()
+                            }
                         }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .disabled(store.isExpandingCurriculum)
                     }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .disabled(store.isExpandingCurriculum)
-                }
 
-                HStack(spacing: 10) {
-                    Button {
-                        showFileImporter = true
-                    } label: {
-                        Label("Import .json File", systemImage: "doc.badge.plus")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .buttonStyle(.bordered)
+                    HStack(spacing: 10) {
+                        Button {
+                            showFileImporter = true
+                        } label: {
+                            Label("Import .json File", systemImage: "doc.badge.plus")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
 
-                    Button {
-                        showJSONImporterSheet = true
-                    } label: {
-                        Label("Paste JSON Pack", systemImage: "clipboard")
-                            .font(.caption.weight(.semibold))
+                        Button {
+                            showJSONImporterSheet = true
+                        } label: {
+                            Label("Paste JSON Pack", systemImage: "clipboard")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
                 }
+                .padding(.top, 8)
             }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(palette.secondaryInk)
 
             if let msg = store.expansionStatusMessage ?? localMessage {
                 Text(msg)
@@ -321,7 +323,7 @@ public struct CurriculumExpansionView: View {
             }
         }
         .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
+        .literaryCard(palette: palette, cornerRadius: 14)
         .accessibilityIdentifier("curriculum_expansion_section")
         .fileImporter(
             isPresented: $showFileImporter,

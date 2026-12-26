@@ -163,13 +163,15 @@ public struct CraftDeckView: View {
             .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Literary Craft Deck")
+        #endif
     }
 
     private var domainFilterStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                filterPill(title: "All 5 Domains (\(store.craftNotes.count))", isSelected: selectedCategory == nil) {
+                filterPill(title: "All 5 Domains (\(store.visibleCraftNotes.count))", isSelected: selectedCategory == nil) {
                     selectedCategory = nil
                 }
                 ForEach(CraftCategory.allCases, id: \.self) { category in

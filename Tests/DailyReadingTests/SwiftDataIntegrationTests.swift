@@ -250,6 +250,146 @@ struct SwiftDataIntegrationTests {
         let afterClickRaw = try await webView.evaluateJavaScript("window.__bookDebug()")
         let afterClick = try #require(afterClickRaw as? [String: Any])
         #expect((afterClick["currentSpread"] as? NSNumber)?.intValue == 1)
+
+        // Speed 2.0 updates StPageFlip flippingTime to 325ms
+        prefs.pageTurnSpeed = 2.0
+        let fastPayload = MacBookStagePayload.make(
+            entry: day4,
+            cols: 2,
+            pageW: 480,
+            pageH: 680,
+            padX: 38,
+            padY: 46,
+            bottomPad: 56,
+            innerPad: 32,
+            outerPad: 40,
+            preferences: prefs,
+            effectiveStyle: .curl,
+            initialSpread: 0
+        )
+        let fastJSON = try #require(fastPayload.jsonString())
+        _ = try await webView.evaluateJavaScript("window.bookUpdate(\(fastJSON));")
+        let fastDebug = try #require(try await webView.evaluateJavaScript("window.__bookDebug()") as? [String: Any])
+        #expect((fastDebug["flippingTime"] as? NSNumber)?.intValue == 325)
+
+        // Slide mode remains fully functional and advances spreads cleanly
+        prefs.pageTurnStyle = .slide
+        let slidePayload = MacBookStagePayload.make(
+            entry: day4,
+            cols: 2,
+            pageW: 480,
+            pageH: 680,
+            padX: 38,
+            padY: 46,
+            bottomPad: 56,
+            innerPad: 32,
+            outerPad: 40,
+            preferences: prefs,
+            effectiveStyle: .slide,
+            initialSpread: 0
+        )
+        let slideJSON = try #require(slidePayload.jsonString())
+        _ = try await webView.evaluateJavaScript("window.bookUpdate(\(slideJSON));")
+        _ = try await webView.evaluateJavaScript("window.bookFlipToSpread(1, true, true);")
+        let slideDebug = try #require(try await webView.evaluateJavaScript("window.__bookDebug()") as? [String: Any])
+        #expect((slideDebug["hasStPageFlip"] as? Bool) == false)
+        #expect((slideDebug["currentSpread"] as? NSNumber)?.intValue == 1)
+    }
+
+    @Test("AppUpdaterService helpers validate bundles, resolve targets, and atomically swap fake app bundles")
+    func verifyUpdaterHelpersAndAtomicSwapScript() throws {
+        let dmgURL = URL(fileURLWithPath: "/Volumes/Daily Reading/DailyReading.app", isDirectory: true)
+        #expect(AppUpdaterService.resolveInstallTargetURL(currentBundleURL: dmgURL).path == "/Applications/DailyReading.app")
+
+        let appsURL = URL(fileURLWithPath: "/Users/reader/Applications/DailyReading.app", isDirectory: true)
+        #expect(AppUpdaterService.resolveInstallTargetURL(currentBundleURL: appsURL).path == "/Users/reader/Applications/DailyReading.app")
+
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("UpdaterSwapTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+
+        func makeFakeApp(at appURL: URL, version: String) throws {
+            let macOSDir = appURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
+            try fm.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+            let plist: [String: Any] = [
+                "CFBundleIdentifier": "com.dailyreading.app",
+                "CFBundleExecutable": "DailyReading",
+                "CFBundleShortVersionString": version
+            ]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: appURL.appendingPathComponent("Contents/Info.plist"))
+            try Data("#!/bin/sh\nexit 0\n".utf8).write(to: macOSDir.appendingPathComponent("DailyReading"))
+        }
+
+        let stagingDir = root.appendingPathComponent("staging", isDirectory: true)
+        let stagedApp = stagingDir.appendingPathComponent("DailyReading.app", isDirectory: true)
+        let targetApp = root.appendingPathComponent("DailyReading.app", isDirectory: true)
+        try makeFakeApp(at: targetApp, version: "1.0.38")
+        try makeFakeApp(at: stagedApp, version: "1.0.39")
+        #expect(AppUpdaterService.validateStagedAppBundle(at: stagedApp) == true)
+
+        let scriptURL = stagingDir.appendingPathComponent("apply_update.sh")
+        try Data(AppUpdaterService.makeAtomicReplaceScript(requiresAdmin: false).utf8).write(to: scriptURL)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/sh")
+        // Pass a non-existent PID so script proceeds immediately; DRY_RUN_NO_OPEN=1 skips launching Finder/app
+        proc.arguments = [scriptURL.path, "999999", stagedApp.path, targetApp.path, stagingDir.path]
+        var env = ProcessInfo.processInfo.environment
+        env["DRY_RUN_NO_OPEN"] = "1"
+        proc.environment = env
+        try proc.run()
+        proc.waitUntilExit()
+        #expect(proc.terminationStatus == 0)
+
+        let updatedPlistData = try Data(contentsOf: targetApp.appendingPathComponent("Contents/Info.plist"))
+        let updatedPlist = try #require(PropertyListSerialization.propertyList(from: updatedPlistData, format: nil) as? [String: Any])
+        #expect(updatedPlist["CFBundleShortVersionString"] as? String == "1.0.39")
+        #expect(!fm.fileExists(atPath: stagingDir.path))
+    }
+
+    @Test("LegacySandboxMigrator copies state.json and missing UserDefaults keys once without overwriting existing data")
+    func verifyLegacySandboxMigration() throws {
+        let fm = FileManager.default
+        let fakeHome = fm.temporaryDirectory.appendingPathComponent("LegacyHome-\(UUID().uuidString)", isDirectory: true)
+        let destSupport = fm.temporaryDirectory.appendingPathComponent("DestSupport-\(UUID().uuidString)", isDirectory: true)
+        let suiteName = "DailyReading.LegacyMig.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer {
+            try? fm.removeItem(at: fakeHome)
+            try? fm.removeItem(at: destSupport)
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+
+        let legacySupport = fakeHome.appendingPathComponent("Library/Containers/com.dailyreading.app/Data/Library/Application Support/DailyReading", isDirectory: true)
+        let legacyPrefsDir = fakeHome.appendingPathComponent("Library/Containers/com.dailyreading.app/Data/Library/Preferences", isDirectory: true)
+        try fm.createDirectory(at: legacySupport, withIntermediateDirectories: true)
+        try fm.createDirectory(at: legacyPrefsDir, withIntermediateDirectories: true)
+
+        let statePayload = Data("{\"hello\":\"world\"}".utf8)
+        try statePayload.write(to: legacySupport.appendingPathComponent("state.json"))
+        let legacyDict: [String: Any] = ["DailyReading.cloudSync.gistId.v1": "abc123gist"]
+        let legacyPlistData = try PropertyListSerialization.data(fromPropertyList: legacyDict, format: .xml, options: 0)
+        try legacyPlistData.write(to: legacyPrefsDir.appendingPathComponent("com.dailyreading.app.plist"))
+
+        let migrated = LegacySandboxMigrator.migrateIfNeeded(
+            homeDirectoryURL: fakeHome,
+            destinationAppSupportDir: destSupport,
+            defaults: defaults
+        )
+        #expect(migrated == true)
+        #expect(try Data(contentsOf: destSupport.appendingPathComponent("state.json")) == statePayload)
+        #expect(defaults.string(forKey: "DailyReading.cloudSync.gistId.v1") == "abc123gist")
+
+        // Second run must be a no-op
+        let migratedAgain = LegacySandboxMigrator.migrateIfNeeded(
+            homeDirectoryURL: fakeHome,
+            destinationAppSupportDir: destSupport,
+            defaults: defaults
+        )
+        #expect(migratedAgain == false)
     }
     #endif
 }

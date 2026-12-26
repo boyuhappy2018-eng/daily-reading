@@ -30,6 +30,8 @@ public struct CrossDeviceSyncCardView: View {
     @State private var lanServer = LanSyncServer.shared
     @State private var preferPublicHTTPSPWA: Bool = true
     @State private var showDangerZone: Bool = false
+    @State private var showPhonePairing: Bool = false
+    @State private var showOfflineBackup: Bool = false
     @State private var showResetConfirm: Bool = false
     @State private var resetConfirmationInput: String = ""
     @State private var copiedLinkMessage: Bool = false
@@ -62,8 +64,8 @@ public struct CrossDeviceSyncCardView: View {
         @Bindable var bindableCloud = cloudSync
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) {
-                Label("Cross-Device Sync & iPhone / iPad App", systemImage: "iphone.and.arrow.forward")
-                    .font(LiteraryTypography.uiFont(17.5, weight: .semibold, design: .serif, scale: scale))
+                Label("Cross-Device Sync", systemImage: "iphone.and.arrow.forward")
+                    .font(LiteraryTypography.uiFont(17, weight: .semibold, design: .serif, scale: scale))
                     .foregroundStyle(palette.primaryInk)
 
                 Spacer()
@@ -72,7 +74,7 @@ public struct CrossDeviceSyncCardView: View {
                     Circle()
                         .fill(cloudSync.isConfigured ? palette.success : (lanServer.isRunning ? palette.accent : palette.mutedInk))
                         .frame(width: 8, height: 8)
-                    Text(cloudSync.isConfigured ? "Cloud Auto-Sync ON" : (lanServer.isRunning ? "Wi-Fi Ready" : "Local Only"))
+                    Text(cloudSync.isConfigured ? "Cloud ON" : (lanServer.isRunning ? "Wi-Fi Ready" : "Local Only"))
                         .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                         .foregroundStyle(cloudSync.isConfigured ? palette.success : palette.secondaryInk)
                 }
@@ -82,32 +84,27 @@ public struct CrossDeviceSyncCardView: View {
                 .clipShape(Capsule())
             }
 
-            Text("Sync your readings, quiz scores, vocabulary mastery, reflections, Scholar Memory, and AI seminar threads automatically between Mac, iPhone, and iPad. Zero Apple Developer fee, never expires, and never uploads your AI API keys.")
-                .font(LiteraryTypography.uiFont(12, scale: scale))
-                .foregroundStyle(palette.secondaryInk)
-                .fixedSize(horizontal: false, vertical: true)
-
             // MARK: - Section A: Permanent Auto Cloud Sync (Private GitHub Gist)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Label("1. Anywhere Auto Cloud Sync (Private GitHub Gist · Free Forever)", systemImage: "icloud.fill")
+                    Label("Private GitHub Gist Sync", systemImage: "icloud.fill")
                         .font(LiteraryTypography.uiFont(13, weight: .semibold, scale: scale))
                         .foregroundStyle(palette.primaryInk)
                     Spacer()
                     if let tokenURL = URL(string: "https://github.com/settings/tokens/new?scopes=gist&description=DailyReading+Sync") {
                         Link(destination: tokenURL) {
-                            Label("Generate Gist Token", systemImage: "arrow.up.right.square")
+                            Label("Generate Token", systemImage: "arrow.up.right.square")
                                 .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                         }
                     }
                 }
 
-                SecureField("GitHub Personal Access Token (only 'gist' checkbox needed)", text: $bindableCloud.githubToken)
+                SecureField("GitHub Token ('gist' scope)", text: $bindableCloud.githubToken)
                     .textFieldStyle(.roundedBorder)
                     .font(LiteraryTypography.uiFont(12, scale: scale))
 
                 HStack(spacing: 8) {
-                    TextField("Secret Gist ID (auto-created on first click)", text: $bindableCloud.gistId)
+                    TextField("Secret Gist ID (auto-created)", text: $bindableCloud.gistId)
                         .textFieldStyle(.roundedBorder)
                         .font(LiteraryTypography.uiFont(12, scale: scale))
 
@@ -120,7 +117,7 @@ public struct CrossDeviceSyncCardView: View {
                             if cloudSync.isSyncing {
                                 ProgressView().controlSize(.small)
                             } else {
-                                Label("Create Vault & Connect", systemImage: "sparkles")
+                                Label("Connect", systemImage: "sparkles")
                                     .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                             }
                         }
@@ -155,67 +152,59 @@ public struct CrossDeviceSyncCardView: View {
             .background(palette.subtleSurface.opacity(0.55))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            // MARK: - Section B: iPhone / iPad Zero-Cert Pairing QR Code
+            // MARK: - Section B: iPhone / iPad Zero-Cert Pairing QR Code (Collapsible)
             #if os(macOS)
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label("2. Scan on iPhone / iPad Camera (Zero-Cert Permanent App)", systemImage: "qrcode")
-                        .font(LiteraryTypography.uiFont(13, weight: .semibold, scale: scale))
-                        .foregroundStyle(palette.primaryInk)
-                    Spacer()
-                    Button {
-                        lanServer.refreshLocalIP()
-                    } label: {
-                        Label("Refresh IP", systemImage: "arrow.clockwise")
-                            .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                }
-
-                Toggle("Allow direct Wi-Fi sync on this trusted network", isOn: Binding(
-                    get: { lanServer.isRunning },
-                    set: { enabled in
-                        if enabled { lanServer.start(store: store) }
-                        else { lanServer.stop(); preferPublicHTTPSPWA = true }
-                    }
-                ))
-                Text("Direct sync uses local HTTP. Scan again after restarting it. For cloud sync enter the Gist token separately on the phone.")
-                    .font(.caption)
-                Picker("Pairing Link Mode", selection: $preferPublicHTTPSPWA) {
-                    Text("Home Wi-Fi Direct (\(lanServer.localIPAddress):\(lanServer.activePort))").tag(false).disabled(!lanServer.isRunning)
-                    Text("Permanent HTTPS Web App (GitHub Pages)").tag(true)
-                }
-                .pickerStyle(.segmented)
-
-                HStack(alignment: .top, spacing: 16) {
-                    if let qrNSImage = QRCodeImageHelper.makeImage(from: activePairingURL, scale: 7) {
-                        Image(nsImage: qrNSImage)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 148, height: 148)
-                            .padding(8)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(palette.borderHairline, lineWidth: 1)
-                            )
+            DisclosureGroup(isExpanded: $showPhonePairing) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Toggle("Direct Wi-Fi Sync (Trusted LAN)", isOn: Binding(
+                            get: { lanServer.isRunning },
+                            set: { enabled in
+                                if enabled { lanServer.start(store: store) }
+                                else { lanServer.stop(); preferPublicHTTPSPWA = true }
+                            }
+                        ))
+                        .font(LiteraryTypography.uiFont(12, scale: scale))
+                        Spacer()
+                        Button {
+                            lanServer.refreshLocalIP()
+                        } label: {
+                            Label("Refresh IP", systemImage: "arrow.clockwise")
+                                .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
                     }
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("How to install on iPhone / iPad in 10 seconds:")
-                            .font(LiteraryTypography.uiFont(12.5, weight: .semibold, scale: scale))
-                            .foregroundStyle(palette.primaryInk)
+                    Picker("Pairing Link Mode", selection: $preferPublicHTTPSPWA) {
+                        Text("Home Wi-Fi (\(lanServer.localIPAddress):\(lanServer.activePort))").tag(false).disabled(!lanServer.isRunning)
+                        Text("HTTPS Web App").tag(true)
+                    }
+                    .pickerStyle(.segmented)
 
-                        Text("1. Point your iPhone or iPad Camera at this QR code and tap the Safari link.\n2. Tap Safari's Share icon → Add to Home Screen for a permanent full-screen app that never expires.\n3. Open the Home Screen app — if its top-right still says Local, tap Copy Pairing Link below (or in Safari) and paste once inside the app.")
-                            .font(LiteraryTypography.uiFont(11.5, scale: scale))
-                            .foregroundStyle(palette.secondaryInk)
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 16) {
+                        if let qrNSImage = QRCodeImageHelper.makeImage(from: activePairingURL, scale: 7) {
+                            Image(nsImage: qrNSImage)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 140, height: 140)
+                                .padding(8)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(palette.borderHairline, lineWidth: 1)
+                                )
+                        }
 
-                        HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("1. Scan QR in iPhone/iPad Camera.\n2. Safari Share → Add to Home Screen.\n3. Paste pairing link once if needed.")
+                                .font(LiteraryTypography.uiFont(11.5, scale: scale))
+                                .foregroundStyle(palette.secondaryInk)
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+
                             Button {
                                 ClipboardHelper.copyText(activePairingURL)
                                 copiedLinkMessage = true
@@ -224,102 +213,102 @@ public struct CrossDeviceSyncCardView: View {
                                     copiedLinkMessage = false
                                 }
                             } label: {
-                                Label(copiedLinkMessage ? "Pairing Link Copied!" : "Copy Pairing Link", systemImage: copiedLinkMessage ? "checkmark" : "doc.on.doc")
+                                Label(copiedLinkMessage ? "Copied!" : "Copy Pairing Link", systemImage: copiedLinkMessage ? "checkmark" : "doc.on.doc")
                                     .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
-                        }
 
-                        if let lanMsg = lanServer.lastLanSyncMessage {
-                            Text(lanMsg)
-                                .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
-                                .foregroundStyle(palette.success)
+                            if let lanMsg = lanServer.lastLanSyncMessage {
+                                Text(lanMsg)
+                                    .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
+                                    .foregroundStyle(palette.success)
+                            }
                         }
                     }
-                }
 
-                Text("Keep pairing links private. Anyone with a secret Gist URL can read its contents, including synced notes and chats. Use local storage for private writing.")
-                    .font(LiteraryTypography.uiFont(10.5, scale: scale))
-                    .foregroundStyle(palette.mutedInk)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text("Keep pairing links private. API keys are never uploaded to Gists.")
+                        .font(LiteraryTypography.uiFont(10.5, scale: scale))
+                        .foregroundStyle(palette.mutedInk)
+                }
+                .padding(.top, 8)
+            } label: {
+                Label("iPhone / iPad Pairing & QR Code", systemImage: "qrcode")
+                    .font(LiteraryTypography.uiFont(12.5, weight: .semibold, scale: scale))
+                    .foregroundStyle(palette.primaryInk)
             }
             .padding(12)
-            .background(palette.subtleSurface.opacity(0.55))
+            .background(palette.subtleSurface.opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             #endif
 
-            // MARK: - Section C: Offline Backup (.json) & Dual-File Local Snapshot Vault
-            VStack(alignment: .leading, spacing: 10) {
-                Label("3. Offline Backup, AirDrop & Local Safety Vault (.json)", systemImage: "externaldrive.fill.badge.checkmark")
-                    .font(LiteraryTypography.uiFont(13, weight: .semibold, scale: scale))
-                    .foregroundStyle(palette.primaryInk)
-
-                Text("Export a secret-free .json backup to AirDrop between Mac & iPhone offline, or merge an older backup without losing newer progress.")
-                    .font(LiteraryTypography.uiFont(11.5, scale: scale))
-                    .foregroundStyle(palette.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 8) {
-                    Button {
-                        do {
-                            exportBackupDocument = try DailyReadingBackupDocument(envelope: store.buildSyncEnvelope())
-                            backupStatusIsError = false
-                            showBackupExporter = true
-                        } catch {
-                            backupStatusIsError = true
-                            backupStatusMessage = "Could not create backup: \(error.localizedDescription)"
-                        }
-                    } label: {
-                        Label("Export Backup (.json)", systemImage: "square.and.arrow.up")
-                            .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Button {
-                        showBackupImporter = true
-                    } label: {
-                        Label("Import & Merge (.json)", systemImage: "square.and.arrow.down")
-                            .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    #if os(macOS)
-                    if let stateURL = store.diskSnapshotStateFileURL {
+            // MARK: - Section C: Offline Backup (.json) (Collapsible)
+            DisclosureGroup(isExpanded: $showOfflineBackup) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
                         Button {
-                            if FileManager.default.fileExists(atPath: stateURL.path) {
-                                NSWorkspace.shared.activateFileViewerSelecting([stateURL])
-                            } else {
-                                NSWorkspace.shared.open(stateURL.deletingLastPathComponent())
+                            do {
+                                exportBackupDocument = try DailyReadingBackupDocument(envelope: store.buildSyncEnvelope())
+                                backupStatusIsError = false
+                                showBackupExporter = true
+                            } catch {
+                                backupStatusIsError = true
+                                backupStatusMessage = "Export failed: \(error.localizedDescription)"
                             }
                         } label: {
-                            Label("Open Vault", systemImage: "folder")
-                                .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
+                            Label("Export .json", systemImage: "square.and.arrow.up")
+                                .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+
+                        Button {
+                            showBackupImporter = true
+                        } label: {
+                            Label("Import & Merge", systemImage: "square.and.arrow.down")
+                                .font(LiteraryTypography.uiFont(11.5, weight: .semibold, scale: scale))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        #if os(macOS)
+                        if let stateURL = store.diskSnapshotStateFileURL {
+                            Button {
+                                if FileManager.default.fileExists(atPath: stateURL.path) {
+                                    NSWorkspace.shared.activateFileViewerSelecting([stateURL])
+                                } else {
+                                    NSWorkspace.shared.open(stateURL.deletingLastPathComponent())
+                                }
+                            } label: {
+                                Label("Open Vault", systemImage: "folder")
+                                    .font(LiteraryTypography.uiFont(11.5, weight: .medium, scale: scale))
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                        #endif
                     }
-                    #endif
-                }
 
-                if let vaultMsg = store.lastDiskSnapshotStatus {
-                    Text("Local vault guard: \(vaultMsg)")
-                        .font(LiteraryTypography.uiFont(10.5, scale: scale))
-                        .foregroundStyle(palette.mutedInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                    if let vaultMsg = store.lastDiskSnapshotStatus {
+                        Text("Local vault: \(vaultMsg)")
+                            .font(LiteraryTypography.uiFont(10.5, scale: scale))
+                            .foregroundStyle(palette.mutedInk)
+                    }
 
-                if let backupStatusMessage {
-                    Text(backupStatusMessage)
-                        .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
-                        .foregroundStyle(backupStatusIsError ? palette.warning : palette.success)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let backupStatusMessage {
+                        Text(backupStatusMessage)
+                            .font(LiteraryTypography.uiFont(11, weight: .medium, scale: scale))
+                            .foregroundStyle(backupStatusIsError ? palette.warning : palette.success)
+                    }
                 }
+                .padding(.top, 8)
+            } label: {
+                Label("Offline Backup & Local Vault (.json)", systemImage: "externaldrive.fill.badge.checkmark")
+                    .font(LiteraryTypography.uiFont(12.5, weight: .semibold, scale: scale))
+                    .foregroundStyle(palette.primaryInk)
             }
             .padding(12)
-            .background(palette.subtleSurface.opacity(0.55))
+            .background(palette.subtleSurface.opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             // MARK: - Danger Zone: Optional Clean Slate Reset (3-Layer Anti-Accidental Protection)

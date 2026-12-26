@@ -169,6 +169,64 @@ public extension View {
     }
 }
 
+#if os(macOS)
+public struct MacWindowChromeAccessor: NSViewRepresentable {
+    public let backgroundColor: Color
+
+    public init(backgroundColor: Color) {
+        self.backgroundColor = backgroundColor
+    }
+
+    public func makeNSView(context: Context) -> ChromeView {
+        let view = ChromeView()
+        view.desiredBackground = NSColor(backgroundColor)
+        return view
+    }
+
+    public func updateNSView(_ nsView: ChromeView, context: Context) {
+        nsView.desiredBackground = NSColor(backgroundColor)
+        nsView.applyWindowStyle()
+    }
+
+    public final class ChromeView: NSView {
+        var desiredBackground: NSColor?
+
+        public override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            applyWindowStyle()
+        }
+
+        func applyWindowStyle() {
+            guard let window else { return }
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            if !window.styleMask.contains(.fullSizeContentView) {
+                window.styleMask.insert(.fullSizeContentView)
+            }
+            window.toolbar = nil
+            window.isMovableByWindowBackground = false
+            if let desiredBackground {
+                window.backgroundColor = desiredBackground
+            }
+        }
+    }
+}
+
+public struct MacWindowDragStrip: NSViewRepresentable {
+    public init() {}
+
+    public func makeNSView(context: Context) -> DragStripView {
+        DragStripView()
+    }
+
+    public func updateNSView(_ nsView: DragStripView, context: Context) {}
+
+    public final class DragStripView: NSView {
+        public override var mouseDownCanMoveWindow: Bool { true }
+    }
+}
+#endif
+
 public struct ResizableSplitDivider: View {
     @Binding public var width: CGFloat
     public let minWidth: CGFloat

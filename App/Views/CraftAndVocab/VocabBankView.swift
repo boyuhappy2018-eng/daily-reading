@@ -33,6 +33,35 @@ public struct VocabBankView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                #if os(macOS)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.caption)
+                        .foregroundStyle(palette.mutedInk)
+                    TextField("Search word, definition, or author", text: $searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.subheadline)
+                    if !searchQuery.isEmpty {
+                        Button {
+                            searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(palette.mutedInk)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(palette.elevatedCard)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(palette.borderHairline, lineWidth: 1)
+                )
+                #endif
+
                 controlsHeader
 
                 if isFlashcardMode {
@@ -46,8 +75,10 @@ public struct VocabBankView: View {
             .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Vocabulary Bank")
         .searchable(text: $searchQuery, prompt: "Search word, definition, or author")
+        #endif
     }
 
     private var controlsHeader: some View {

@@ -1,15 +1,39 @@
 import SwiftUI
 import DailyReadingCore
 
+public enum SettingsCategory: String, CaseIterable, Identifiable {
+    case reading = "Reading"
+    case aiAndMemory = "AI & Memory"
+    case schedule = "Schedule"
+    case syncAndUpdates = "Sync & Updates"
+    case lab = "Lab"
+
+    public var id: String { rawValue }
+
+    public var sfSymbol: String {
+        switch self {
+        case .reading: return "textformat"
+        case .aiAndMemory: return "sparkles"
+        case .schedule: return "bell"
+        case .syncAndUpdates: return "arrow.triangle.2.circlepath"
+        case .lab: return "wrench.and.screwdriver"
+        }
+    }
+}
+
 public struct SettingsAndDebugView: View {
     public let store: CurriculumStore
     public let onSelectReadingDay: ((Int) -> Void)?
     @ObservedObject private var notificationManager = NotificationManager.shared
+    @State private var updater = AppUpdaterService.shared
 
+    @State private var selectedCategory: SettingsCategory = .reading
     @State private var copiedStatusMessage: String? = nil
     @State private var cloudKitToggle: Bool = UserDefaults.standard.bool(forKey: "DailyReading.enableCloudKitSync")
     @State private var showScholarMemoryStudio: Bool = false
     @State private var showFullSyllabusSheet: Bool = false
+    @State private var showNotificationDiagnostics: Bool = false
+    @State private var showIndividualCSVs: Bool = false
 
     public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
@@ -33,24 +57,39 @@ public struct SettingsAndDebugView: View {
     }
 
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                CrossDeviceSyncCardView(store: store)
-                readerAppearanceCard
-                scholarMemoryCard
-                bjtScheduleAndSyncCard
-                owlEscalationPreviewLabCard
-                cadenceSimulatorCard
-                CurriculumExpansionView(store: store, onSelectReadingDay: onSelectReadingDay)
-                AppUpdateCardView(store: store)
-                googleSheetsExportCard
+        VStack(spacing: 0) {
+            categoryTabBar
+                .padding(.horizontal, 18)
+                .padding(.top, 10)
+                .padding(.bottom, 10)
+
+            Divider()
+                .opacity(0.6)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    switch selectedCategory {
+                    case .reading:
+                        readingTabContent
+                    case .aiAndMemory:
+                        aiAndMemoryTabContent
+                    case .schedule:
+                        scheduleTabContent
+                    case .syncAndUpdates:
+                        syncAndUpdatesTabContent
+                    case .lab:
+                        labTabContent
+                    }
+                }
+                .frame(maxWidth: 740, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(18)
             }
-            .frame(maxWidth: 780, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(18)
         }
         .background(palette.canvasBackground.ignoresSafeArea())
-        .navigationTitle("Settings, Sync & Owl Lab")
+        #if os(iOS)
+        .navigationTitle("Settings")
+        #endif
         .sheet(isPresented: $showScholarMemoryStudio) {
             ScholarMemoryStudioView(store: store)
         }
@@ -69,71 +108,304 @@ public struct SettingsAndDebugView: View {
         }
     }
 
-    private var readerAppearanceCard: some View {
+    // MARK: - Top Category Bar
+
+    private var categoryTabBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(SettingsCategory.allCases) { category in
+                    let isSelected = (selectedCategory == category)
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            selectedCategory = category
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: category.sfSymbol)
+                                .font(.caption.weight(.semibold))
+                            Text(category.rawValue)
+                                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                            if category == .syncAndUpdates && updater.updateIsNewer {
+                                Circle()
+                                    .fill(isSelected ? Color.white : palette.accent)
+                                    .frame(width: 6, height: 6)
+                            }
+                        }
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 7)
+                        .background(isSelected ? palette.accent : palette.subtleSurface.opacity(0.75))
+                        .foregroundStyle(isSelected ? Color.white : palette.primaryInk)
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings_tab_\(category.rawValue.lowercased().replacingOccurrences(of: " ", with: "_"))")
+                }
+            }
+            .frame(maxWidth: 740, alignment: .leading)
+        }
+        .frame(maxWidth: 740, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Reusable Hierarchical Section Chrome
+
+    private func settingsSection<Content: View>(
+        _ eyebrow: String,
+        footer: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(eyebrow.uppercased())
+                .font(.caption2.weight(.bold))
+                .tracking(0.9)
+                .foregroundStyle(palette.secondaryInk)
+                .padding(.horizontal, 4)
+
+            VStack(alignment: .leading, spacing: 0) {
+                content()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .literaryCard(palette: palette, cornerRadius: 14)
+
+            if let footer, !footer.isEmpty {
+                Text(footer)
+                    .font(.caption2)
+                    .foregroundStyle(palette.mutedInk)
+                    .padding(.horizontal, 4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func settingsRow<Control: View>(
+        _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder control: () -> Control
+    ) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(palette.primaryInk)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(palette.mutedInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            control()
+        }
+        .padding(.vertical, 10)
+    }
+
+    private var rowDivider: some View {
+        Divider().opacity(0.55)
+    }
+
+    // MARK: - Tab 1: Reading
+
+    @ViewBuilder
+    private var readingTabContent: some View {
         @Bindable var bindableStore = store
-        return VStack(alignment: .leading, spacing: 14) {
-            Label("Typography, Global Scaling & Clean Mode", systemImage: "textformat.alt")
-                .font(LiteraryTypography.sectionHeadingFont(size: 18))
-                .foregroundStyle(palette.primaryInk)
 
-            Picker("Reader Theme", selection: $bindableStore.preferences.theme) {
-                ForEach(ReaderTheme.allCases) { theme in
-                    Text("\(theme.rawValue) (\(theme.subtitle))").tag(theme)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Picker("Reading Typeface", selection: $bindableStore.preferences.fontFamily) {
-                Section("Gentle humanist sans") {
-                    ForEach(ReaderFontFamily.allCases.filter { $0.isSans }) { family in
-                        Text("\(family.rawValue) · \(family.blurb)").tag(family)
+        settingsSection("Appearance") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Theme")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(palette.primaryInk)
+                HStack(spacing: 10) {
+                    ForEach(ReaderTheme.allCases) { theme in
+                        let selected = store.preferences.theme == theme
+                        Button {
+                            store.preferences.theme = theme
+                        } label: {
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(ThemePalette.resolve(for: theme).canvasBackground)
+                                    .frame(width: 18, height: 18)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(selected ? palette.accent : palette.borderHairline, lineWidth: selected ? 2 : 1)
+                                    )
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(theme.rawValue)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(palette.primaryInk)
+                                    Text(theme.subtitle)
+                                        .font(.caption2)
+                                        .foregroundStyle(palette.mutedInk)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(selected ? palette.accentSoftFill : palette.subtleSurface.opacity(0.55))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(selected ? palette.accent : Color.clear, lineWidth: 1.2)
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                Section("Book serifs") {
-                    ForEach(ReaderFontFamily.allCases.filter { !$0.isSans }) { family in
-                        Text("\(family.rawValue) · \(family.blurb)").tag(family)
+            }
+            .padding(.vertical, 10)
+
+            rowDivider
+
+            settingsRow("Typeface") {
+                Picker("Typeface", selection: $bindableStore.preferences.fontFamily) {
+                    Section("Gentle Humanist Sans") {
+                        ForEach(ReaderFontFamily.allCases.filter { $0.isSans }) { family in
+                            Text("\(family.rawValue) · \(family.blurb)").tag(family)
+                        }
+                    }
+                    Section("Book Serifs") {
+                        ForEach(ReaderFontFamily.allCases.filter { !$0.isSans }) { family in
+                            Text("\(family.rawValue) · \(family.blurb)").tag(family)
+                        }
                     }
                 }
+                .labelsHidden()
+                .frame(maxWidth: 260)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Reading Mode")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.secondaryInk)
+            rowDivider
+
+            settingsRow("Quiet Edition", subtitle: "Hides stats, owl prompts, and extra chrome.") {
+                Toggle("Quiet Edition", isOn: $bindableStore.preferences.minimalistMode)
+                    .labelsHidden()
+                    .accessibilityIdentifier("minimalist_mode_toggle")
+            }
+        }
+
+        settingsSection(
+            "Reading Mode & Page Turning",
+            footer: "Book Pages shows one page on iPhone and two-page spreads on Mac and landscape iPad. Slide and Page Curl are both preserved."
+        ) {
+            settingsRow("Layout Mode") {
                 Picker("Reading Mode", selection: $bindableStore.preferences.layoutMode) {
                     ForEach(ReaderLayoutMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 230)
                 .accessibilityIdentifier("reading_mode_picker")
-                Text("Web Scroll is one continuous page. Book Pages turns the passage into real pages: one page on iPhone, two-page spreads on Mac and landscape iPad.")
-                    .font(.caption)
-                    .foregroundStyle(palette.mutedInk)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
-            Picker("Page Density", selection: $bindableStore.preferences.pageDensity) {
-                ForEach(PageDensity.allCases) { density in
-                    Text(density.rawValue).tag(density)
+            rowDivider
+
+            settingsRow("Page Density") {
+                Picker("Page Density", selection: $bindableStore.preferences.pageDensity) {
+                    ForEach(PageDensity.allCases) { density in
+                        Text(density.rawValue).tag(density)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 240)
             }
-            .pickerStyle(.segmented)
 
-            if store.preferences.layoutMode == .bookPages {
+            rowDivider
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Page Turn Style")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(palette.primaryInk)
+                    Spacer()
+                    if store.preferences.layoutMode != .bookPages {
+                        Text("Used in Book Pages")
+                            .font(.caption2)
+                            .foregroundStyle(palette.mutedInk)
+                    }
+                }
                 Picker("Page Turn", selection: $bindableStore.preferences.pageTurnStyle) {
                     ForEach(PageTurnStyle.allCases) { style in
                         Text(style.rawValue).tag(style)
                     }
                 }
-                Picker("Spread", selection: $bindableStore.preferences.bookSpread) {
-                    ForEach(BookSpreadPreference.allCases) { pref in
-                        Text(pref.rawValue).tag(pref)
-                    }
-                }
                 .pickerStyle(.segmented)
+                .labelsHidden()
+                .accessibilityIdentifier("page_turn_style_picker")
             }
+            .padding(.vertical, 10)
 
+            rowDivider
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Page Flip Speed")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(palette.primaryInk)
+                    Spacer()
+                    Text("\(String(format: "%.1f", store.preferences.clampedPageTurnSpeed))× · \(store.preferences.pageTurnSpeedLabel)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(palette.accent)
+                }
+                Slider(value: $bindableStore.preferences.pageTurnSpeed, in: 0.5...2.0, step: 0.1)
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("page_turn_speed_slider")
+                HStack(spacing: 8) {
+                    ForEach([
+                        (0.6, "Slow"),
+                        (1.0, "Natural"),
+                        (1.4, "Brisk"),
+                        (1.8, "Snappy")
+                    ], id: \.0) { speed, label in
+                        let active = abs(store.preferences.clampedPageTurnSpeed - speed) < 0.12
+                        Button(label) {
+                            store.preferences.pageTurnSpeed = speed
+                        }
+                        .font(.caption2.weight(active ? .bold : .medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(active ? palette.accent : palette.subtleSurface)
+                        .foregroundStyle(active ? Color.white : palette.primaryInk)
+                        .clipShape(Capsule())
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
+                }
+            }
+            .padding(.vertical, 10)
+
+            rowDivider
+
+            if store.preferences.layoutMode == .bookPages {
+                settingsRow("Spread") {
+                    Picker("Spread", selection: $bindableStore.preferences.bookSpread) {
+                        ForEach(BookSpreadPreference.allCases) { pref in
+                            Text(pref.rawValue).tag(pref)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 260)
+                }
+            } else {
+                settingsRow("Column Width") {
+                    Picker("Reading Width", selection: $bindableStore.preferences.readingColumnWidth) {
+                        ForEach(ReadingColumnWidth.allCases) { width in
+                            Text(width.rawValue).tag(width)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 300)
+                }
+            }
+        }
+
+        settingsSection("Typography") {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Global App Font Scale")
@@ -147,306 +419,314 @@ public struct SettingsAndDebugView: View {
                 Slider(value: $bindableStore.preferences.globalFontScale, in: 0.85...1.40, step: 0.05)
                     .tint(palette.accent)
                     .accessibilityIdentifier("global_font_scale_slider")
-                Text("Live Preview: Headings, passages, and interface labels are now scaled to \(Int(round(store.preferences.globalFontScale * 100)))%.")
-                    .font(.system(size: round(13.0 * store.preferences.globalFontScale)))
-                    .foregroundStyle(palette.secondaryInk)
+                Text("Sample interface & heading scale preview at \(Int(round(store.preferences.globalFontScale * 100)))%.")
+                    .font(.system(size: round(12.5 * store.preferences.globalFontScale)))
+                    .foregroundStyle(palette.mutedInk)
             }
+            .padding(.vertical, 10)
 
-            HStack {
-                Text("Passage Base Size: \(Int(store.preferences.fontSizePoints)) pt")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.primaryInk)
-                Spacer()
-                Stepper("", value: $bindableStore.preferences.fontSizePoints, in: 14...28, step: 1)
-                    .labelsHidden()
-            }
+            rowDivider
 
-            HStack {
-                Text("Line Spacing: \(Int(store.preferences.lineSpacingPoints)) pt")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.primaryInk)
-                Spacer()
-                Stepper("", value: $bindableStore.preferences.lineSpacingPoints, in: 3...16, step: 1)
-                    .labelsHidden()
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Reading Column Width (Normal & Focus Mode)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.secondaryInk)
-                Picker("Reading Width", selection: $bindableStore.preferences.readingColumnWidth) {
-                    ForEach(ReadingColumnWidth.allCases) { width in
-                        Text(width.rawValue).tag(width)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-
-            Toggle("Quiet Edition (text first: hides stats, owl, evening cards, extra bars and borders)", isOn: $bindableStore.preferences.minimalistMode)
-                .font(.subheadline)
-                .foregroundStyle(palette.primaryInk)
-                .accessibilityIdentifier("minimalist_mode_toggle")
-
-            Toggle("Display Marginal Verse Line Numbers (1, 5, 10…)", isOn: $bindableStore.preferences.showLineNumbersForVerse)
-                .font(.subheadline)
-                .foregroundStyle(palette.primaryInk)
-        }
-        .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
-    }
-
-    private var scholarMemoryCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Continuous AI Memory & Reader Profile", systemImage: "brain.head.profile")
-                        .font(LiteraryTypography.sectionHeadingFont(size: 18))
-                        .foregroundStyle(palette.primaryInk)
-                    Text("Provider-independent long-term memory (\(store.scholarMemory.pinnedMemories.count) pinned notes · \(store.scholarMemory.critiqueTone.rawValue)). Switching between Gemini, Groq, or OpenAI preserves all chat history and preferences.")
-                        .font(.caption)
+            settingsRow("Passage Base Size") {
+                HStack(spacing: 8) {
+                    Text("\(Int(store.preferences.fontSizePoints)) pt")
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(palette.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Stepper("", value: $bindableStore.preferences.fontSizePoints, in: 14...28, step: 1)
+                        .labelsHidden()
                 }
-                Spacer()
-                Button {
-                    showScholarMemoryStudio = true
-                } label: {
-                    Label("Open Memory Studio", systemImage: "arrow.up.left.and.arrow.down.right")
-                        .font(.caption.weight(.semibold))
+            }
+
+            rowDivider
+
+            settingsRow("Line Spacing") {
+                HStack(spacing: 8) {
+                    Text("\(Int(store.preferences.lineSpacingPoints)) pt")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(palette.secondaryInk)
+                    Stepper("", value: $bindableStore.preferences.lineSpacingPoints, in: 3...16, step: 1)
+                        .labelsHidden()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(palette.accent)
-                .accessibilityIdentifier("open_scholar_memory_button")
+            }
+
+            rowDivider
+
+            settingsRow("Marginal Verse Line Numbers", subtitle: "Shows 1, 5, 10… beside poetry and drama.") {
+                Toggle("Verse Line Numbers", isOn: $bindableStore.preferences.showLineNumbersForVerse)
+                    .labelsHidden()
             }
         }
-        .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
-    }
 
-    private var bjtScheduleAndSyncCard: some View {
-        @Bindable var bindableStore = store
-        return VStack(alignment: .leading, spacing: 14) {
-            Label("Smart Notifications, BJT Cadence & iCloud Sync", systemImage: "bell.badge.fill")
-                .font(LiteraryTypography.sectionHeadingFont(size: 18))
-                .foregroundStyle(palette.primaryInk)
-
-            Toggle("Enable Daily Reading System Notifications", isOn: $bindableStore.preferences.notificationsEnabled)
-                .font(.subheadline.weight(.medium))
-
-            HStack {
-                Text("Active Timezone")
-                    .font(.subheadline)
-                    .foregroundStyle(palette.primaryInk)
-                Spacer()
-                Picker("Timezone", selection: $bindableStore.preferences.timezoneIdentifier) {
-                    Text("Beijing Time (Asia/Shanghai · UTC+8)").tag("Asia/Shanghai")
-                    Text("Hong Kong (Asia/Hong_Kong · UTC+8)").tag("Asia/Hong_Kong")
-                    Text("London (Europe/London)").tag("Europe/London")
-                    Text("New York (America/New_York)").tag("America/New_York")
-                    Text("Device Local (\(TimeZone.current.identifier))").tag(TimeZone.current.identifier)
+        settingsSection("Audio Narration") {
+            settingsRow("Preferred Studio Voice", subtitle: "Used for AI narration across readings.") {
+                Picker("Narration Voice", selection: $bindableStore.preferences.preferredNarrationVoice) {
+                    ForEach(NarrationVoiceOption.studioPresets) { voice in
+                        Text("\(voice.displayLabel) · \(voice.styleTag)").tag(voice.apiName)
+                    }
                 }
                 .labelsHidden()
+                .frame(maxWidth: 280)
             }
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Core Daily Schedule (\(store.preferences.timezoneIdentifier)):")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(palette.secondaryInk)
+    // MARK: - Tab 2: AI & Memory
 
-                HStack {
-                    Text("Morning Reading Drop")
-                        .font(.caption)
-                    Spacer()
-                    Stepper(
-                        String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute),
-                        value: $bindableStore.preferences.morningDropHour,
-                        in: 5...11
-                    )
-                    .font(.caption.monospacedDigit())
-                }
-
-                HStack {
-                    Text("Duolingo Literary Owl Check-In")
-                        .font(.caption)
-                    Spacer()
-                    Stepper(
-                        String(format: "%02d:%02d", store.preferences.nightlyCheckInHour, store.preferences.nightlyCheckInMinute),
-                        value: $bindableStore.preferences.nightlyCheckInHour,
-                        in: 19...23
-                    )
-                    .font(.caption.monospacedDigit())
-                }
-
-                HStack {
-                    Text("Evening Craft / Quiz / Exam Drop")
-                        .font(.caption)
-                    Spacer()
-                    Stepper(
-                        String(format: "%02d:%02d", store.preferences.eveningCraftHour, store.preferences.eveningCraftMinute),
-                        value: $bindableStore.preferences.eveningCraftHour,
-                        in: 20...23
-                    )
-                    .font(.caption.monospacedDigit())
-                }
-            }
-            .padding(12)
-            .background(palette.subtleSurface.opacity(0.6))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Smart Contextual Triggers")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(palette.secondaryInk)
-
-                Toggle("Upcoming Test Countdown (1 day before Weekly Quiz · 1–2 days before Monthly Exam)", isOn: $bindableStore.preferences.enableExamCountdownAlerts)
-                    .font(.caption)
-                Toggle("Mistake Clinic Refresher (Evening reminder when missed questions await review)", isOn: $bindableStore.preferences.enableMistakeReviewAlerts)
-                    .font(.caption)
-                Toggle("Afternoon Literary Whisper (16:00 quote teaser if today's reading is unfinished)", isOn: $bindableStore.preferences.enableAfternoonSparkAlert)
-                    .font(.caption)
-
-                if !store.smartContextualNotifications.isEmpty {
-                    ForEach(store.smartContextualNotifications) { spec in
-                        HStack(alignment: .top, spacing: 8) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(spec.title) (\(String(format: "%02d:%02d", spec.hour, spec.minute)))")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(palette.primaryInk)
-                                Text(spec.body)
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.secondaryInk)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            Spacer()
-                            Button("Preview") {
-                                Task {
-                                    await notificationManager.fireImmediateSpecPreview(spec)
-                                }
-                            }
-                            .font(.caption2.weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .controlSize(.mini)
-                        }
-                        .padding(8)
-                        .background(palette.subtleSurface.opacity(0.55))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    private var aiAndMemoryTabContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            settingsSection("Scholar Memory") {
+                settingsRow(
+                    "Continuous AI Memory",
+                    subtitle: "\(store.scholarMemory.pinnedMemories.count) pinned notes · \(store.scholarMemory.critiqueTone.rawValue) tone · Safe across API switches."
+                ) {
+                    Button {
+                        showScholarMemoryStudio = true
+                    } label: {
+                        Label("Open Studio", systemImage: "brain.head.profile")
+                            .font(.caption.weight(.semibold))
                     }
+                    .buttonStyle(.borderedProminent)
+                    .tint(palette.accent)
+                    .accessibilityIdentifier("open_scholar_memory_button")
                 }
             }
 
-            Toggle("Spoiler-Free Daily Cadence (Hide tomorrow's reading & seal Craft Note until 22:30)", isOn: $bindableStore.preferences.hideFutureSpoilers)
-                .font(.caption.weight(.medium))
+            CurriculumExpansionView(store: store, onSelectReadingDay: onSelectReadingDay)
+        }
+    }
+
+    // MARK: - Tab 3: Schedule
+
+    @ViewBuilder
+    private var scheduleTabContent: some View {
+        @Bindable var bindableStore = store
+
+        settingsSection("Daily Times") {
+            settingsRow("Active Timezone") {
+                Picker("Timezone", selection: $bindableStore.preferences.timezoneIdentifier) {
+                    Text("Beijing Time (UTC+8)").tag("Asia/Shanghai")
+                    Text("Hong Kong (UTC+8)").tag("Asia/Hong_Kong")
+                    Text("London (GMT/BST)").tag("Europe/London")
+                    Text("New York (EST/EDT)").tag("America/New_York")
+                    Text("Device Local").tag(TimeZone.current.identifier)
+                }
+                .labelsHidden()
+                .frame(maxWidth: 220)
+            }
+
+            rowDivider
+
+            settingsRow("Morning Reading Drop") {
+                Stepper(
+                    String(format: "%02d:%02d", store.preferences.morningDropHour, store.preferences.morningDropMinute),
+                    value: $bindableStore.preferences.morningDropHour,
+                    in: 5...11
+                )
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .frame(maxWidth: 140)
+            }
+
+            rowDivider
+
+            settingsRow("Literary Owl Check-In") {
+                Stepper(
+                    String(format: "%02d:%02d", store.preferences.nightlyCheckInHour, store.preferences.nightlyCheckInMinute),
+                    value: $bindableStore.preferences.nightlyCheckInHour,
+                    in: 19...23
+                )
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .frame(maxWidth: 140)
+            }
+
+            rowDivider
+
+            settingsRow("Evening Craft Drop") {
+                Stepper(
+                    String(format: "%02d:%02d", store.preferences.eveningCraftHour, store.preferences.eveningCraftMinute),
+                    value: $bindableStore.preferences.eveningCraftHour,
+                    in: 20...23
+                )
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .frame(maxWidth: 140)
+            }
+        }
+
+        settingsSection("Cadence & Spoiler Protection") {
+            settingsRow("Spoiler-Free Daily Cadence", subtitle: "Hides future days and seals Craft Note until evening.") {
+                Toggle("Spoiler-Free", isOn: $bindableStore.preferences.hideFutureSpoilers)
+                    .labelsHidden()
+            }
 
             if store.preferences.hideFutureSpoilers {
-                Toggle("Pause Next Day Until Previous Check-In Is Completed (Recommended)", isOn: $bindableStore.preferences.requireCompletionBeforeAdvancing)
-                    .font(.caption)
+                rowDivider
+                settingsRow("Pause Next Day Until Complete", subtitle: "Finish today's check-in before advancing.") {
+                    Toggle("Wait Until Complete", isOn: $bindableStore.preferences.requireCompletionBeforeAdvancing)
+                        .labelsHidden()
+                }
 
                 if let nextDay = store.nextManuallyUnlockableDay {
-                    HStack {
-                        Text("Need to read ahead or skip ahead today?")
-                            .font(.caption2)
-                            .foregroundStyle(palette.secondaryInk)
-                        Spacer()
+                    rowDivider
+                    settingsRow("Unlock Ahead", subtitle: "Manually open Day \(nextDay) without waiting.") {
                         Button {
                             store.unlockNextDayAnyway()
                         } label: {
-                            Label("Unlock Day \(nextDay) Now", systemImage: "lock.open.fill")
-                                .font(.caption2.weight(.semibold))
+                            Label("Unlock Day \(nextDay)", systemImage: "lock.open.fill")
+                                .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.mini)
+                        .controlSize(.small)
                     }
                 }
             }
 
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Preloaded Full Syllabus Inspector")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(palette.primaryInk)
-                    Text("Browse all \(store.readings.count) preloaded days & \(store.craftNotes.count) Craft Notes privately here without spoiling the main workspace.")
-                        .font(.caption2)
-                        .foregroundStyle(palette.secondaryInk)
-                }
-                Spacer()
-                Button("Browse Full Syllabus") {
+            rowDivider
+
+            settingsRow("Full Syllabus Inspector", subtitle: "\(store.readings.count) days & \(store.craftNotes.count) Craft Notes preloaded.") {
+                Button("Browse All") {
                     showFullSyllabusSheet = true
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+        }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("System Notification Center Status:")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(palette.primaryInk)
-                    Text(
-                        notificationManager.authorizationStatus == .authorized
-                            ? "Authorized (\(notificationManager.armedPendingSummaries.count) Armed)"
-                            : (notificationManager.authorizationStatus == .denied ? "Denied (Enable in System Settings)" : "Not Yet Authorized")
-                    )
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(notificationManager.authorizationStatus == .authorized ? palette.success : palette.warning)
-                }
-
-                if !notificationManager.armedPendingSummaries.isEmpty {
-                    ForEach(notificationManager.armedPendingSummaries, id: \.self) { line in
-                        Text("🔔 \(line)")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(palette.secondaryInk)
-                    }
-                }
+        settingsSection("Notifications") {
+            settingsRow("System Notifications") {
+                Toggle("Notifications", isOn: $bindableStore.preferences.notificationsEnabled)
+                    .labelsHidden()
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(palette.subtleSurface.opacity(0.6))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Persistence & CloudKit Status")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(palette.primaryInk)
-                    Text(store.syncMode.rawValue)
-                        .font(.caption)
-                        .foregroundStyle(palette.secondaryInk)
-                }
-                Spacer()
-                HStack(spacing: 8) {
-                    if notificationManager.authorizationStatus == .denied {
-                        Button("Open System Settings") {
-                            notificationManager.openSystemNotificationSettings()
+            rowDivider
+
+            settingsRow("Upcoming Test Countdown", subtitle: "1 day before Weekly Quiz · 1–2 days before Exam.") {
+                Toggle("Exam Alerts", isOn: $bindableStore.preferences.enableExamCountdownAlerts)
+                    .labelsHidden()
+            }
+
+            rowDivider
+
+            settingsRow("Mistake Clinic Refresher", subtitle: "Evening reminder when missed questions remain.") {
+                Toggle("Mistake Alerts", isOn: $bindableStore.preferences.enableMistakeReviewAlerts)
+                    .labelsHidden()
+            }
+
+            rowDivider
+
+            settingsRow("Afternoon Quote Whisper", subtitle: "16:00 teaser if today's reading is unfinished.") {
+                Toggle("Afternoon Spark", isOn: $bindableStore.preferences.enableAfternoonSparkAlert)
+                    .labelsHidden()
+            }
+
+            rowDivider
+
+            DisclosureGroup(isExpanded: $showNotificationDiagnostics) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text(
+                            notificationManager.authorizationStatus == .authorized
+                                ? "Authorized · \(notificationManager.armedPendingSummaries.count) armed"
+                                : (notificationManager.authorizationStatus == .denied ? "Denied in System Settings" : "Not Yet Authorized")
+                        )
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(notificationManager.authorizationStatus == .authorized ? palette.success : palette.warning)
+                        Spacer()
+                        if notificationManager.authorizationStatus == .denied {
+                            Button("System Settings") {
+                                notificationManager.openSystemNotificationSettings()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.mini)
+                        }
+                        Button("Refresh Alerts") {
+                            Task {
+                                _ = await notificationManager.requestAuthorizationIfNeeded()
+                                await notificationManager.syncSchedule(
+                                    readings: store.readings,
+                                    craftNotes: store.craftNotes,
+                                    weeklyQuizzes: store.weeklyQuizzes,
+                                    monthlyExams: store.monthlyExams,
+                                    preferences: store.preferences
+                                )
+                            }
                         }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .controlSize(.mini)
                     }
-                    Button("Authorize & Refresh Alerts") {
-                        Task {
-                            _ = await notificationManager.requestAuthorizationIfNeeded()
-                            await notificationManager.syncSchedule(
-                                readings: store.readings,
-                                craftNotes: store.craftNotes,
-                                weeklyQuizzes: store.weeklyQuizzes,
-                                monthlyExams: store.monthlyExams,
-                                preferences: store.preferences
-                            )
+
+                    if !notificationManager.armedPendingSummaries.isEmpty {
+                        ForEach(notificationManager.armedPendingSummaries, id: \.self) { line in
+                            Text("• \(line)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(palette.secondaryInk)
                         }
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+
+                    if !store.smartContextualNotifications.isEmpty {
+                        Divider().opacity(0.45)
+                        ForEach(store.smartContextualNotifications) { spec in
+                            HStack(alignment: .top, spacing: 8) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(spec.title) (\(String(format: "%02d:%02d", spec.hour, spec.minute)))")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(palette.primaryInk)
+                                    Text(spec.body)
+                                        .font(.caption2)
+                                        .foregroundStyle(palette.mutedInk)
+                                }
+                                Spacer()
+                                Button("Preview") {
+                                    Task {
+                                        await notificationManager.fireImmediateSpecPreview(spec)
+                                    }
+                                }
+                                .font(.caption2.weight(.semibold))
+                                .buttonStyle(.bordered)
+                                .controlSize(.mini)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 6)
+            } label: {
+                Text("Notification Status & Armed Alerts")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.secondaryInk)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: - Tab 4: Sync & Updates
+
+    private var syncAndUpdatesTabContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            AppUpdateCardView(store: store)
+            CrossDeviceSyncCardView(store: store)
+        }
+    }
+
+    // MARK: - Tab 5: Lab
+
+    private var labTabContent: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            owlEscalationPreviewLabCard
+            cadenceSimulatorCard
+            googleSheetsExportCard
+
+            settingsSection("Experimental Storage") {
+                settingsRow("iCloud Private Database", subtitle: store.syncMode.rawValue) {
+                    Toggle("Prefer iCloud Sync", isOn: $cloudKitToggle)
+                        .labelsHidden()
+                        .onChange(of: cloudKitToggle) { _, newValue in
+                            UserDefaults.standard.set(newValue, forKey: "DailyReading.enableCloudKitSync")
+                        }
                 }
             }
-
-            Toggle("Prefer iCloud Private Database Sync on Launch", isOn: $cloudKitToggle)
-                .font(.caption)
-                .onChange(of: cloudKitToggle) { _, newValue in
-                    UserDefaults.standard.set(newValue, forKey: "DailyReading.enableCloudKitSync")
-                }
         }
-        .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
     }
+
+    // MARK: - Sheets & Lab Cards
 
     private var fullSyllabusInspectorSheet: some View {
         NavigationStack {
@@ -503,8 +783,8 @@ public struct SettingsAndDebugView: View {
     private var owlEscalationPreviewLabCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Duolingo-Style Literary Owl · 3-Tier Debug & Preview Lab", systemImage: "bird.fill")
-                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                Label("Literary Owl Preview Lab", systemImage: "bird.fill")
+                    .font(LiteraryTypography.sectionHeadingFont(size: 17))
                     .foregroundStyle(palette.primaryInk)
                 Spacer()
                 Text("Instant Test")
@@ -515,10 +795,6 @@ public struct SettingsAndDebugView: View {
                     .foregroundStyle(palette.accent)
                     .clipShape(Capsule())
             }
-
-            Text("Inspect all 3 escalating nudge tiers + the completed celebratory banner below, or fire an immediate 1-second local notification to verify system banner delivery.")
-                .font(.caption)
-                .foregroundStyle(palette.secondaryInk)
 
             if let bannerStatus = notificationManager.lastDebugBannerSummary {
                 Text(bannerStatus)
@@ -560,33 +836,33 @@ public struct SettingsAndDebugView: View {
             }
         }
         .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
+        .literaryCard(palette: palette, cornerRadius: 14)
         .accessibilityIdentifier("owl_debug_lab_section")
     }
 
     private var cadenceSimulatorCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("BJT Date & Checkpoint Simulator (Debug)", systemImage: "clock.badge.checkmark")
-                .font(LiteraryTypography.sectionHeadingFont(size: 18))
+            Label("Date & Checkpoint Simulator", systemImage: "clock.badge.checkmark")
+                .font(LiteraryTypography.sectionHeadingFont(size: 17))
                 .foregroundStyle(palette.primaryInk)
 
-            Text("Active BJT Date: \(store.effectiveDateBJT). Jump between synced seed date (Dec 2), Day 3, Day 6 (3+ missed days Tier 2), or Day 7 Weekly Checkpoint.")
+            Text("Active date: \(store.effectiveDateBJT).")
                 .font(.caption)
                 .foregroundStyle(palette.secondaryInk)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    simButton("Live Wall Clock", date: nil)
-                    simButton("Seed Synced (2026-12-02)", date: "2026-12-02")
-                    simButton("Day 3 Drop (2026-12-03)", date: "2026-12-03")
-                    simButton("Tier 1 Nudge (2026-12-05)", date: "2026-12-05")
-                    simButton("Tier 2 Nudge (2026-12-06)", date: "2026-12-06")
-                    simButton("Day 7 Synthesis (2026-12-07)", date: "2026-12-07")
+                    simButton("Live Clock", date: nil)
+                    simButton("Seed (Dec 2)", date: "2026-12-02")
+                    simButton("Day 3 (Dec 3)", date: "2026-12-03")
+                    simButton("Tier 1 (Dec 5)", date: "2026-12-05")
+                    simButton("Tier 2 (Dec 6)", date: "2026-12-06")
+                    simButton("Day 7 (Dec 7)", date: "2026-12-07")
                 }
             }
         }
         .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
+        .literaryCard(palette: palette, cornerRadius: 14)
     }
 
     private func simButton(_ label: String, date: String?) -> some View {
@@ -602,14 +878,10 @@ public struct SettingsAndDebugView: View {
 
     private var googleSheetsExportCard: some View {
         let exportBundle = try? store.makeExportBundle()
-        return VStack(alignment: .leading, spacing: 14) {
-            Label("5-Tab Google Sheet CSV & JSON Export", systemImage: "square.and.arrow.up")
-                .font(LiteraryTypography.sectionHeadingFont(size: 18))
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Google Sheets & JSON Export", systemImage: "square.and.arrow.up")
+                .font(LiteraryTypography.sectionHeadingFont(size: 17))
                 .foregroundStyle(palette.primaryInk)
-
-            Text("Exports exact schema matching Google Sheet ID \(store.metadata.googleSheetReferenceId ?? "Reference") across all 5 tabs: Reading Log, Summary, Craft Notes, Weekly Craft Quiz, and Monthly Exams.")
-                .font(.caption)
-                .foregroundStyle(palette.secondaryInk)
 
             if let copiedStatusMessage {
                 Text(copiedStatusMessage)
@@ -623,7 +895,7 @@ public struct SettingsAndDebugView: View {
                         item: bundle.jsonPayload,
                         preview: SharePreview("DailyReading_Full_Backup.json")
                     ) {
-                        Label("Share Full JSON", systemImage: "curlybraces")
+                        Label("Full JSON", systemImage: "curlybraces")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.borderedProminent)
@@ -633,47 +905,46 @@ public struct SettingsAndDebugView: View {
                         item: bundle.combinedCSVReport,
                         preview: SharePreview("DailyReading_5Tabs_Export.csv")
                     ) {
-                        Label("Share All 5 CSV Tabs", systemImage: "tablecells")
+                        Label("All 5 CSV Tabs", systemImage: "tablecells")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
 
                     Button("Copy JSON") {
                         ClipboardHelper.copyText(bundle.jsonPayload)
-                        copiedStatusMessage = "Copied full JSON backup (\(bundle.jsonPayload.count) chars) to clipboard."
+                        copiedStatusMessage = "Copied full JSON backup (\(bundle.jsonPayload.count) chars)."
                     }
                     .font(.caption.weight(.semibold))
                     .buttonStyle(.bordered)
                 }
 
-                Divider()
-
-                Text("Individual Google Sheet Tab CSVs:")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(palette.secondaryInk)
-
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 8)], spacing: 8) {
-                    ForEach(GoogleSheetTab.allCases) { tab in
-                        if let csv = bundle.csvByTab[tab] {
-                            ShareLink(item: csv, preview: SharePreview(tab.suggestedFileName)) {
-                                HStack {
-                                    Image(systemName: "doc.text")
-                                    Text(tab.rawValue)
-                                    Spacer()
+                DisclosureGroup("Individual Tab CSVs", isExpanded: $showIndividualCSVs) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 8)], spacing: 8) {
+                        ForEach(GoogleSheetTab.allCases) { tab in
+                            if let csv = bundle.csvByTab[tab] {
+                                ShareLink(item: csv, preview: SharePreview(tab.suggestedFileName)) {
+                                    HStack {
+                                        Image(systemName: "doc.text")
+                                        Text(tab.rawValue)
+                                        Spacer()
+                                    }
+                                    .font(.caption.weight(.medium))
+                                    .padding(8)
+                                    .background(palette.subtleSurface)
+                                    .foregroundStyle(palette.primaryInk)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 }
-                                .font(.caption.weight(.medium))
-                                .padding(8)
-                                .background(palette.subtleSurface)
-                                .foregroundStyle(palette.primaryInk)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.top, 8)
                 }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(palette.secondaryInk)
             }
         }
         .padding(18)
-        .literaryCard(palette: palette, cornerRadius: 16)
+        .literaryCard(palette: palette, cornerRadius: 14)
     }
 }

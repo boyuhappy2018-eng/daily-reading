@@ -47,19 +47,31 @@ public enum LiteraryOwlEngine {
     ///   - `>= 3` -> `NUDGE_TIER_2`
     public static func evaluate(
         forDateBJT dateBJT: String,
-        readings: [ReadingEntryDTO]
+        readings: [ReadingEntryDTO],
+        targetReading: ReadingEntryDTO? = nil
     ) -> OwlCheckInEvaluation {
         let sorted = readings.sorted { $0.dateBJT < $1.dateBJT }
-        let todayEntry = sorted.first(where: { $0.dateBJT == dateBJT })
+        let activeEntry = targetReading
+            ?? sorted.first(where: { $0.dateBJT == dateBJT })
             ?? sorted.first(where: { !$0.completed && $0.dateBJT > dateBJT })
             ?? sorted.last
 
-        let author = todayEntry?.author ?? "Shakespeare"
-        let workTitle = todayEntry?.workTitle ?? "the canon"
-        let minutes = todayEntry?.estimatedMinutes ?? "6 min"
+        let author = activeEntry?.author ?? "Shakespeare"
+        let workTitle = activeEntry?.workTitle ?? "the canon"
+        let minutes = activeEntry?.estimatedMinutes ?? "6 min"
         let streaks = StreakAndStatsEngine.computeStreaks(readings: sorted, asOfDateBJT: dateBJT)
 
-        if let today = sorted.first(where: { $0.dateBJT == dateBJT }), today.completed {
+        let celebratedEntry: ReadingEntryDTO? = {
+            if let target = targetReading {
+                return target.completed ? target : nil
+            }
+            if let today = sorted.first(where: { $0.dateBJT == dateBJT }), today.completed {
+                return today
+            }
+            return nil
+        }()
+
+        if let today = celebratedEntry {
             let scoreVal = today.score ?? 3
             let totalQ = max(1, today.quiz.count)
             return makeEvaluation(

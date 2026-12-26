@@ -78,4 +78,19 @@ struct BJTSchedulerAndOwlTests {
         let previews = LiteraryOwlEngine.previewAllTiers()
         #expect(previews.map(\.state) == [.celebrate, .nudgeTier0, .nudgeTier1, .nudgeTier2])
     }
+
+    @Test("Literary Owl uses targetReading instead of spoiling a future locked reading")
+    func verifyOwlHonorsTargetReading() throws {
+        let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum()
+        let day5 = try #require(curriculum.readings.first { $0.dayNumber == 5 })
+        let eval = LiteraryOwlEngine.evaluate(
+            forDateBJT: "2026-12-26",
+            readings: curriculum.readings,
+            targetReading: day5
+        )
+        #expect(eval.state == .nudgeTier2)
+        #expect(eval.message.contains(day5.workTitle))
+        #expect(eval.message.contains(day5.author))
+        #expect(!eval.message.contains("When I consider how my light is spent"))
+    }
 }

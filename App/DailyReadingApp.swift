@@ -12,6 +12,11 @@ struct DailyReadingApp: App {
 
     init() {
         let isUITestInMemory = ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory")
+        #if os(macOS)
+        if !isUITestInMemory {
+            LegacySandboxMigrator.migrateIfNeeded()
+        }
+        #endif
         let outcome: ContainerCreationOutcome
         do {
             outcome = try ModelContainerFactory.makeProductionContainer(
@@ -45,6 +50,11 @@ struct DailyReadingApp: App {
                 if !ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory") {
                     _ = await NotificationManager.shared.requestAuthorizationIfNeeded()
                     CloudGistSyncService.shared.attach(store: store)
+                    #if os(macOS)
+                    Task {
+                        await AppUpdaterService.shared.checkForUpdates(silent: true)
+                    }
+                    #endif
                 }
                 await NotificationManager.shared.syncSchedule(
                     readings: store.readings,
@@ -74,6 +84,7 @@ struct DailyReadingApp: App {
             }
         }
         #if os(macOS)
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1220, height: 840)
         #endif
         .commands {

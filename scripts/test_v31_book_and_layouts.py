@@ -472,9 +472,25 @@ with sync_playwright() as pw:
     ctx_mig.close()
     print("PASS V37 One-time Slide -> Page Curl migration")
 
+    # V39 Categorized Settings tabs + Page Flip Speed + Slide preserved
+    page.evaluate("() => { state.tab = 'settings'; state.settingsTab = 'reading'; render(); }")
+    page.wait_for_selector("#settingsCatBar")
+    for tid in ["reading", "ai", "sync", "cadence"]:
+        page.click(f"#settings-tab-{tid}")
+        page.wait_for_timeout(120)
+        assert page.evaluate("() => state.settingsTab") == tid, f"Settings tab {tid} did not activate"
+    page.click("#settings-tab-reading")
+    page.wait_for_selector("#flipSpeedSlider")
+    page.evaluate("() => setPref('pageTurnSpeed', 2.0)")
+    turn_dur_fast = page.evaluate("() => getComputedStyle(document.documentElement).getPropertyValue('--turn-dur').trim()")
+    assert turn_dur_fast == "0.140s", f"Expected --turn-dur 0.140s at 2.0x, got {turn_dur_fast}"
+    page.evaluate("() => setPref('pageTurnStyle', 'Slide')")
+    assert page.evaluate("() => state.envelope.preferences.pageTurnStyle") == "Slide"
+    print("PASS V39 Categorized Settings tabs + Flip Speed (0.140s at 2.0x) + Slide preserved")
+
     assert not errors, f"Desktop JS errors: {errors}"
     assert not errors_m, f"Mobile JS errors: {errors_m}"
     ctx.close()
     ctx_m.close()
     browser.close()
-    print("ALL V31 + V34 + V36 + V37 PHYSICAL PAGE-CURL, TYPOGRAPHY, DRAG, WHEEL & MIGRATION CHECKS PASSED!")
+    print("ALL V31 + V34 + V36 + V37 + V39 CHECKS PASSED!")

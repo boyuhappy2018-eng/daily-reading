@@ -47,7 +47,10 @@ public struct RootAdaptiveView: View {
     @State private var showingPhoneSettingsSheet: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showLeftSidebar: Bool = true
+    @State private var showRightInspector: Bool = true
+    @State private var showingSpecialEditionSheet: Bool = false
     @State private var isFocusMode: Bool = false
+    @State private var updater = AppUpdaterService.shared
     @AppStorage("DailyReading.leftSidebarWidth.v1") private var storedLeftSidebarWidth: Double = 265
     @ObservedObject private var notificationManager = NotificationManager.shared
 
@@ -95,6 +98,7 @@ public struct RootAdaptiveView: View {
             Group {
                 #if os(macOS)
                 splitWorkspaceLayout(allowRightInspector: true)
+                    .background(MacWindowChromeAccessor(backgroundColor: palette.canvasBackground))
                 #else
                 if horizontalSizeClass == .compact {
                     iPhoneFourTabLayout
@@ -127,6 +131,11 @@ public struct RootAdaptiveView: View {
         .onChange(of: selectedReadingDay) { _, newDay in
             if newDay == nil && isFocusMode {
                 isFocusMode = false
+            }
+        }
+        .sheet(isPresented: $showingSpecialEditionSheet) {
+            SpecialEditionCommissionSheet(store: store) { newDay in
+                selectedReadingDay = newDay
             }
         }
     }
@@ -222,6 +231,11 @@ public struct RootAdaptiveView: View {
                                     .background(palette.accentSoftFill)
                                     .foregroundStyle(palette.accent)
                                     .clipShape(Capsule())
+                            } else if item == .settings && updater.updateIsNewer {
+                                Circle()
+                                    .fill(palette.accent)
+                                    .frame(width: 7, height: 7)
+                                    .accessibilityLabel("Update available")
                             }
                         }
                         .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
@@ -249,12 +263,14 @@ public struct RootAdaptiveView: View {
                                 Text("\(entry.studyLabel) · \(entry.author)")
                                     .font(LiteraryTypography.uiFont(12.5, weight: isSelectedDay ? .bold : .medium, scale: scale))
                                     .foregroundStyle(isSelectedDay ? palette.accent : palette.primaryInk)
-                                    .lineLimit(2)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
                                 if !store.preferences.minimalistMode {
                                     Text(entry.workTitle)
                                         .font(LiteraryTypography.uiFont(11, scale: scale))
                                         .foregroundStyle(palette.mutedInk)
-                                        .lineLimit(2)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
                                 }
                             }
                             Spacer(minLength: 4)
@@ -273,13 +289,17 @@ public struct RootAdaptiveView: View {
 
                 if store.isSpoilerProtectionActive && store.visibleReadings.count < store.readings.count {
                     VStack(alignment: .leading, spacing: LiteraryTypography.scaled(6, by: scale)) {
-                        HStack(spacing: LiteraryTypography.scaled(6, by: scale)) {
+                        HStack(alignment: .top, spacing: LiteraryTypography.scaled(6, by: scale)) {
                             Image(systemName: "lock.fill")
-                                .font(LiteraryTypography.uiFont(11, scale: scale))
+                                .font(LiteraryTypography.uiFont(10.5, scale: scale))
                                 .foregroundStyle(palette.mutedInk)
+                                .padding(.top, 2)
                             Text(store.sidebarLockNotice)
                                 .font(LiteraryTypography.uiFont(11, scale: scale))
                                 .foregroundStyle(palette.mutedInk)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
@@ -296,7 +316,7 @@ public struct RootAdaptiveView: View {
                             .controlSize(.mini)
                         }
                     }
-                    .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                    .padding(.vertical, LiteraryTypography.scaled(4, by: scale))
                 }
             } header: {
                 Text(store.isSpoilerProtectionActive ? "Unlocked Readings · \(store.visibleReadings.count)" : "Curriculum · \(store.readings.count) Days")
@@ -305,67 +325,219 @@ public struct RootAdaptiveView: View {
         }
     }
 
+    #if os(macOS)
+    private var macActiveHeaderTitle: String {
+        if let activeDay = selectedReadingDay,
+           let entry = store.readings.first(where: { $0.dayNumber == activeDay }) {
+            return "\(entry.studyLabel) · \(entry.author)"
+        }
+        return selectedSidebar == .today ? "Daily Reading" : selectedSidebar.rawValue
+    }
+
+    private var macSidebarTopStrip: some View {
+        HStack(spacing: 8) {
+            // Leave comfortable clearance for macOS traffic-light buttons
+            Spacer()
+                .frame(width: 72)
+            Spacer(minLength: 4)
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    showLeftSidebar = false
+                }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.secondaryInk)
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Hide Seminar Sidebar")
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 38)
+        .background(MacWindowDragStrip())
+    }
+
+    private var macDetailTopStrip: some View {
+        HStack(spacing: 10) {
+            if !showLeftSidebar {
+                Spacer()
+                    .frame(width: 68)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        showLeftSidebar = true
+                    }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(palette.secondaryInk)
+                        .frame(width: 26, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Show Seminar Sidebar")
+            }
+
+            Text(macActiveHeaderTitle)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(palette.mutedInk)
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 8)
+
+            if selectedReadingDay != nil {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        store.preferences.layoutMode = store.preferences.layoutMode == .bookPages ? .webScroll : .bookPages
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: store.preferences.layoutMode == .bookPages ? "scroll" : "book")
+                            .font(.system(size: 12, weight: .medium))
+                        Text(store.preferences.layoutMode == .bookPages ? "Scroll" : "Book")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundStyle(palette.secondaryInk)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(palette.subtleSurface.opacity(0.7))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Switch between continuous web scrolling and Book Pages")
+                .accessibilityIdentifier("toggle_layout_mode_button")
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isFocusMode.toggle()
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(palette.secondaryInk)
+                        .frame(width: 26, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Immersive Focus Reader (Cmd+Shift+F)")
+                .accessibilityIdentifier("toggle_focus_mode_button")
+
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        showRightInspector.toggle()
+                    }
+                } label: {
+                    Image(systemName: "sidebar.right")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(showRightInspector ? palette.accent : palette.secondaryInk)
+                        .frame(width: 26, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Toggle Right Study Inspector")
+            } else if selectedSidebar == .today {
+                Button {
+                    showingSpecialEditionSheet = true
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "wand.and.stars")
+                            .font(.system(size: 12, weight: .medium))
+                        Text("Special Reading")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundStyle(palette.secondaryInk)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(palette.subtleSurface.opacity(0.65))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Commission a custom AI bonus reading anytime")
+                .accessibilityIdentifier("commission_special_reading_button")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .background {
+            ZStack {
+                palette.canvasBackground
+                MacWindowDragStrip()
+            }
+        }
+    }
+    #endif
+
+    @ViewBuilder
+    private func activeDetailView(allowRightInspector: Bool) -> some View {
+        if let activeDay = selectedReadingDay {
+            ReadingDetailView(
+                dayNumber: activeDay,
+                store: store,
+                allowRightInspector: allowRightInspector,
+                isFocusMode: $isFocusMode,
+                showInspector: {
+                    #if os(macOS)
+                    return $showRightInspector
+                    #else
+                    return nil
+                    #endif
+                }()
+            )
+        } else {
+            switch selectedSidebar {
+            case .today:
+                TodayDashboardView(
+                    store: store,
+                    onSelectReadingDay: { day in selectedReadingDay = day },
+                    onOpenSettings: {
+                        #if os(macOS)
+                        return nil
+                        #else
+                        return { selectedSidebar = .settings }
+                        #endif
+                    }()
+                )
+            case .readingArchive:
+                LibraryBrowserView(
+                    store: store,
+                    onSelectReadingDay: { day in selectedReadingDay = day }
+                )
+            case .craftDeck:
+                CraftDeckView(store: store)
+            case .assessments:
+                AssessmentsHubView(store: store)
+            case .vocabularyBank:
+                VocabBankView(store: store)
+            case .progressAndStreaks:
+                StatsAndAnalyticsView(store: store) { day in
+                    selectedReadingDay = day
+                }
+            case .settings:
+                SettingsAndDebugView(store: store) { day in
+                    selectedReadingDay = day
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private func detailWorkspaceContent(allowRightInspector: Bool) -> some View {
-        NavigationStack {
-            Group {
-                if let activeDay = selectedReadingDay {
-                    ReadingDetailView(
-                        dayNumber: activeDay,
-                        store: store,
-                        allowRightInspector: allowRightInspector,
-                        isFocusMode: $isFocusMode
-                    )
-                } else {
-                    switch selectedSidebar {
-                    case .today:
-                        TodayDashboardView(
-                            store: store,
-                            onSelectReadingDay: { day in selectedReadingDay = day },
-                            onOpenSettings: { selectedSidebar = .settings }
-                        )
-                    case .readingArchive:
-                        LibraryBrowserView(
-                            store: store,
-                            onSelectReadingDay: { day in selectedReadingDay = day }
-                        )
-                    case .craftDeck:
-                        CraftDeckView(store: store)
-                    case .assessments:
-                        AssessmentsHubView(store: store)
-                    case .vocabularyBank:
-                        VocabBankView(store: store)
-                    case .progressAndStreaks:
-                        StatsAndAnalyticsView(store: store) { day in
-                            selectedReadingDay = day
-                        }
-                    case .settings:
-                        SettingsAndDebugView(store: store) { day in
-                            selectedReadingDay = day
-                        }
-                    }
-                }
+        #if os(macOS)
+        VStack(spacing: 0) {
+            if !isFocusMode {
+                macDetailTopStrip
             }
-            #if os(macOS)
-            .toolbar {
-                if !isFocusMode {
-                    ToolbarItem(placement: .navigation) {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.18)) {
-                                showLeftSidebar.toggle()
-                            }
-                        } label: {
-                            Label(
-                                showLeftSidebar ? "Hide Sidebar" : "Show Sidebar",
-                                systemImage: "sidebar.left"
-                            )
-                        }
-                        .help("Toggle Left Seminar Sidebar")
-                    }
-                }
-            }
-            #endif
+            activeDetailView(allowRightInspector: allowRightInspector)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .background(palette.canvasBackground)
+        #else
+        NavigationStack {
+            activeDetailView(allowRightInspector: allowRightInspector)
+        }
+        #endif
     }
 
     @ViewBuilder
@@ -377,12 +549,15 @@ public struct RootAdaptiveView: View {
         HStack(spacing: 0) {
             if !isFocusMode && showLeftSidebar {
                 let leftWidth = leftSidebarWidthBinding.wrappedValue
-                sidebarMenuList
-                    .listStyle(.sidebar)
-                    .scrollContentBackground(.hidden)
-                    .background(palette.subtleSurface.opacity(0.45))
-                    .frame(width: leftWidth)
-                    .frame(maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    macSidebarTopStrip
+                    sidebarMenuList
+                        .listStyle(.sidebar)
+                        .scrollContentBackground(.hidden)
+                }
+                .background(palette.subtleSurface.opacity(0.45))
+                .frame(width: leftWidth)
+                .frame(maxHeight: .infinity)
 
                 ResizableSplitDivider(
                     width: leftSidebarWidthBinding,
@@ -397,6 +572,8 @@ public struct RootAdaptiveView: View {
             detailWorkspaceContent(allowRightInspector: allowRightInspector)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea(.container, edges: .top)
+        .background(palette.canvasBackground.ignoresSafeArea())
         .background {
             keyboardShortcutsOverlay
         }

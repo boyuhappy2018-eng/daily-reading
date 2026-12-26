@@ -293,7 +293,15 @@ public final class CurriculumStore {
     }
 
     public var activeOwlEvaluation: OwlCheckInEvaluation {
-        LiteraryOwlEngine.evaluate(forDateBJT: effectiveDateBJT, readings: readings)
+        LiteraryOwlEngine.evaluate(
+            forDateBJT: effectiveDateBJT,
+            readings: readings,
+            targetReading: primaryTodayReading
+        )
+    }
+
+    public func flushDiskSnapshotNow() {
+        saveDiskSnapshot(overwriteBackupToo: false)
     }
 
     public var flattenedVocabulary: [EnrichedVocabItem] {

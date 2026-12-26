@@ -566,9 +566,9 @@
       from { transform: rotateY(38deg); transform-origin: right center; opacity: 0.45; box-shadow: -18px 0 34px rgba(0,0,0,0.22); }
       to { transform: rotateY(0deg); transform-origin: right center; opacity: 1; }
     }
-    .turn-slide-next { animation: slideInNext 0.28s ease-out; }
-    .turn-slide-prev { animation: slideInPrev 0.28s ease-out; }
-    .turn-fade { animation: fadeTurn 0.26s ease-out; }
+    .turn-slide-next { animation: slideInNext var(--turn-dur, 0.28s) ease-out; }
+    .turn-slide-prev { animation: slideInPrev var(--turn-dur, 0.28s) ease-out; }
+    .turn-fade { animation: fadeTurn var(--turn-dur, 0.26s) ease-out; }
     .turn-curl-next { animation: curlNext 0.52s cubic-bezier(0.22, 0.7, 0.24, 1); }
     .turn-curl-prev { animation: curlPrev 0.52s cubic-bezier(0.22, 0.7, 0.24, 1); }
     @media (prefers-reduced-motion: reduce) {
@@ -757,6 +757,7 @@
       tab: 'today',
       selectedDay: 3,
       readerSubTab: 'passage', // passage | quiz | words | ai
+      settingsTab: 'reading', // reading | ai | sync | cadence
       focusMode: false,
       showAaDrawer: false,
       bookSpreadIndex: 0,
@@ -901,6 +902,7 @@
           showLineNumbersForVerse: true,
           layoutMode: 'Web Scroll',
           pageTurnStyle: 'Page Curl',
+          pageTurnSpeed: 1.0,
           pageDensity: 'Balanced',
           bookSpread: 'Auto',
           preferredNarrationVoice: 'Charon',
@@ -1444,6 +1446,8 @@
       document.documentElement.style.setProperty('--passage-lh', String(dens.lh));
       document.documentElement.style.setProperty('--passage-card-pad', dens.cardPad);
       document.documentElement.style.setProperty('--ui-scale', String(scale));
+      const turnSpd = Math.min(2.0, Math.max(0.5, Number(prefs.pageTurnSpeed) || 1.0));
+      document.documentElement.style.setProperty('--turn-dur', `${(0.28 / turnSpd).toFixed(3)}s`);
     }
 
     function shouldShowTranslator(entry) {
@@ -2872,7 +2876,7 @@
     }
     function setPref(key, value) {
       state.envelope.preferences[key] = value;
-      if (key === 'layoutMode' || key === 'pageDensity' || key === 'bookSpread' || key === 'fontFamily' || key === 'fontSizePoints' || key === 'pageTurnStyle') {
+      if (key === 'layoutMode' || key === 'pageDensity' || key === 'bookSpread' || key === 'fontFamily' || key === 'fontSizePoints' || key === 'pageTurnStyle' || key === 'pageTurnSpeed') {
         state.bookTurnDir = '';
       }
       applyThemeAndScale();
@@ -2955,6 +2959,7 @@
       const pageNodes = host.querySelectorAll('.st-page');
       if (pageNodes.length < 2) return;
       try {
+        const turnSpd = Math.min(2.0, Math.max(0.5, Number(state.envelope?.preferences?.pageTurnSpeed) || 1.0));
         const pf = new window.St.PageFlip(host, {
           width: cfg.pageW,
           height: cfg.pageH,
@@ -2963,7 +2968,7 @@
           startPage: cfg.startPage,
           drawShadow: true,
           maxShadowOpacity: 0.48,
-          flippingTime: 650,
+          flippingTime: Math.round(650 / turnSpd),
           showCover: false,
           showPageCorners: true,
           mobileScrollSupport: true,
@@ -3110,6 +3115,12 @@
               <span class="aa-label">Page Turn</span>
               <div class="seg">
                 ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${turn === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
+              </div>
+            </div>
+            <div class="aa-row">
+              <span class="aa-label">Flip Speed</span>
+              <div class="seg">
+                ${[[0.6,'Slow'],[1.0,'Natural'],[1.4,'Brisk'],[1.8,'Snappy']].map(([spd,lbl]) => `<button class="${Math.abs((Number(p.pageTurnSpeed)||1.0) - spd) < 0.12 ? 'active' : ''}" onclick="setPref('pageTurnSpeed',${spd})">${lbl}</button>`).join('')}
               </div>
             </div>
             <div class="aa-row">
@@ -3719,145 +3730,214 @@
       showToast(`Switched AI preset: ${model}`);
     }
 
+    function setSettingsTab(tab) {
+      state.settingsTab = tab;
+      render();
+    }
     function renderSettings() {
       const cfg = state.syncConfig;
       const ai = state.aiConfig;
-      return `
-        <div class="card">
-          <h3>☁️ Auto Cross-Device Sync</h3>
-          <div class="sub" style="margin-bottom:10px;">Anyone with a secret Gist URL can read its contents, including notes and chats. Paste the pairing link and enter your token separately on HTTPS. Direct Wi-Fi sync uses trusted local HTTP.</div>
-          <label class="muted">Quick Pair (Paste Mac Pairing Link or #pair=…)</label>
-          <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
-            <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#pair=...">
-            <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
-            <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
-          </div>
-          <label class="muted">GitHub Gist token · this session only</label>
-          <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
-          <label class="muted">Secret Gist ID</label>
-          <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 10px;">
-          <label class="muted">Mac Home Wi-Fi URL (Fallback)</label>
-          <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin:4px 0 12px;">
-          <div class="row">
-            <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
-            <button class="btn" onclick="copyCurrentPairingLink()">Copy Pairing Link</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>💾 Offline Backup & AirDrop (.json)</h3>
-          <div class="sub" style="margin-bottom:10px;">Secret-free backup containing all readings, quizzes, notes, and AI chats (never includes API keys). Merge safely even if older.</div>
-          <div class="row">
-            <button class="btn primary" onclick="exportBackupJSON()">📤 Export / AirDrop (.json)</button>
-            <button class="btn" onclick="document.getElementById('backupImportInput').click()">📥 Import & Merge (.json)</button>
-            <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>✨ AI Seminar · Session key</h3>
-          <div class="sub" style="margin-bottom:10px;">Keys stay in this browser session. Only the selected provider receives your API key.</div>
-          <div class="strip" style="margin-bottom:10px;">
-            <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
-            <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
-            <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
-            <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
-            <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
-          </div>
-          <p class="sub">One Google Gemini API key covers Seminar chat, Search grounding, and Gemini 3.8 Studio Voice narration. Clear the current key before switching services.</p>
-          <label class="muted">Provider</label>
-          <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
-            <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
-            <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
-          </select>
-          <label class="muted">API Key</label>
-          <input type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
-          <label class="muted">Model Name</label>
-          <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
-          <label class="muted">Endpoint URL</label>
-          <input type="text" value="${escHTML(ai.endpointURL || '')}" onchange="if(state.aiConfig.apiKey){render();showToast('Clear the key first.');return;}state.aiConfig.endpointURL=this.value.trim();saveAIConfig();" style="margin:4px 0 6px;">
-        </div>
-
-        <div class="card">
-          <h3>📖 Reading Preferences</h3>
-          <div class="aa-row" style="margin-bottom:12px;">
-            <span>Reading Mode</span>
-            <div class="seg">
-              ${['Web Scroll', 'Book Pages'].map(m => `<button class="${(state.envelope.preferences.layoutMode || 'Web Scroll') === m ? 'active' : ''}" onclick="setPref('layoutMode','${m}')">${m}</button>`).join('')}
-            </div>
-          </div>
-          <div style="margin-bottom:12px;">
-            <label class="muted">Reading Typeface</label>
-            <select style="margin-top:4px;" onchange="setPref('fontFamily', this.value)">
-              ${fontOptionsHTML(state.envelope.preferences.fontFamily || 'Georgia')}
-            </select>
-          </div>
-          <div style="margin-bottom:12px;">
-            <label class="muted">AI Studio Narration Voice (Gemini 3.8 TTS)</label>
-            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
-              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(state.envelope.preferences.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="aa-row" style="margin-bottom:12px;">
-            <span>Page Density</span>
-            <div class="seg">
-              ${['Airy', 'Balanced', 'Compact'].map(d => `<button class="${(state.envelope.preferences.pageDensity || 'Balanced') === d ? 'active' : ''}" onclick="setPref('pageDensity','${d}')">${d}</button>`).join('')}
-            </div>
-          </div>
-          <div class="aa-row" style="margin-bottom:12px;">
-            <span>Book Page Turn</span>
-            <div class="seg">
-              ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${(state.envelope.preferences.pageTurnStyle || 'Page Curl') === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
-            </div>
-          </div>
-          <div class="aa-row" style="margin-bottom:12px;">
-            <span>Book Spread</span>
-            <div class="seg">
-              ${['Auto', 'Single Page', 'Two Pages'].map(sp => `<button class="${(state.envelope.preferences.bookSpread || 'Auto') === sp ? 'active' : ''}" onclick="setPref('bookSpread','${sp}')">${sp}</button>`).join('')}
-            </div>
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Global App Font Scale (${Math.round((state.envelope.preferences.globalFontScale || 1) * 100)}%)</span>
-            <input type="range" min="0.85" max="1.4" step="0.05" style="width:140px;accent-color:var(--accent);" value="${state.envelope.preferences.globalFontScale || 1}" oninput="setPref('globalFontScale', Number(this.value))">
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Passage Base Size (${Math.round(state.envelope.preferences.fontSizePoints || 18)} pt)</span>
-            <div class="row" style="gap:6px;">
-              <button class="btn small" onclick="adjustPassageSize(-1)">A−</button>
-              <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
-            </div>
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Verse Line Numbers (1, 5, 10…)</span>
-            <button class="btn small ${state.envelope.preferences.showLineNumbersForVerse !== false ? 'primary' : ''}" onclick="setPref('showLineNumbersForVerse', state.envelope.preferences.showLineNumbersForVerse === false)">${state.envelope.preferences.showLineNumbersForVerse !== false ? 'ON' : 'OFF'}</button>
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Quiet / Minimalist Edition</span>
-            <button class="btn small ${state.envelope.preferences.minimalistMode ? 'primary' : ''}" onclick="toggleQuietMode()">${state.envelope.preferences.minimalistMode ? 'ON (Pure Reading)' : 'OFF (Full)'}</button>
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Spoiler-Free Daily Cadence</span>
-            <button class="btn small ${state.envelope.preferences.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${state.envelope.preferences.hideFutureSpoilers !== false ? 'ON (No Spoilers)' : 'OFF (Show All 28 Days)'}</button>
-          </div>
-          <div class="space-between" style="margin-bottom:12px;">
-            <span>Wait for Previous Check-In</span>
-            <button class="btn small ${state.envelope.preferences.requireCompletionBeforeAdvancing !== false ? 'primary' : ''}" onclick="state.envelope.preferences.requireCompletionBeforeAdvancing = (state.envelope.preferences.requireCompletionBeforeAdvancing === false); persistLocal(true); render();">${state.envelope.preferences.requireCompletionBeforeAdvancing !== false ? 'ON (Default)' : 'OFF (Unlock by Date)'}</button>
-          </div>
-          ${getNextLockedDay() ? `
-            <div class="space-between" style="margin-bottom:12px;">
-              <span class="muted">Want to unlock the next reading anyway?</span>
-              <button class="btn small" onclick="unlockNextDayAnyway()">🔓 Unlock Day ${getNextLockedDay()}</button>
-            </div>
-          ` : ''}
-          <details style="margin-top:8px;">
-            <summary class="muted" style="cursor:pointer;font-weight:600;">⚠️ Danger Zone · Clean-Slate Day 1 Reset</summary>
-            <div class="space-between" style="margin-top:10px;">
-              <span class="muted">Requires typing <strong>RESET</strong> to confirm</span>
-              <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress…</button>
-            </div>
-          </details>
+      const p = state.envelope.preferences || {};
+      const activeTab = state.settingsTab || 'reading';
+      const turnSpd = Math.min(2.0, Math.max(0.5, Number(p.pageTurnSpeed) || 1.0));
+      const spdLabel = turnSpd < 0.8 ? 'Slow' : (turnSpd < 1.25 ? 'Natural' : (turnSpd < 1.65 ? 'Brisk' : 'Snappy'));
+      const tabs = [
+        ['reading', 'Reading'],
+        ['ai', 'AI & Voice'],
+        ['sync', 'Sync'],
+        ['cadence', 'Cadence']
+      ];
+      const tabBar = `
+        <div class="seg" id="settingsCatBar" style="display:flex;width:100%;margin-bottom:14px;">
+          ${tabs.map(([id, label]) => `<button id="settings-tab-${id}" style="flex:1;" class="${activeTab === id ? 'active' : ''}" onclick="setSettingsTab('${id}')">${label}</button>`).join('')}
         </div>
       `;
+
+      let panel = '';
+      if (activeTab === 'reading') {
+        panel = `
+          <div class="card">
+            <h3>Appearance & Layout</h3>
+            <div class="aa-row" style="margin-bottom:12px;">
+              <span>Theme</span>
+              <div class="seg">
+                ${['Paper', 'Sepia', 'Dark'].map(t => `<button class="${(p.theme || 'Paper') === t ? 'active' : ''}" onclick="setTheme('${t}')">${t}</button>`).join('')}
+              </div>
+            </div>
+            <div class="aa-row" style="margin-bottom:12px;">
+              <span>Reading Mode</span>
+              <div class="seg">
+                ${['Web Scroll', 'Book Pages'].map(m => `<button class="${(p.layoutMode || 'Web Scroll') === m ? 'active' : ''}" onclick="setPref('layoutMode','${m}')">${m}</button>`).join('')}
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <label class="muted">Typeface</label>
+              <select style="margin-top:4px;" onchange="setPref('fontFamily', this.value)">
+                ${fontOptionsHTML(p.fontFamily || 'Georgia')}
+              </select>
+            </div>
+            <div class="space-between">
+              <span>Quiet / Minimalist Edition</span>
+              <button class="btn small ${p.minimalistMode ? 'primary' : ''}" onclick="toggleQuietMode()">${p.minimalistMode ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Page Turning</h3>
+            <div class="aa-row" style="margin-bottom:12px;">
+              <span>Page Turn</span>
+              <div class="seg">
+                ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${(p.pageTurnStyle || 'Page Curl') === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <div class="space-between" style="margin-bottom:6px;">
+                <span>Flip Speed</span>
+                <span class="muted" id="flipSpeedReadout" style="font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;">${turnSpd.toFixed(1)}× · ${spdLabel}</span>
+              </div>
+              <input id="flipSpeedSlider" type="range" min="0.5" max="2.0" step="0.1" style="width:100%;accent-color:var(--accent);margin-bottom:8px;" value="${turnSpd}" oninput="setPref('pageTurnSpeed', Number(this.value))">
+              <div class="seg">
+                ${[[0.6,'Slow'],[1.0,'Natural'],[1.4,'Brisk'],[1.8,'Snappy']].map(([spd,lbl]) => `<button class="${Math.abs(turnSpd - spd) < 0.12 ? 'active' : ''}" onclick="setPref('pageTurnSpeed',${spd})">${lbl}</button>`).join('')}
+              </div>
+            </div>
+            <div class="aa-row" style="margin-bottom:12px;">
+              <span>Page Density</span>
+              <div class="seg">
+                ${['Airy', 'Balanced', 'Compact'].map(d => `<button class="${(p.pageDensity || 'Balanced') === d ? 'active' : ''}" onclick="setPref('pageDensity','${d}')">${d}</button>`).join('')}
+              </div>
+            </div>
+            <div class="aa-row">
+              <span>Book Spread</span>
+              <div class="seg">
+                ${['Auto', 'Single Page', 'Two Pages'].map(sp => `<button class="${(p.bookSpread || 'Auto') === sp ? 'active' : ''}" onclick="setPref('bookSpread','${sp}')">${sp}</button>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Typography</h3>
+            <div class="space-between" style="margin-bottom:12px;">
+              <span>Global Font Scale (${Math.round((p.globalFontScale || 1) * 100)}%)</span>
+              <input type="range" min="0.85" max="1.4" step="0.05" style="width:140px;accent-color:var(--accent);" value="${p.globalFontScale || 1}" oninput="setPref('globalFontScale', Number(this.value))">
+            </div>
+            <div class="space-between" style="margin-bottom:12px;">
+              <span>Passage Size (${Math.round(p.fontSizePoints || 18)} pt)</span>
+              <div class="row" style="gap:6px;">
+                <button class="btn small" onclick="adjustPassageSize(-1)">A−</button>
+                <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
+              </div>
+            </div>
+            <div class="space-between">
+              <span>Verse Line Numbers (1, 5, 10…)</span>
+              <button class="btn small ${p.showLineNumbersForVerse !== false ? 'primary' : ''}" onclick="setPref('showLineNumbersForVerse', p.showLineNumbersForVerse === false)">${p.showLineNumbersForVerse !== false ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+        `;
+      } else if (activeTab === 'ai') {
+        panel = `
+          <div class="card">
+            <h3>Studio Voice Narration</h3>
+            <label class="muted">Gemini 3.8 TTS Voice</label>
+            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
+              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="card">
+            <h3>AI Seminar · Session Key</h3>
+            <div class="sub" style="margin-bottom:10px;">Stored for this browser session only. Clear the current key before switching providers.</div>
+            <div class="strip" style="margin-bottom:10px;">
+              <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
+              <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+              <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
+              <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
+              <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
+            </div>
+            <label class="muted">Provider</label>
+            <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
+              <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
+              <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
+            </select>
+            <label class="muted">API Key</label>
+            <input type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
+            <details style="margin-top:4px;">
+              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced Model & Endpoint</summary>
+              <div style="margin-top:8px;">
+                <label class="muted">Model Name</label>
+                <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
+                <label class="muted">Endpoint URL</label>
+                <input type="text" value="${escHTML(ai.endpointURL || '')}" onchange="if(state.aiConfig.apiKey){render();showToast('Clear the key first.');return;}state.aiConfig.endpointURL=this.value.trim();saveAIConfig();" style="margin:4px 0 4px;">
+              </div>
+            </details>
+          </div>
+        `;
+      } else if (activeTab === 'sync') {
+        panel = `
+          <div class="card">
+            <h3>Auto Cross-Device Sync</h3>
+            <label class="muted">Quick Pair (Mac Pairing Link or #pair=…)</label>
+            <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
+              <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#pair=...">
+              <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
+              <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
+            </div>
+            <label class="muted">GitHub Gist Token · this session only</label>
+            <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
+            <label class="muted">Secret Gist ID</label>
+            <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 12px;">
+            <div class="row">
+              <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
+              <button class="btn" onclick="copyCurrentPairingLink()">Copy Pairing Link</button>
+            </div>
+            <details style="margin-top:12px;">
+              <summary class="muted" style="cursor:pointer;font-weight:600;">Home Wi-Fi URL Fallback</summary>
+              <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin-top:8px;">
+            </details>
+          </div>
+
+          <div class="card">
+            <h3>Offline Backup (.json)</h3>
+            <div class="sub" style="margin-bottom:10px;">Secret-free backup containing readings, quizzes, notes, and AI chats.</div>
+            <div class="row">
+              <button class="btn primary" onclick="exportBackupJSON()">Export (.json)</button>
+              <button class="btn" onclick="document.getElementById('backupImportInput').click()">Import & Merge</button>
+              <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
+            </div>
+          </div>
+        `;
+      } else {
+        panel = `
+          <div class="card">
+            <h3>Cadence & Spoilers</h3>
+            <div class="space-between" style="margin-bottom:12px;">
+              <span>Spoiler-Free Daily Cadence</span>
+              <button class="btn small ${p.hideFutureSpoilers !== false ? 'primary' : ''}" onclick="state.envelope.preferences.hideFutureSpoilers = (state.envelope.preferences.hideFutureSpoilers === false); persistLocal(true); render();">${p.hideFutureSpoilers !== false ? 'ON' : 'OFF'}</button>
+            </div>
+            <div class="space-between" style="margin-bottom:12px;">
+              <span>Wait for Previous Check-In</span>
+              <button class="btn small ${p.requireCompletionBeforeAdvancing !== false ? 'primary' : ''}" onclick="state.envelope.preferences.requireCompletionBeforeAdvancing = (state.envelope.preferences.requireCompletionBeforeAdvancing === false); persistLocal(true); render();">${p.requireCompletionBeforeAdvancing !== false ? 'ON' : 'OFF'}</button>
+            </div>
+            ${getNextLockedDay() ? `
+              <div class="space-between">
+                <span class="muted">Unlock the next reading early</span>
+                <button class="btn small" onclick="unlockNextDayAnyway()">Unlock Day ${getNextLockedDay()}</button>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="card">
+            <details>
+              <summary class="muted" style="cursor:pointer;font-weight:600;">Danger Zone · Clean-Slate Day 1 Reset</summary>
+              <div class="space-between" style="margin-top:10px;">
+                <span class="muted">Requires typing <strong>RESET</strong> to confirm</span>
+                <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress…</button>
+              </div>
+            </details>
+          </div>
+        `;
+      }
+
+      return tabBar + panel;
     }
 
     function render() {

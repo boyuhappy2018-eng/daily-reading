@@ -45,6 +45,9 @@ jobs:
           cp -R docs/* "$APP_PATH/Contents/Resources/PWA/"
           codesign --force --deep --sign - "$APP_PATH" || true
 
+          rm -f DailyReading-macOS.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" DailyReading-macOS.zip
+
           rm -rf dmg_staging
           mkdir -p dmg_staging
           cp -R "$APP_PATH" dmg_staging/
@@ -69,6 +72,7 @@ jobs:
                   "publishedAt": os.environ["NOW_ISO"],
                   "notes": os.environ["COMMIT_MSG"].strip(),
                   "dmgFilename": "DailyReading-macOS.dmg",
+                  "macZipFilename": "DailyReading-macOS.zip",
                   "iosIpaFilename": "DailyReading-iOS-Unsigned.ipa"
               }, f, indent=2)
           PYEOF
@@ -116,16 +120,16 @@ jobs:
           cp -R "$IOS_APP" ipa_staging/Payload/
           (cd ipa_staging && zip -r -q ../DailyReading-iOS-Unsigned.ipa Payload)
 
-      - name: Publish Rolling GitHub Release (macOS DMG + Manifest + iOS IPA)
+      - name: Publish Rolling GitHub Release (macOS DMG + ZIP + Manifest + iOS IPA)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest-macos-dmg"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" DailyReading-macOS.dmg update-manifest.json DailyReading-iOS-Unsigned.ipa --clobber
+            gh release upload "$TAG" DailyReading-macOS.dmg DailyReading-macOS.zip update-manifest.json DailyReading-iOS-Unsigned.ipa --clobber
           else
-            gh release create "$TAG" DailyReading-macOS.dmg update-manifest.json DailyReading-iOS-Unsigned.ipa \
+            gh release create "$TAG" DailyReading-macOS.dmg DailyReading-macOS.zip update-manifest.json DailyReading-iOS-Unsigned.ipa \
               --title "Daily Reading for macOS & iOS" \
-              --notes "Automated cloud builds of Daily Reading (macOS .dmg, auto-update manifest, and unsigned iOS .ipa for Sideloadly/AltStore). Drag DailyReading.app to Applications; right-click -> Open on first launch."
+              --notes "Automated cloud builds of Daily Reading (macOS .dmg, auto-update .zip, manifest, and unsigned iOS .ipa for Sideloadly/AltStore). Drag DailyReading.app to Applications; right-click -> Open on first launch. In-app Update & Restart is enabled for future builds."
           fi

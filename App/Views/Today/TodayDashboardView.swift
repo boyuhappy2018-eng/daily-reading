@@ -49,13 +49,20 @@ public struct TodayDashboardView: View {
             .frame(maxWidth: 780, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 18)
+            #if os(macOS)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            #else
             .padding(.vertical, 20)
+            #endif
         }
         .background(palette.canvasBackground.ignoresSafeArea())
+        #if os(iOS)
         .navigationTitle("Daily Reading")
         .navigationDestination(item: $pushedDayNumber) { dayNum in
             ReadingDetailView(dayNumber: dayNum, store: store, allowRightInspector: false)
         }
+        #endif
         .sheet(isPresented: $showingSpecialEditionSheet) {
             SpecialEditionCommissionSheet(store: store) { newDay in
                 if let onSelectReadingDay {
@@ -65,6 +72,7 @@ public struct TodayDashboardView: View {
                 }
             }
         }
+        #if os(iOS)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -83,13 +91,14 @@ public struct TodayDashboardView: View {
                 }
             }
         }
+        #endif
     }
 
     private var streakHeroBanner: some View {
         let stats = store.summaryStats
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("\(store.effectiveDateBJT) · \(store.preferences.timezoneIdentifier)")
+                Text("\(store.effectiveDateBJT) · \(store.preferences.friendlyTimezoneLabel)")
                     .foregroundStyle(palette.secondaryInk)
                 Spacer()
                 Label("\(stats.currentStreakDays)-Day Streak", systemImage: "flame.fill")
@@ -146,6 +155,78 @@ public struct TodayDashboardView: View {
         }
     }
 
+    @ViewBuilder
+    private func unitPillView(for item: ReadingEntryDTO, expandEqually: Bool) -> some View {
+        let unlocked = store.isReadingUnlocked(item)
+        if unlocked {
+            Button {
+                openReading(day: item.dayNumber)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle.dotted")
+                        .font(.caption)
+                        .foregroundStyle(item.completed ? palette.success : palette.accent)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Day \(item.dayNumber)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(palette.primaryInk)
+                            .lineLimit(1)
+                        Text(item.author.components(separatedBy: " ").last ?? item.author)
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryInk)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    if expandEqually {
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.horizontal, expandEqually ? 8 : 12)
+                .padding(.vertical, 8)
+                .frame(maxWidth: expandEqually ? .infinity : nil, alignment: .leading)
+                .background(item.dayNumber == activeReading.dayNumber ? palette.accentSoftFill : palette.elevatedCard)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            item.dayNumber == activeReading.dayNumber ? palette.accent : palette.borderHairline,
+                            lineWidth: 1
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("unit_strip_day_\(item.dayNumber)")
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: "lock.fill")
+                    .font(.caption2)
+                    .foregroundStyle(palette.mutedInk)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Day \(item.dayNumber)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
+                    Text(String(item.dateBJT.suffix(5)))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(palette.mutedInk.opacity(0.85))
+                        .lineLimit(1)
+                }
+                if expandEqually {
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, expandEqually ? 8 : 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: expandEqually ? .infinity : nil, alignment: .leading)
+            .background(palette.subtleSurface.opacity(0.55))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(palette.borderHairline.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            )
+        }
+    }
+
     private var unitStripSelector: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(activeReading.unitTheme.uppercased())
@@ -153,62 +234,28 @@ public struct TodayDashboardView: View {
                 .tracking(1.0)
                 .foregroundStyle(palette.secondaryInk)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(currentUnitReadings) { item in
-                        let unlocked = store.isReadingUnlocked(item)
-                        if unlocked {
-                            Button {
-                                openReading(day: item.dayNumber)
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle.dotted")
-                                        .foregroundStyle(item.completed ? palette.success : palette.accent)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text("Day \(item.dayNumber)")
-                                            .font(.caption.weight(.bold))
-                                            .foregroundStyle(palette.primaryInk)
-                                        Text(item.author.components(separatedBy: " ").last ?? item.author)
-                                            .font(.caption2)
-                                            .foregroundStyle(palette.secondaryInk)
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(item.dayNumber == activeReading.dayNumber ? palette.accentSoftFill : palette.elevatedCard)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(
-                                            item.dayNumber == activeReading.dayNumber ? palette.accent : palette.borderHairline,
-                                            lineWidth: 1
-                                        )
-                                )
+            if currentUnitReadings.count <= 7 {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(currentUnitReadings) { item in
+                            unitPillView(for: item, expandEqually: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(currentUnitReadings) { item in
+                                unitPillView(for: item, expandEqually: false)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("unit_strip_day_\(item.dayNumber)")
-                        } else {
-                            HStack(spacing: 6) {
-                                Image(systemName: "lock.fill")
-                                    .font(.caption2)
-                                    .foregroundStyle(palette.mutedInk)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text("Day \(item.dayNumber)")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(palette.mutedInk)
-                                    Text(String(item.dateBJT.suffix(5)))
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(palette.mutedInk.opacity(0.85))
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(palette.subtleSurface.opacity(0.55))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(palette.borderHairline.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            )
+                        }
+                    }
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(currentUnitReadings) { item in
+                            unitPillView(for: item, expandEqually: false)
                         }
                     }
                 }
@@ -309,9 +356,6 @@ public struct TodayDashboardView: View {
                         .tracking(0.8)
                         .foregroundStyle(owl.state == .celebrate ? palette.success : palette.accent)
                     Spacer()
-                    Text(owl.state.rawValue)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(palette.mutedInk)
                 }
 
                 Text(owl.headline)

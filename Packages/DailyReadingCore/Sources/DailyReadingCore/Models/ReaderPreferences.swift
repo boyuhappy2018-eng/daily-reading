@@ -215,8 +215,42 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var preferredNarrationVoice: String
     public var layoutMode: ReaderLayoutMode
     public var pageTurnStyle: PageTurnStyle
+    public var pageTurnSpeed: Double
     public var pageDensity: PageDensity
     public var bookSpread: BookSpreadPreference
+
+    public var clampedPageTurnSpeed: Double {
+        min(2.0, max(0.5, pageTurnSpeed))
+    }
+
+    public var curlFlippingTimeMs: Int {
+        Int((650.0 / clampedPageTurnSpeed).rounded())
+    }
+
+    public var slideFadeDurationSeconds: Double {
+        max(0.10, min(0.70, 0.28 / clampedPageTurnSpeed))
+    }
+
+    public var pageTurnSpeedLabel: String {
+        switch clampedPageTurnSpeed {
+        case ..<0.8: return "Slow"
+        case ..<1.25: return "Natural"
+        case ..<1.65: return "Brisk"
+        default: return "Snappy"
+        }
+    }
+
+    public var friendlyTimezoneLabel: String {
+        switch timezoneIdentifier {
+        case "Asia/Shanghai": return "Beijing Time"
+        case "Asia/Hong_Kong": return "Hong Kong"
+        case "Europe/London": return "London"
+        case "America/New_York": return "New York"
+        default:
+            let city = timezoneIdentifier.split(separator: "/").last.map(String.init) ?? timezoneIdentifier
+            return city.replacingOccurrences(of: "_", with: " ")
+        }
+    }
 
     public init(
         theme: ReaderTheme = .paper,
@@ -245,6 +279,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         preferredNarrationVoice: String = "Charon",
         layoutMode: ReaderLayoutMode = .webScroll,
         pageTurnStyle: PageTurnStyle = .curl,
+        pageTurnSpeed: Double = 1.0,
         pageDensity: PageDensity = .balanced,
         bookSpread: BookSpreadPreference = .auto
     ) {
@@ -274,6 +309,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.preferredNarrationVoice = preferredNarrationVoice
         self.layoutMode = layoutMode
         self.pageTurnStyle = pageTurnStyle
+        self.pageTurnSpeed = min(2.0, max(0.5, pageTurnSpeed))
         self.pageDensity = pageDensity
         self.bookSpread = bookSpread
     }
@@ -305,6 +341,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case preferredNarrationVoice
         case layoutMode
         case pageTurnStyle
+        case pageTurnSpeed
         case pageDensity
         case bookSpread
     }
@@ -337,6 +374,8 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
         self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll
         self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .curl
+        let decodedSpeed = try c.decodeIfPresent(Double.self, forKey: .pageTurnSpeed) ?? 1.0
+        self.pageTurnSpeed = min(2.0, max(0.5, decodedSpeed))
         self.pageDensity = (try c.decodeIfPresent(String.self, forKey: .pageDensity)).flatMap(PageDensity.init(rawValue:)) ?? .balanced
         self.bookSpread = (try c.decodeIfPresent(String.self, forKey: .bookSpread)).flatMap(BookSpreadPreference.init(rawValue:)) ?? .auto
     }

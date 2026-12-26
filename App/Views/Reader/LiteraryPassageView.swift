@@ -1567,6 +1567,7 @@ public struct MacBookStagePayload: Encodable, Equatable, Sendable {
     public let accentHex: String
 
     public let pageTurnStyle: String
+    public let pageTurnSpeed: Double
     public let initialSpread: Int
 
     public static func fontStack(for family: ReaderFontFamily) -> String {
@@ -1667,6 +1668,7 @@ public struct MacBookStagePayload: Encodable, Equatable, Sendable {
             mutedInkHex: extras.muted,
             accentHex: theme.accentHex,
             pageTurnStyle: effectiveStyle.rawValue,
+            pageTurnSpeed: preferences.clampedPageTurnSpeed,
             initialSpread: initialSpread
         )
     }
@@ -1703,6 +1705,7 @@ public struct MacBookStagePayload: Encodable, Equatable, Sendable {
             && mutedInkHex == other.mutedInkHex
             && accentHex == other.accentHex
             && pageTurnStyle == other.pageTurnStyle
+            && pageTurnSpeed == other.pageTurnSpeed
     }
 
     public func jsonString() -> String? {
@@ -2033,9 +2036,9 @@ public enum MacBookStageHTMLBuilder {
   @keyframes slideNext { from { transform: translateX(34px); opacity: 0.35; } to { transform: translateX(0); opacity: 1; } }
   @keyframes slidePrev { from { transform: translateX(-34px); opacity: 0.35; } to { transform: translateX(0); opacity: 1; } }
   @keyframes fadeInPage { from { opacity: 0.25; } to { opacity: 1; } }
-  .turn-slide-next { animation: slideNext 0.26s ease-out; }
-  .turn-slide-prev { animation: slidePrev 0.26s ease-out; }
-  .turn-fade { animation: fadeInPage 0.24s ease-out; }
+  .turn-slide-next { animation: slideNext var(--turn-dur, 0.26s) ease-out; }
+  .turn-slide-prev { animation: slidePrev var(--turn-dur, 0.26s) ease-out; }
+  .turn-fade { animation: fadeInPage var(--turn-dur, 0.24s) ease-out; }
 
   #bookMeasurer {
     position: fixed;
@@ -2115,6 +2118,8 @@ public enum MacBookStageHTMLBuilder {
     r.setProperty('--passage-font', p.fontStack);
     r.setProperty('--passage-size', p.fontSize + 'px');
     r.setProperty('--passage-lh', String(p.lineHeightMultiplier));
+    const spd = Math.min(2.0, Math.max(0.5, Number(p.pageTurnSpeed) || 1.0));
+    r.setProperty('--turn-dur', (0.28 / spd).toFixed(3) + 's');
     document.body.classList.toggle('dark-theme', Boolean(p.isDark));
   }
 
@@ -2307,6 +2312,8 @@ public enum MacBookStageHTMLBuilder {
       const host = document.getElementById('stFlipHost');
       const nodes = host.querySelectorAll('.st-page');
       if (nodes.length >= 2) {
+        const spd = Math.min(2.0, Math.max(0.5, Number(p.pageTurnSpeed) || 1.0));
+        const flippingTimeMs = Math.round(650 / spd);
         const pf = new window.St.PageFlip(host, {
           width: p.pageW,
           height: p.pageH,
@@ -2315,7 +2322,7 @@ public enum MacBookStageHTMLBuilder {
           startPage: startPage,
           drawShadow: true,
           maxShadowOpacity: 0.48,
-          flippingTime: 650,
+          flippingTime: flippingTimeMs,
           showCover: false,
           showPageCorners: true,
           useMouseEvents: true,
@@ -2346,8 +2353,28 @@ public enum MacBookStageHTMLBuilder {
       }
       container.innerHTML =
         '<div class="fallback-tap-zone left" onclick="window.bookTurnDelta(-1, true)"></div>' +
-        '<div class="book-spread ' + (animCls || '') + '" style="width:' + (p.pageW * p.cols + (p.cols === 2 ? 12 : 0)) + 'px;height:' + p.pageH + 'px;">' + colsHTML + '</div>' +
+        '<div id="nonCurlSpread" class="book-spread ' + (animCls || '') + '" style="width:' + (p.pageW * p.cols + (p.cols === 2 ? 12 : 0)) + 'px;height:' + p.pageH + 'px;">' + colsHTML + '</div>' +
         '<div class="fallback-tap-zone right" onclick="window.bookTurnDelta(1, true)"></div>';
+      const spreadEl = document.getElementById('nonCurlSpread');
+      if (spreadEl) {
+        let dragStartX = null;
+        let dragStartY = null;
+        spreadEl.addEventListener('pointerdown', function(ev) {
+          if (ev.button !== 0) return;
+          dragStartX = ev.clientX;
+          dragStartY = ev.clientY;
+        });
+        spreadEl.addEventListener('pointerup', function(ev) {
+          if (dragStartX === null) return;
+          const dx = ev.clientX - dragStartX;
+          const dy = ev.clientY - dragStartY;
+          dragStartX = null;
+          dragStartY = null;
+          if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            window.bookTurnDelta(dx < 0 ? 1 : -1, true);
+          }
+        });
+      }
     }
     updateNavButtons();
   }
@@ -2417,12 +2444,15 @@ public enum MacBookStageHTMLBuilder {
     if (activePF && typeof activePF.getState === 'function') {
       try { flipState = activePF.getState(); } catch (_) {}
     }
+    const spd = Math.min(2.0, Math.max(0.5, Number(currentPayload && currentPayload.pageTurnSpeed) || 1.0));
     return {
       hasStPageFlip: Boolean(activePF),
       currentSpread: currentSpread,
       totalPages: renderedPages.length,
       spreadCount: spreadCount,
       flipState: flipState,
+      pageTurnSpeed: spd,
+      flippingTime: Math.round(650 / spd),
       minFillRatio: Number(minFillRatio.toFixed(3))
     };
   };
@@ -2700,7 +2730,7 @@ public struct BookPagedReaderView: View {
             spreadIndex = clamped
         } else {
             DispatchQueue.main.async {
-                withAnimation(.easeInOut(duration: 0.28)) {
+                withAnimation(.easeInOut(duration: store.preferences.slideFadeDurationSeconds)) {
                     spreadIndex = clamped
                 }
             }
@@ -3086,6 +3116,25 @@ public struct BookPagedReaderView: View {
                                 HStack {
                                     Text(st.rawValue)
                                     if store.preferences.pageTurnStyle == st { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    }
+                    Section("Flip Speed") {
+                        ForEach([
+                            (0.6, "Slow (0.6×)"),
+                            (1.0, "Natural (1.0×)"),
+                            (1.4, "Brisk (1.4×)"),
+                            (1.8, "Snappy (1.8×)")
+                        ], id: \.0) { speed, label in
+                            Button {
+                                store.preferences.pageTurnSpeed = speed
+                            } label: {
+                                HStack {
+                                    Text(label)
+                                    if abs(store.preferences.clampedPageTurnSpeed - speed) < 0.12 {
+                                        Image(systemName: "checkmark")
+                                    }
                                 }
                             }
                         }

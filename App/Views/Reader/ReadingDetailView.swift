@@ -16,7 +16,8 @@ public struct ReadingDetailView: View {
     public var allowRightInspector: Bool
     @Binding public var isFocusMode: Bool
 
-    @State private var showInspector: Bool = true
+    @State private var internalShowInspector: Bool = true
+    public var externalShowInspector: Binding<Bool>? = nil
     @State private var inspectorTab: InspectorStudyTab = .quiz
     @State private var showFocusAI: Bool = false
     @State private var showStudySheet: Bool = false
@@ -28,16 +29,29 @@ public struct ReadingDetailView: View {
     @AppStorage("DailyReading.rightInspectorWidth.v1") private var storedInspectorWidth: Double = 390
     @AppStorage("DailyReading.focusAIWidth.v1") private var storedFocusAIWidth: Double = 420
 
+    private var showInspector: Bool {
+        get { externalShowInspector?.wrappedValue ?? internalShowInspector }
+        nonmutating set {
+            if let ext = externalShowInspector {
+                ext.wrappedValue = newValue
+            } else {
+                internalShowInspector = newValue
+            }
+        }
+    }
+
     public init(
         dayNumber: Int,
         store: CurriculumStore,
         allowRightInspector: Bool = false,
-        isFocusMode: Binding<Bool> = .constant(false)
+        isFocusMode: Binding<Bool> = .constant(false),
+        showInspector: Binding<Bool>? = nil
     ) {
         self.dayNumber = dayNumber
         self.store = store
         self.allowRightInspector = allowRightInspector
         self._isFocusMode = isFocusMode
+        self.externalShowInspector = showInspector
     }
 
     private var palette: ThemePalette {
@@ -186,13 +200,10 @@ public struct ReadingDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS)
         .navigationTitle(isFocusMode ? "" : "\(entry.studyLabel) · \(entry.author)")
         .inlineNavigationBarIfIOS()
-        #if os(macOS)
-        .toolbar(isFocusMode ? .hidden : .visible, for: .windowToolbar)
-        #else
         .toolbar(isFocusMode ? .hidden : .visible, for: .navigationBar)
-        #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -236,6 +247,7 @@ public struct ReadingDetailView: View {
                 }
             }
         }
+        #endif
 
         if allowRightInspector {
             HStack(spacing: 0) {
