@@ -249,9 +249,18 @@ public final class PassageNarrationService: NSObject {
         activeDayNumber == day && (isLoadingAudio || isPlaying || isPaused)
     }
 
+    public var seekGeneration: Int = 0
+
     public var progressFraction: Double {
         guard duration > 0.1 else { return 0 }
         return min(1.0, max(0.0, currentTime / duration))
+    }
+
+    public var spokenProgressFraction: Double {
+        if usingFallbackSpeech && !fallbackFullScript.isEmpty {
+            return min(1.0, max(0.0, Double(fallbackSpokenCharOffset) / Double(fallbackFullScript.count)))
+        }
+        return progressFraction
     }
 
     public var formattedElapsed: String {
@@ -483,6 +492,7 @@ public final class PassageNarrationService: NSObject {
                 player.play()
             }
         }
+        seekGeneration &+= 1
         persistCurrentPosition(force: true)
         updateNowPlayingInfo()
     }

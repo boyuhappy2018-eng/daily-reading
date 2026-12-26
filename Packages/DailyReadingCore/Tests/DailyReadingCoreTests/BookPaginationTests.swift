@@ -100,9 +100,29 @@ struct BookPaginationTests {
         let json = #"{"theme":"Paper","fontFamily":"FutureFont","layoutMode":"ScrollV9","pageTurnStyle":"Spin","pageDensity":"Dense","bookSpread":"Triple","fontSizePoints":18}"#.data(using: .utf8)!
         let p = try JSONDecoder().decode(ReaderPreferences.self, from: json)
         #expect(p.layoutMode == .webScroll)
-        #expect(p.pageTurnStyle == .slide)
+        #expect(p.pageTurnStyle == .curl)
         #expect(p.pageDensity == .balanced)
         #expect(p.bookSpread == .auto)
         #expect(p.fontFamily == .georgia)
+    }
+
+    @Test func audioSyncPageIndexTracksSpokenProgressMonotonically() throws {
+        let day4 = try #require(readings().first { $0.dayNumber == 4 })
+        let m = BookPageMetrics(pageWidth: 420, pageHeight: 620, fontSize: 18, density: .balanced)
+        let pages = BookPaginationEngine.paginate(entry: day4, metrics: m, firstPageHeaderLines: 4)
+        #expect(pages.count >= 3)
+        #expect(pages[0].spokenCharStart == 0)
+        #expect((pages.last?.spokenCharEnd ?? 0) > 1000)
+
+        var prev = 0
+        for step in 0...20 {
+            let frac = Double(step) / 20.0
+            let idx = BookPaginationEngine.pageIndex(forSpokenFraction: frac, pages: pages)
+            #expect(idx >= prev)
+            #expect(idx < pages.count)
+            prev = idx
+        }
+        #expect(BookPaginationEngine.pageIndex(forSpokenFraction: 0.0, pages: pages) == 0)
+        #expect(BookPaginationEngine.pageIndex(forSpokenFraction: 1.0, pages: pages) == pages.count - 1)
     }
 }

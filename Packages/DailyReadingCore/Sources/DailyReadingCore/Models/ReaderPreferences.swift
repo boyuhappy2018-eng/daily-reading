@@ -244,7 +244,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         manuallyUnlockedDays: [Int] = [],
         preferredNarrationVoice: String = "Charon",
         layoutMode: ReaderLayoutMode = .webScroll,
-        pageTurnStyle: PageTurnStyle = .slide,
+        pageTurnStyle: PageTurnStyle = .curl,
         pageDensity: PageDensity = .balanced,
         bookSpread: BookSpreadPreference = .auto
     ) {
@@ -336,7 +336,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
         self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll
-        self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .slide
+        self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .curl
         self.pageDensity = (try c.decodeIfPresent(String.self, forKey: .pageDensity)).flatMap(PageDensity.init(rawValue:)) ?? .balanced
         self.bookSpread = (try c.decodeIfPresent(String.self, forKey: .bookSpread)).flatMap(BookSpreadPreference.init(rawValue:)) ?? .auto
     }

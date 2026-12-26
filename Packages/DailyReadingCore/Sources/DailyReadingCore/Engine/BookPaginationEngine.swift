@@ -16,18 +16,18 @@ public struct BookPageMetrics: Hashable, Sendable {
     }
 
     public var textWidth: Double { pageWidth * (1 - 2 * density.marginFraction) }
-    public var textHeight: Double { max(120, pageHeight * (1 - 2 * density.marginFraction) - 22) }
+    public var textHeight: Double { max(120, pageHeight * (1 - 2 * density.marginFraction) - 18) }
     public var lineHeight: Double { fontSize * density.lineHeightMultiplier }
 
-    /// Conservative average glyph width so estimated pages never overflow.
+    /// Calibrated proportional glyph width for Latin book typography (Georgia, Charter, Avenir Next, Optima).
     public var charsPerLine: Int {
-        let em = isSans ? 0.61 : 0.59
-        return max(12, Int(textWidth / (fontSize * em)) - 2)
+        let em = isSans ? 0.49 : 0.46
+        return max(14, Int(textWidth / (fontSize * em)))
     }
 
-    /// Lines per page, keeping safety buffer for real proportional metrics.
+    /// Lines per page calibrated to fill ~92-96% of the printable text frame like a printed hardcover book.
     public var linesPerPage: Int {
-        max(4, Int((textHeight * 0.92) / lineHeight) - 1)
+        max(4, Int((textHeight * 0.96) / lineHeight))
     }
 }
 
@@ -49,12 +49,41 @@ public struct BookPageItem: Hashable, Sendable, Identifiable {
     public let verseLineNumber: Int?
     /// Estimated number of text lines this item occupies.
     public let lineCount: Int
+
+    public init(
+        id: String,
+        kind: BookPageItemKind,
+        text: String,
+        blockIndex: Int,
+        isContinuation: Bool,
+        indentPoints: Double,
+        verseLineNumber: Int?,
+        lineCount: Int
+    ) {
+        self.id = id
+        self.kind = kind
+        self.text = text
+        self.blockIndex = blockIndex
+        self.isContinuation = isContinuation
+        self.indentPoints = indentPoints
+        self.verseLineNumber = verseLineNumber
+        self.lineCount = lineCount
+    }
 }
 
 public struct BookPage: Hashable, Sendable, Identifiable {
     public let index: Int
     public let items: [BookPageItem]
+    public let spokenCharStart: Int
+    public let spokenCharEnd: Int
     public var id: Int { index }
+
+    public init(index: Int, items: [BookPageItem], spokenCharStart: Int = 0, spokenCharEnd: Int = 0) {
+        self.index = index
+        self.items = items
+        self.spokenCharStart = spokenCharStart
+        self.spokenCharEnd = spokenCharEnd
+    }
 }
 
 public enum BookPaginationEngine {
@@ -206,6 +235,48 @@ public enum BookPaginationEngine {
             current.append(item); used += item.lineCount; qi += 1
         }
         flush()
-        return pages.enumerated().map { BookPage(index: $0.offset, items: $0.element) }
+        return attachSpokenRanges(to: pages, entry: entry)
+    }
+
+    /// Computes exact spoken character ranges per page matching `PassageNarrationService.buildRecitationScript`,
+    /// so Book Mode can turn pages automatically in lockstep with audio playback.
+    public static func attachSpokenRanges(to rawPages: [[BookPageItem]], entry: ReadingEntryDTO) -> [BookPage] {
+        let introLen = entry.workTitle.count + entry.author.count + 7
+        var cursor = 0
+        var result: [BookPage] = []
+        result.reserveCapacity(rawPages.count)
+        for (idx, items) in rawPages.enumerated() {
+            let start = cursor
+            if idx == 0 {
+                cursor += introLen
+            }
+            for item in items {
+                switch item.kind {
+                case .speaker, .prose, .verse:
+                    cursor += max(1, item.text.count) + 2
+                case .gap:
+                    cursor += 1
+                }
+            }
+            let end = max(start + 1, cursor)
+            result.append(BookPage(index: idx, items: items, spokenCharStart: start, spokenCharEnd: end))
+        }
+        return result
+    }
+
+    /// Resolves which page index is currently being spoken for a playback progress fraction in `0...1`.
+    public static func pageIndex(
+        forSpokenFraction fraction: Double,
+        pages: [BookPage],
+        lookahead: Double = 0.012
+    ) -> Int {
+        guard !pages.isEmpty else { return 0 }
+        let total = max(1, pages.last?.spokenCharEnd ?? 1)
+        let effective = min(1.0, max(0.0, fraction + (fraction > 0.01 && fraction < 0.99 ? lookahead : 0)))
+        let targetChar = Int((effective * Double(total)).rounded())
+        for page in pages where targetChar < page.spokenCharEnd {
+            return page.index
+        }
+        return pages.count - 1
     }
 }

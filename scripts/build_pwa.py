@@ -64,6 +64,9 @@ def copy_icons() -> None:
     shutil.copyfile(src_512, OUT / "icon-512.png")
     shutil.copyfile(src_256, OUT / "icon-192.png")
     shutil.copyfile(src_256, OUT / "apple-touch-icon.png")
+    vendor_flip = ROOT / "scripts" / "vendor" / "page-flip.browser.js"
+    if vendor_flip.exists():
+        shutil.copyfile(vendor_flip, OUT / "page-flip.browser.js")
 
 
 def write_manifest() -> None:
@@ -87,11 +90,12 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v7';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v8';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './page-flip.browser.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'
@@ -174,6 +178,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Daily Reading">
   <meta name="theme-color" content="#7C2D26">
+  <script src="./page-flip.browser.js"></script>
   <style>
     :root {
       --bg: #FAF8F3;
@@ -571,15 +576,45 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       border: 1px solid var(--border);
       overflow: hidden;
       flex-shrink: 0;
+      box-sizing: border-box;
     }
+    .book-page.book-verso::after {
+      content: "";
+      position: absolute; top: 0; bottom: 0; right: 0; width: 22px;
+      background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,0.11));
+      pointer-events: none;
+    }
+    .book-page.book-recto::before {
+      content: "";
+      position: absolute; top: 0; bottom: 0; left: 0; width: 22px;
+      background: linear-gradient(90deg, rgba(0,0,0,0.11), rgba(0,0,0,0));
+      pointer-events: none;
+      z-index: 2;
+    }
+    .book-running-head {
+      position: absolute; top: 10px; left: 0; right: 0;
+      text-align: center; font-family: var(--sans);
+      font-size: 0.62rem; font-weight: 500;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--muted); opacity: 0.78;
+      pointer-events: none; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+      padding: 0 22px;
+    }
+    .book-st-host {
+      margin: 0 auto;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.16);
+      position: relative;
+    }
+    .book-st-host .stf__wrapper { margin: 0 auto; }
     .book-spine {
       width: 12px;
       flex-shrink: 0;
-      background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.14) 50%, rgba(0,0,0,0) 100%);
+      background: linear-gradient(90deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.24) 50%, rgba(0,0,0,0.06) 100%);
       pointer-events: none;
     }
     [data-theme="dark"] .book-spine {
-      background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0) 100%);
+      background: linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.48) 50%, rgba(0,0,0,0.08) 100%);
     }
     .book-page-content {
       font-family: var(--passage-font);
@@ -592,10 +627,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       overflow: hidden;
       word-break: break-word;
     }
-    .book-page-content .passage-block { margin-bottom: 12px; }
-    .book-page-content .passage-block:last-child { margin-bottom: 0; }
-    .book-page-content .passage-block.prose-block { text-indent: 1.3em; }
+    .book-page-content .passage-block { margin-bottom: 0; }
+    .book-page-content .passage-block.prose-block {
+      text-indent: 1.35em;
+      margin-bottom: 0.26em;
+      text-align: justify;
+      hyphens: auto;
+      -webkit-hyphens: auto;
+    }
     .book-page-content .passage-block.prose-block.is-continuation { text-indent: 0; }
+    .book-page-content .passage-block.verse-block { margin-bottom: 2px; }
+    .book-page-content .passage-block:last-child { margin-bottom: 0; }
+    .book-page-content .book-stanza-gap { height: 0.78em; }
     .book-page-header h2 {
       font-family: var(--serif);
       font-size: 1.25em;
@@ -618,9 +661,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       padding-left: 8px;
       margin: 6px 0 8px;
     }
-    .book-page-header hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0 12px; }
+    .book-page-header hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0 10px; }
     .book-page-num {
-      position: absolute; bottom: 7px; left: 0; right: 0;
+      position: absolute; bottom: 8px; left: 0; right: 0;
       text-align: center; font-family: var(--sans);
       font-size: 0.72rem; color: var(--muted);
       font-variant-numeric: tabular-nums;
@@ -995,7 +1038,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           minimalistMode: false,
           showLineNumbersForVerse: true,
           layoutMode: 'Web Scroll',
-          pageTurnStyle: 'Slide',
+          pageTurnStyle: 'Page Curl',
           pageDensity: 'Balanced',
           bookSpread: 'Auto',
           preferredNarrationVoice: 'Charon',
@@ -1596,12 +1639,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const maxShell = cols === 2 ? 1200 : 720;
       const availW = Math.max(260, Math.min(window.innerWidth, maxShell) - shellPad);
       const spineW = cols === 2 ? 12 : 0;
-      const pageW = Math.floor(Math.min((availW - spineW) / cols, cols === 2 ? 560 : 660));
-      const reservedY = state.focusMode ? 112 : (state.showAaDrawer ? 390 : 210);
+      const reservedY = state.focusMode ? 108 : (state.showAaDrawer ? 390 : 206);
       const pageH = Math.max(320, Math.min(780, window.innerHeight - reservedY));
-      const padX = Math.round(pageW * dens.marginFrac);
-      const padY = Math.round(pageH * dens.marginFrac);
-      const bottomNumPad = Math.max(28, padY);
+      const idealMaxW = cols === 2
+        ? Math.min(520, Math.max(320, Math.round(pageH * 0.72)))
+        : Math.min(620, Math.max(320, Math.round(pageH * 0.76)));
+      const pageW = Math.floor(Math.min((availW - spineW) / cols, idealMaxW));
+      const padX = Math.max(16, Math.round(pageW * dens.marginFrac));
+      const padY = Math.max(24, Math.round(pageH * dens.marginFrac * 0.88));
+      const bottomNumPad = Math.max(32, Math.round(pageH * dens.marginFrac * 1.06));
       const innerW = Math.max(140, pageW - 2 - padX * 2);
       const innerH = Math.max(140, pageH - 2 - padY - bottomNumPad);
       return { cols, pageW, pageH, padX, padY, bottomNumPad, innerW, innerH, dens };
@@ -1636,9 +1682,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const fits = (html) => measureHTML(html) <= maxTotalH;
 
       const pages = [];
+      const spokenRanges = [];
+      const pageHeights = [];
+      const introLen = (entry.workTitle || '').length + (entry.author || '').length + 7;
+      let spokenCursor = 0;
+      let pageStartChar = 0;
+      let pageCharCount = introLen;
       let curHTML = makeBookHeaderHTML(entry);
+
+      const measureNaturalHeight = (html) => {
+        measurer.style.height = 'auto';
+        measurer.innerHTML = html;
+        const h = measurer.scrollHeight - geom.padY - geom.bottomNumPad;
+        measurer.style.height = `${geom.pageH - 2}px`;
+        return Math.max(0, h);
+      };
+
       const flush = (force) => {
-        if (force || curHTML.trim()) pages.push(curHTML);
+        if (force || curHTML.trim()) {
+          pages.push(curHTML);
+          pageHeights.push(measureNaturalHeight(curHTML));
+          const endChar = Math.max(pageStartChar + 1, spokenCursor + pageCharCount);
+          spokenRanges.push({ start: pageStartChar, end: endChar });
+          spokenCursor = endChar;
+          pageStartChar = spokenCursor;
+          pageCharCount = 0;
+        }
         curHTML = '';
       };
 
@@ -1661,6 +1730,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const indentPx = (b.indentLevel || 0) * 18;
         const lines = b.lines || [];
 
+        if (bIdx > 0 && curHTML.trim()) {
+          const prevVerse = blocks[bIdx - 1].type !== 'prose_paragraph';
+          if (isVerse || prevVerse || b.speaker) {
+            const gapHTML = '<div class="book-stanza-gap"></div>';
+            if (fits(curHTML + gapHTML)) curHTML += gapHTML;
+            else flush(false);
+          }
+        }
+
         if (isVerse) {
           for (let lIdx = 0; lIdx < lines.length; lIdx++) {
             const rawLine = lines[lIdx];
@@ -1668,17 +1746,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const vNum = (showLineNums && (runningVerse === 1 || runningVerse % 5 === 0)) ? runningVerse : '';
             const speakerHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
             const candidate = buildItemChunkHTML(true, speakerHere, rawLine, indentPx, false, vNum);
+            const charWeight = rawLine.length + (speakerHere ? speakerHere.length + 2 : 0) + 2;
             if (fits(curHTML + candidate)) {
               curHTML += candidate;
+              pageCharCount += charWeight;
               continue;
             }
-            // Start a fresh page if something is already on this one
             if (curHTML.trim() && fits(candidate)) {
               flush(false);
               curHTML += candidate;
+              pageCharCount += charWeight;
               continue;
             }
-            // Single oversized dialogue/verse line: binary-search by words
             const words = rawLine.split(/\s+/).filter(Boolean);
             let pos = 0;
             let firstChunk = true;
@@ -1699,6 +1778,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               const take = Math.max(1, best);
               const chunkText = words.slice(pos, pos + take).join(' ');
               curHTML += buildItemChunkHTML(true, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, firstChunk ? vNum : '');
+              pageCharCount += chunkText.length + (firstChunk && speakerHere ? speakerHere.length + 2 : 0) + 2;
               pos += take;
               firstChunk = false;
               if (pos < words.length) flush(false);
@@ -1709,8 +1789,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             const rawPara = lines[lIdx];
             const speakerHere = (lIdx === 0 && b.speaker) ? b.speaker : null;
             const fullHTML = buildItemChunkHTML(false, speakerHere, rawPara, indentPx, false, '');
+            const fullWeight = rawPara.length + (speakerHere ? speakerHere.length + 2 : 0) + 2;
             if (fits(curHTML + fullHTML)) {
               curHTML += fullHTML;
+              pageCharCount += fullWeight;
               continue;
             }
             const words = rawPara.split(/\s+/).filter(Boolean);
@@ -1730,7 +1812,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 }
               }
               if (best === 0 && curHTML.trim()) { flush(false); continue; }
-              // Avoid a single-word orphan at the end of a page if plenty of room remains next page
               let take = Math.max(1, best);
               if (take < 4 && curHTML.trim() && (words.length - pos) > 6) {
                 flush(false);
@@ -1738,6 +1819,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               }
               const chunkText = words.slice(pos, pos + take).join(' ');
               curHTML += buildItemChunkHTML(false, firstChunk ? speakerHere : null, chunkText, indentPx, !firstChunk, '');
+              pageCharCount += chunkText.length + (firstChunk && speakerHere ? speakerHere.length + 2 : 0) + 2;
               pos += take;
               firstChunk = false;
               if (pos < words.length) flush(false);
@@ -1747,7 +1829,22 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
       flush(false);
       measurer.remove();
+      state.bookPageSpokenRanges = spokenRanges.length ? spokenRanges : [{ start: 0, end: Math.max(1, introLen) }];
+      state.bookPageHeights = pageHeights.length ? pageHeights : [0];
       return pages.length ? pages : [makeBookHeaderHTML(entry)];
+    }
+
+    function pageIndexForSpokenFraction(frac) {
+      const ranges = state.bookPageSpokenRanges || [];
+      if (!ranges.length) return 0;
+      const total = Math.max(1, ranges[ranges.length - 1].end || 1);
+      const lookahead = (frac > 0.01 && frac < 0.99) ? 0.012 : 0;
+      const effective = Math.min(1, Math.max(0, frac + lookahead));
+      const targetChar = Math.round(effective * total);
+      for (let i = 0; i < ranges.length; i++) {
+        if (targetChar < ranges[i].end) return i;
+      }
+      return ranges.length - 1;
     }
 
     // --- Completion-Gated & Spoiler-Free Cadence (with Manual Override) ---
@@ -1910,7 +2007,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     function askSelection(day) {
       const selection=window.getSelection();
       const quote=selection.toString().trim();
-      const passageRoot = document.querySelector('.passage-body') || document.querySelector('.book-spread');
+      const passageRoot = document.querySelector('.passage-body') || document.querySelector('.book-st-host') || document.querySelector('.book-spread') || document.querySelector('.book-page');
       if(!quote || !passageRoot?.contains(selection.anchorNode)) {
         showToast('Select words in the passage first.'); return;
       }
@@ -2551,6 +2648,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         recomputeFallbackMetrics();
         updateAudioPlayerDOM();
         persistCurrentAudioPosition(false);
+        syncBookPageToAudio(false);
       };
       u.onend = () => {
         // Ignore synthetic cancel events during seek/pause/rate change
@@ -2617,6 +2715,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (Number.isFinite(audio.duration) && audio.duration > 0) state.audioDuration = audio.duration;
         updateAudioPlayerDOM();
         persistCurrentAudioPosition(false);
+        syncBookPageToAudio(false);
       };
       audio.onended = () => {
         if (state.audioEl !== audio) return;
@@ -2664,6 +2763,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           await audio.play();
           updateMediaSession(entry);
           render();
+          syncBookPageToAudio(false);
           return;
         } catch (err) {
           if (state.audioLoadingToken !== token) return;
@@ -2715,6 +2815,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
       updateMediaSession(entry);
       render();
+      syncBookPageToAudio(false);
     }
 
     function previewScrub(val) {
@@ -2748,6 +2849,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       updateAudioPlayerDOM();
       const entry = state.envelope?.readings?.find((r) => r.dayNumber === state.audioDay);
       updateMediaSession(entry);
+      syncBookPageToAudio(true);
     }
 
     function skipNarration(delta) {
@@ -2895,6 +2997,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       state.readerSubTab = 'passage';
       state.bookSpreadIndex = 0;
       state.bookTurnDir = '';
+      state.bookAutoFollowPausedByUser = false;
       render();
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -2907,7 +3010,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
     function setPref(key, value) {
       state.envelope.preferences[key] = value;
-      if (key === 'layoutMode' || key === 'pageDensity' || key === 'bookSpread' || key === 'fontFamily' || key === 'fontSizePoints') {
+      if (key === 'layoutMode' || key === 'pageDensity' || key === 'bookSpread' || key === 'fontFamily' || key === 'fontSizePoints' || key === 'pageTurnStyle') {
         state.bookTurnDir = '';
       }
       applyThemeAndScale();
@@ -2919,6 +3022,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       state.envelope.preferences.layoutMode = next;
       state.bookSpreadIndex = 0;
       state.bookTurnDir = '';
+      state.bookAutoFollowPausedByUser = false;
       applyThemeAndScale();
       persistLocal(true);
       render();
@@ -2933,19 +3037,166 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       state.showAaDrawer = !state.showAaDrawer;
       render();
     }
-    function turnBookSpread(delta) {
-      const next = Math.max(0, Math.min(state.bookLastSpreadCount - 1, state.bookSpreadIndex + delta));
+    function destroyBookFlip() {
+      const pf = state.pageFlipInstance;
+      state.pageFlipInstance = null;
+      state.bookFlipPendingMount = null;
+      if (pf) {
+        try { if (pf.render && typeof pf.render.finishAnimation === 'function') pf.render.finishAnimation(); } catch (_) {}
+        try { pf.destroy(); } catch (_) {}
+      }
+    }
+    function updateBookHeaderAndFooterDOM() {
+      const cols = state.bookLastCols || 1;
+      const totalPages = state.bookLastPageCount || 1;
+      const spreadCount = state.bookLastSpreadCount || 1;
+      const idx = Math.max(0, Math.min(spreadCount - 1, state.bookSpreadIndex));
+      const first = idx * cols + 1;
+      const last = Math.min(first + cols - 1, totalPages);
+      const label = (cols === 2 && last > first) ? `Pages ${first}–${last} of ${totalPages}` : `Page ${first} of ${totalPages}`;
+      const ind = document.getElementById('bookPageIndicator');
+      if (ind) ind.textContent = label;
+      const scrub = document.getElementById('bookScrubber');
+      if (scrub) scrub.value = String(idx);
+      const prevBtn = document.getElementById('bookPrevBtn');
+      if (prevBtn) prevBtn.disabled = idx === 0;
+      const isLast = idx >= spreadCount - 1;
+      const nextBtn = document.getElementById('bookNextBtn');
+      const finBtn = document.getElementById('bookFinishBtn');
+      if (nextBtn) nextBtn.classList.toggle('hidden', isLast);
+      if (finBtn) finBtn.classList.toggle('hidden', !isLast);
+
+      const syncBtn = document.getElementById('bookAudioSyncBtn');
+      if (syncBtn) {
+        const showSync = isAudioActive(state.selectedDay) && spreadCount > 1;
+        syncBtn.classList.toggle('hidden', !showSync);
+        if (showSync) {
+          if (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio) {
+            syncBtn.textContent = '↻ Sync Page';
+            syncBtn.className = 'btn small primary';
+          } else if (state.bookAutoFollowAudio) {
+            syncBtn.textContent = '📖 Auto-Flip On';
+            syncBtn.className = 'btn small';
+          } else {
+            syncBtn.textContent = '📖 Auto-Flip Off';
+            syncBtn.className = 'btn small';
+          }
+        }
+      }
+    }
+    function mountStPageFlipIfNeeded() {
+      const cfg = state.bookFlipPendingMount;
+      state.bookFlipPendingMount = null;
+      if (!cfg) return;
+      const host = document.getElementById('stFlipHost');
+      if (!host || !window.St || !window.St.PageFlip) return;
+      const pageNodes = host.querySelectorAll('.st-page');
+      if (pageNodes.length < 2) return;
+      try {
+        const pf = new window.St.PageFlip(host, {
+          width: cfg.pageW,
+          height: cfg.pageH,
+          size: 'fixed',
+          usePortrait: cfg.cols === 1,
+          startPage: cfg.startPage,
+          drawShadow: true,
+          maxShadowOpacity: 0.48,
+          flippingTime: 650,
+          showCover: false,
+          mobileScrollSupport: true,
+          useMouseEvents: true,
+          swipeDistance: 26,
+          clickEventForward: true
+        });
+        pf.loadFromHTML(pageNodes);
+        try {
+          if (pf.ui && typeof pf.ui.update === 'function') pf.ui.update();
+          if (pf.render && typeof pf.render.render === 'function') pf.render.render(0);
+        } catch (_) {}
+        pf.on('flip', (e) => {
+          if (state.pageFlipInstance !== pf || state.bookFlipInCall) return;
+          const newSpread = Math.max(0, Math.min(state.bookLastSpreadCount - 1, Math.floor((Number(e?.data) || 0) / Math.max(1, cfg.cols))));
+          const wasProgrammatic = state.bookFlipProgrammatic;
+          state.bookFlipProgrammatic = false;
+          if (!wasProgrammatic && isAudioActive(state.selectedDay) && state.isSpeaking && newSpread !== state.bookSpreadIndex) {
+            state.bookAutoFollowPausedByUser = true;
+          }
+          state.bookSpreadIndex = newSpread;
+          updateBookHeaderAndFooterDOM();
+        });
+        state.pageFlipInstance = pf;
+      } catch (_) {
+        state.pageFlipInstance = null;
+      }
+    }
+    function goToBookSpread(targetIndex, isManual = true) {
+      const next = Math.max(0, Math.min(state.bookLastSpreadCount - 1, Number(targetIndex) || 0));
       if (next === state.bookSpreadIndex) return;
+      const delta = next - state.bookSpreadIndex;
+      if (isManual && isAudioActive(state.selectedDay) && state.isSpeaking) {
+        state.bookAutoFollowPausedByUser = true;
+      }
       state.bookTurnDir = delta > 0 ? 'next' : 'prev';
       state.bookSpreadIndex = next;
+      if (state.pageFlipInstance) {
+        state.bookFlipProgrammatic = true;
+        state.bookFlipInCall = true;
+        try {
+          const targetPage = next * Math.max(1, state.bookLastCols);
+          if (delta === 1) state.pageFlipInstance.flipNext('bottom');
+          else if (delta === -1) state.pageFlipInstance.flipPrev('bottom');
+          else state.pageFlipInstance.flip(targetPage, 'bottom');
+        } catch (_) {
+          try { state.pageFlipInstance.turnToPage(next * Math.max(1, state.bookLastCols)); } catch (__) {}
+        } finally {
+          state.bookFlipInCall = false;
+        }
+        updateBookHeaderAndFooterDOM();
+        return;
+      }
       render();
     }
-    function setBookSpread(index) {
-      const next = Math.max(0, Math.min(state.bookLastSpreadCount - 1, Number(index) || 0));
-      if (next === state.bookSpreadIndex) return;
-      state.bookTurnDir = next > state.bookSpreadIndex ? 'next' : 'prev';
-      state.bookSpreadIndex = next;
-      render();
+    function turnBookSpread(delta, isManual = true) {
+      goToBookSpread(state.bookSpreadIndex + delta, isManual);
+    }
+    function setBookSpread(index, isManual = true) {
+      goToBookSpread(index, isManual);
+    }
+    function toggleBookAutoFollow() {
+      if (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio) {
+        state.bookAutoFollowPausedByUser = false;
+        syncBookPageToAudio(true);
+        updateBookHeaderAndFooterDOM();
+        return;
+      }
+      state.bookAutoFollowAudio = !state.bookAutoFollowAudio;
+      state.bookAutoFollowPausedByUser = false;
+      if (state.bookAutoFollowAudio) syncBookPageToAudio(true);
+      updateBookHeaderAndFooterDOM();
+    }
+    function syncBookPageToAudio(forceResync = false) {
+      const prefs = state.envelope?.preferences || {};
+      const inBook = state.tab === 'reader' && (state.readerSubTab === 'passage' || state.focusMode) && prefs.layoutMode === 'Book Pages';
+      if (!inBook) return;
+      if (state.audioDay !== state.selectedDay) return;
+      if (!state.isSpeaking && !forceResync) return;
+      if (!state.bookAutoFollowAudio) return;
+      if (!forceResync && state.bookAutoFollowPausedByUser) return;
+      if (forceResync) state.bookAutoFollowPausedByUser = false;
+
+      let frac = 0;
+      if (state.audioUsingFallback && state.audioFallbackScript) {
+        frac = Math.min(1, Math.max(0, (state.audioFallbackCharOffset || 0) / Math.max(1, state.audioFallbackScript.length)));
+      } else if (state.audioDuration > 0.1) {
+        frac = Math.min(1, Math.max(0, (state.audioCurrentTime || 0) / state.audioDuration));
+      }
+      const spokenPage = pageIndexForSpokenFraction(frac);
+      const targetSpread = Math.max(0, Math.min(state.bookLastSpreadCount - 1, Math.floor(spokenPage / Math.max(1, state.bookLastCols))));
+      if (targetSpread !== state.bookSpreadIndex) {
+        goToBookSpread(targetSpread, false);
+      } else {
+        updateBookHeaderAndFooterDOM();
+      }
     }
     function fontOptionsHTML(selectedName) {
       return FONT_GROUPS.map(g =>
@@ -2958,7 +3209,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const p = state.envelope.preferences || {};
       const layout = p.layoutMode || 'Web Scroll';
       const dens = p.pageDensity || 'Balanced';
-      const turn = p.pageTurnStyle || 'Slide';
+      const turn = p.pageTurnStyle || 'Page Curl';
       const spread = p.bookSpread || 'Auto';
       return `
         <div class="aa-drawer" id="aaDrawer">
@@ -3267,26 +3518,73 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           const first = idx * geom.cols + 1;
           const last = Math.min(first + geom.cols - 1, pages.length);
           const pageLabel = (geom.cols === 2 && last > first) ? `Pages ${first}–${last} of ${pages.length}` : `Page ${first} of ${pages.length}`;
-          const turnStyle = prefs.pageTurnStyle || 'Slide';
-          let turnCls = '';
-          if (state.bookTurnDir) {
-            if (turnStyle === 'Slide') turnCls = state.bookTurnDir === 'next' ? 'turn-slide-next' : 'turn-slide-prev';
-            else if (turnStyle === 'Page Curl') turnCls = state.bookTurnDir === 'next' ? 'turn-curl-next' : 'turn-curl-prev';
-            else if (turnStyle === 'Fade') turnCls = 'turn-fade';
-          }
-          const pageColsHTML = Array.from({ length: geom.cols }, (_, c) => {
-            const pIdx = idx * geom.cols + c;
-            const pHTML = pIdx < pages.length ? pages[pIdx] : '';
-            const padStyle = `padding:${geom.padY}px ${geom.padX}px ${geom.bottomNumPad}px;`;
+          const turnStyle = prefs.pageTurnStyle || 'Page Curl';
+          const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+          const useStPageFlip = turnStyle === 'Page Curl' && pages.length > 1 && !reducedMotion && Boolean(window.St && window.St.PageFlip);
+
+          const renderSingleBookPageHTML = (pIdx, col, extraCls = '') => {
+            const hasContent = pIdx < pages.length;
+            const pHTML = hasContent ? pages[pIdx] : '';
+            const contentH = hasContent ? (state.bookPageHeights[pIdx] || 0) : 0;
+            const opticalTopSink = (pages.length === 1 && pIdx === 0 && contentH > 0 && contentH < geom.innerH * 0.64)
+              ? Math.round(Math.max(0, (geom.innerH - contentH) * 0.24))
+              : 0;
+            const padStyle = `padding:${geom.padY + opticalTopSink}px ${geom.padX}px ${geom.bottomNumPad}px;`;
+            const gutterCls = geom.cols === 2 ? (col === 0 ? 'book-verso' : 'book-recto') : '';
+            const runningHeadText = (hasContent && pIdx > 0)
+              ? (geom.cols === 2 ? (col === 0 ? entry.author : entry.workTitle) : entry.workTitle)
+              : '';
+            const runningHeadHTML = runningHeadText ? `<div class="book-running-head">${escHTML(runningHeadText)}</div>` : '';
             return `
-              <div class="book-page" style="width:${geom.pageW}px;height:${geom.pageH}px;" data-page-num="${pIdx + 1}">
+              <div class="book-page ${gutterCls} ${extraCls}" style="width:${geom.pageW}px;height:${geom.pageH}px;" data-page-num="${pIdx + 1}">
+                ${runningHeadHTML}
                 <div class="book-page-content" style="${padStyle}">${pHTML}</div>
-                ${pIdx < pages.length ? `<div class="book-page-num">${pIdx + 1}</div>` : ''}
+                ${hasContent ? `<div class="book-page-num">${pIdx + 1}</div>` : ''}
               </div>
-              ${geom.cols === 2 && c === 0 ? '<div class="book-spine"></div>' : ''}
             `;
-          }).join('');
+          };
+
+          let stageInnerHTML = '';
+          let stageTouchAttrs = '';
+          if (useStPageFlip) {
+            const totalStPages = (geom.cols === 2 && pages.length % 2 === 1) ? pages.length + 1 : pages.length;
+            state.bookFlipPendingMount = {
+              pageW: geom.pageW,
+              pageH: geom.pageH,
+              cols: geom.cols,
+              startPage: Math.min(totalStPages - 1, idx * geom.cols)
+            };
+            const allPagesHTML = Array.from({ length: totalStPages }, (_, pIdx) => {
+              const col = geom.cols === 2 ? (pIdx % 2) : 0;
+              return renderSingleBookPageHTML(pIdx, col, 'st-page');
+            }).join('');
+            stageInnerHTML = `<div id="stFlipHost" class="book-st-host" style="width:${geom.pageW * geom.cols}px;height:${geom.pageH}px;">${allPagesHTML}</div>`;
+          } else {
+            state.bookFlipPendingMount = null;
+            let turnCls = '';
+            if (state.bookTurnDir) {
+              if (turnStyle === 'Slide') turnCls = state.bookTurnDir === 'next' ? 'turn-slide-next' : 'turn-slide-prev';
+              else if (turnStyle === 'Page Curl') turnCls = state.bookTurnDir === 'next' ? 'turn-curl-next' : 'turn-curl-prev';
+              else if (turnStyle === 'Fade') turnCls = 'turn-fade';
+            }
+            const pageColsHTML = Array.from({ length: geom.cols }, (_, c) => {
+              const pIdx = idx * geom.cols + c;
+              return `${renderSingleBookPageHTML(pIdx, c)}${geom.cols === 2 && c === 0 ? '<div class="book-spine"></div>' : ''}`;
+            }).join('');
+            stageInnerHTML = `
+              <div class="book-tap-zone left" onclick="turnBookSpread(-1)" aria-label="Previous page"></div>
+              <div class="book-spread ${turnCls}" id="bookSpread">${pageColsHTML}</div>
+              <div class="book-tap-zone right" onclick="turnBookSpread(1)" aria-label="Next page"></div>
+            `;
+            stageTouchAttrs = `ontouchstart="window.__btx=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-(window.__btx||0);if(Math.abs(dx)>44)turnBookSpread(dx<0?1:-1)"`;
+          }
+
           const isLastSpread = idx >= spreadCount - 1;
+          const showSyncBtn = isAudioActive(entry.dayNumber) && spreadCount > 1;
+          const syncBtnLabel = (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio)
+            ? '↻ Sync Page'
+            : (state.bookAutoFollowAudio ? '📖 Auto-Flip On' : '📖 Auto-Flip Off');
+          const syncBtnCls = (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio) ? 'btn small primary' : 'btn small';
 
           return `
             ${subNav}
@@ -3295,22 +3593,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <div class="book-topbar">
                 <span class="muted" style="font-size:0.78rem;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
                 <div class="row" style="gap:6px;">
+                  <button id="bookAudioSyncBtn" class="${syncBtnCls} ${showSyncBtn ? '' : 'hidden'}" onclick="toggleBookAutoFollow()">${syncBtnLabel}</button>
                   ${!state.focusMode ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
                   ${!state.focusMode && !isMinimal ? `<button id="bookNarrationBtn" class="btn small" onclick="toggleNarration(${entry.dayNumber})">${state.isLoadingAudio && isAudioActive(entry.dayNumber) ? '⏳ Cancel' : (isAudioActive(entry.dayNumber) && state.isSpeaking ? '⏸ Pause' : (isAudioActive(entry.dayNumber) && state.audioPaused ? '▶ Resume' : (savedAudioPos(entry.dayNumber) ? '▶ Resume ' + formatTime(savedAudioPos(entry.dayNumber).currentTime) : '🔊 Listen')))}</button>` : ''}
                 </div>
               </div>
-              <div class="book-stage" id="bookStage" ontouchstart="window.__btx=event.touches[0].clientX" ontouchend="const dx=event.changedTouches[0].clientX-(window.__btx||0);if(Math.abs(dx)>44)turnBookSpread(dx<0?1:-1)">
-                <div class="book-tap-zone left" onclick="turnBookSpread(-1)" aria-label="Previous page"></div>
-                <div class="book-spread ${turnCls}" id="bookSpread">${pageColsHTML}</div>
-                <div class="book-tap-zone right" onclick="turnBookSpread(1)" aria-label="Next page"></div>
+              <div class="book-stage" id="bookStage" ${stageTouchAttrs}>
+                ${stageInnerHTML}
               </div>
               <div class="book-footer">
                 <button class="btn small" id="bookPrevBtn" onclick="turnBookSpread(-1)" ${idx === 0 ? 'disabled' : ''}>←</button>
                 ${spreadCount > 1 ? `<input id="bookScrubber" type="range" min="0" max="${spreadCount - 1}" step="1" value="${idx}" oninput="setBookSpread(this.value)">` : '<span style="flex:1"></span>'}
                 <span class="book-page-indicator" id="bookPageIndicator">${pageLabel}</span>
-                ${isLastSpread
-                  ? `<button class="btn small primary" id="bookFinishBtn" onclick="setReaderSubTab('quiz')">Quiz & Notes →</button>`
-                  : `<button class="btn small" id="bookNextBtn" onclick="turnBookSpread(1)">→</button>`}
+                <button class="btn small ${isLastSpread ? 'hidden' : ''}" id="bookNextBtn" onclick="turnBookSpread(1)">→</button>
+                <button class="btn small primary ${isLastSpread ? '' : 'hidden'}" id="bookFinishBtn" onclick="setReaderSubTab('quiz')">Quiz & Notes →</button>
               </div>
             </div>
           `;
@@ -3648,7 +3944,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <div class="aa-row" style="margin-bottom:12px;">
             <span>Book Page Turn</span>
             <div class="seg">
-              ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${(state.envelope.preferences.pageTurnStyle || 'Slide') === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
+              ${['Slide', 'Page Curl', 'Fade', 'Instant'].map(st => `<button class="${(state.envelope.preferences.pageTurnStyle || 'Page Curl') === st ? 'active' : ''}" onclick="setPref('pageTurnStyle','${st}')">${st}</button>`).join('')}
             </div>
           </div>
           <div class="aa-row" style="margin-bottom:12px;">
@@ -3724,6 +4020,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         if (btn) btn.classList.toggle('active', state.tab === t);
       });
 
+      destroyBookFlip();
       const root = document.getElementById('mainContent');
       if (state.tab === 'today') root.innerHTML = renderToday();
       else if (state.tab === 'reader') root.innerHTML = renderReader();
@@ -3731,6 +4028,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       else if (state.tab === 'progress') root.innerHTML = renderProgress();
       else root.innerHTML = renderSettings();
       state.bookTurnDir = '';
+      mountStPageFlipIfNeeded();
+      updateBookHeaderAndFooterDOM();
       updateAudioDock();
       updateAudioPlayerDOM();
     }

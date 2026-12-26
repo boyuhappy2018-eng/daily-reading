@@ -1,5 +1,10 @@
 import SwiftUI
-#if os(iOS)
+import CoreText
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#if os(macOS)
+import AppKit
+#elseif os(iOS)
 import UIKit
 #endif
 import DailyReadingCore
@@ -914,18 +919,653 @@ public struct LiteraryPassageView: View {
     }
 }
 
-// MARK: - Book Pages Reader (Apple Books style paginated mode)
+// MARK: - Real Book Typography & CoreText Pixel-Exact Paginator
 
-struct PageCurlEffect: ViewModifier {
-    var angle: Double
+struct BookPageLayoutGeometry: Hashable {
+    let cols: Int
+    let pageW: CGFloat
+    let pageH: CGFloat
+    let topPad: CGFloat
+    let bottomPad: CGFloat
+    let innerPad: CGFloat
+    let outerPad: CGFloat
+    let textW: CGFloat
+    let textH: CGFloat
+    let fontSize: Double
+    let lineHeight: Double
+    let lineSpacing: CGFloat
+    let density: PageDensity
 
-    func body(content: Content) -> some View {
-        content
-            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.5)
-            .opacity(angle == 0 ? 1 : 0.35)
-            .shadow(color: Color.black.opacity(angle == 0 ? 0 : 0.35), radius: 14, x: 6, y: 0)
+    static func resolve(
+        availW: CGFloat,
+        availH: CGFloat,
+        cols: Int,
+        fontSize: Double,
+        density: PageDensity
+    ) -> BookPageLayoutGeometry {
+        let spineW: CGFloat = cols == 2 ? 12 : 0
+        let maxAvailPerPage = max(180, (availW - spineW) / CGFloat(cols))
+        // Keep authentic hardcover royal-octavo page proportions (~0.68-0.75 width:height)
+        // instead of bloated wide boxes where text looks shallow.
+        let idealMaxW: CGFloat = cols == 2
+            ? min(520, max(320, availH * 0.72))
+            : min(620, max(320, availH * 0.76))
+        let pageW = min(maxAvailPerPage, idealMaxW)
+        let pageH = max(280, availH)
+
+        let margin = CGFloat(density.marginFraction)
+        let topPad = max(26, (pageH * margin * 0.85).rounded())
+        let bottomPad = max(34, (pageH * margin * 1.05).rounded())
+        let outerPad = max(18, (pageW * margin * 1.06).rounded())
+        let innerPad = cols == 2 ? max(16, (pageW * margin * 0.86).rounded()) : outerPad
+        let textW = max(140, pageW - innerPad - outerPad)
+        let textH = max(160, pageH - topPad - bottomPad)
+
+        let lineHeight = fontSize * density.lineHeightMultiplier
+        let lineSpacing = max(1.0, CGFloat(lineHeight - fontSize * 1.22))
+
+        return BookPageLayoutGeometry(
+            cols: cols,
+            pageW: pageW,
+            pageH: pageH,
+            topPad: topPad,
+            bottomPad: bottomPad,
+            innerPad: innerPad,
+            outerPad: outerPad,
+            textW: textW,
+            textH: textH,
+            fontSize: fontSize,
+            lineHeight: lineHeight,
+            lineSpacing: lineSpacing,
+            density: density
+        )
+    }
+
+    func leadingPad(forColumn col: Int) -> CGFloat {
+        if cols == 2 { return col == 0 ? outerPad : innerPad }
+        return outerPad
+    }
+
+    func trailingPad(forColumn col: Int) -> CGFloat {
+        if cols == 2 { return col == 0 ? innerPad : outerPad }
+        return outerPad
     }
 }
+
+struct PaginatedBookDocument {
+    let pages: [BookPage]
+    let contentHeights: [CGFloat]
+}
+
+enum CoreTextBookPaginator {
+    private static func resolvedCTFont(family: ReaderFontFamily, size: CGFloat) -> CTFont {
+        #if os(macOS)
+        let nsFont: NSFont = {
+            switch family {
+            case .newYork:
+                if let desc = NSFont.systemFont(ofSize: size).fontDescriptor.withDesign(.serif),
+                   let f = NSFont(descriptor: desc, size: size) { return f }
+                return NSFont(name: "Georgia", size: size) ?? NSFont.systemFont(ofSize: size)
+            case .sfRounded:
+                if let desc = NSFont.systemFont(ofSize: size).fontDescriptor.withDesign(.rounded),
+                   let f = NSFont(descriptor: desc, size: size) { return f }
+                return NSFont.systemFont(ofSize: size)
+            case .systemSans:
+                return NSFont.systemFont(ofSize: size)
+            default:
+                return NSFont(name: family.rawValue, size: size) ?? NSFont.systemFont(ofSize: size)
+            }
+        }()
+        return nsFont as CTFont
+        #elseif os(iOS)
+        let uiFont: UIFont = {
+            switch family {
+            case .newYork:
+                if let desc = UIFont.systemFont(ofSize: size).fontDescriptor.withDesign(.serif) {
+                    return UIFont(descriptor: desc, size: size)
+                }
+                return UIFont(name: "Georgia", size: size) ?? UIFont.systemFont(ofSize: size)
+            case .sfRounded:
+                if let desc = UIFont.systemFont(ofSize: size).fontDescriptor.withDesign(.rounded) {
+                    return UIFont(descriptor: desc, size: size)
+                }
+                return UIFont.systemFont(ofSize: size)
+            case .systemSans:
+                return UIFont.systemFont(ofSize: size)
+            default:
+                return UIFont(name: family.rawValue, size: size) ?? UIFont.systemFont(ofSize: size)
+            }
+        }()
+        return uiFont as CTFont
+        #endif
+    }
+
+    private static func measureHeight(
+        _ text: String,
+        font: CTFont,
+        width: CGFloat,
+        lineSpacing: CGFloat
+    ) -> CGFloat {
+        guard !text.isEmpty, width > 10 else { return 0 }
+        let pStyle = NSMutableParagraphStyle()
+        pStyle.lineBreakMode = .byWordWrapping
+        pStyle.lineSpacing = lineSpacing
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            .paragraphStyle: pStyle
+        ]
+        let attr = NSAttributedString(string: text, attributes: attrs)
+        let framesetter = CTFramesetterCreateWithAttributedString(attr)
+        let size = CTFramesetterSuggestFrameSizeWithConstraints(
+            framesetter,
+            CFRange(location: 0, length: 0),
+            nil,
+            CGSize(width: width, height: .greatestFiniteMagnitude),
+            nil
+        )
+        return ceil(size.height)
+    }
+
+    private static func measureFirstPageHeaderHeight(
+        entry: ReadingEntryDTO,
+        textWidth: CGFloat,
+        globalScale: Double
+    ) -> CGFloat {
+        let titleFont = resolvedCTFont(family: .newYork, size: CGFloat(21.0 * globalScale))
+        let metaFont = resolvedCTFont(family: .systemSans, size: CGFloat(12.0 * globalScale))
+        var h = measureHeight(entry.workTitle, font: titleFont, width: textWidth, lineSpacing: 2)
+        h += 5 + measureHeight("\(entry.author) · \(entry.year)", font: metaFont, width: textWidth, lineSpacing: 1)
+        if PassageLayoutEngine.shouldDisplayExcerptContext(for: entry), let ctx = entry.excerptContext {
+            let ctxFont = resolvedCTFont(family: .georgia, size: CGFloat(11.5 * globalScale))
+            let ctxH = min(measureHeight(ctx, font: ctxFont, width: textWidth, lineSpacing: 2), CGFloat(48.0 * globalScale))
+            h += 6 + ctxH
+        }
+        // Subtle divider + breathing room before first paragraph
+        h += 18
+        return ceil(h)
+    }
+
+    /// Paginates an entry using exact CoreText glyph & line metrics so every full page
+    /// fills ~90-96% of the printable text frame like a real printed hardcover book.
+    static func paginate(
+        entry: ReadingEntryDTO,
+        geom: BookPageLayoutGeometry,
+        family: ReaderFontFamily,
+        showLineNumbers: Bool,
+        globalScale: Double
+    ) -> PaginatedBookDocument {
+        let bodyFont = resolvedCTFont(family: family, size: CGFloat(geom.fontSize))
+        let speakerFont = resolvedCTFont(family: .systemSans, size: CGFloat(11.5 * globalScale))
+        let singleLineH = max(CGFloat(geom.lineHeight), measureHeight("Ag", font: bodyFont, width: geom.textW, lineSpacing: geom.lineSpacing))
+        let budget = max(singleLineH * 4, geom.textH * 0.965)
+        let headerH = measureFirstPageHeaderHeight(entry: entry, textWidth: geom.textW, globalScale: globalScale)
+        let stanzaGapH = max(8, ceil(singleLineH * 0.72))
+        let proseParaGapH = max(3, ceil(CGFloat(geom.fontSize) * 0.24))
+
+        var rawPages: [[BookPageItem]] = []
+        var heights: [CGFloat] = []
+        var current: [BookPageItem] = []
+        var usedH: CGFloat = min(budget * 0.48, headerH)
+
+        func flushPage() {
+            while let last = current.last, last.kind == .gap {
+                current.removeLast()
+            }
+            if !current.isEmpty {
+                rawPages.append(current)
+                heights.append(usedH)
+            }
+            current = []
+            usedH = 0
+        }
+
+        var verseCounter = 0
+        let blocks = entry.textBlocks
+
+        for (bIdx, block) in blocks.enumerated() {
+            let isVerseLike = block.type != .proseParagraph
+            if bIdx > 0 {
+                let prevIsVerse = blocks[bIdx - 1].type != .proseParagraph
+                let needFullGap = isVerseLike || prevIsVerse || (block.speaker != nil)
+                let gapH = needFullGap ? stanzaGapH : proseParaGapH
+                if !current.isEmpty {
+                    if usedH + gapH + singleLineH > budget {
+                        flushPage()
+                    } else if needFullGap {
+                        current.append(BookPageItem(
+                            id: "gap-\(bIdx)",
+                            kind: .gap,
+                            text: "",
+                            blockIndex: bIdx,
+                            isContinuation: false,
+                            indentPoints: 0,
+                            verseLineNumber: nil,
+                            lineCount: 1
+                        ))
+                        usedH += gapH
+                    } else {
+                        usedH += gapH
+                    }
+                }
+            }
+
+            if let sp = block.speaker, !sp.isEmpty {
+                let spText = sp.uppercased()
+                let spH = max(18, measureHeight(spText, font: speakerFont, width: geom.textW, lineSpacing: 1) + 4)
+                // Keep speaker label with at least two lines of dialogue below it
+                if usedH + spH + singleLineH * 2.0 > budget && !current.isEmpty {
+                    flushPage()
+                }
+                current.append(BookPageItem(
+                    id: "sp-\(bIdx)",
+                    kind: .speaker,
+                    text: spText,
+                    blockIndex: bIdx,
+                    isContinuation: false,
+                    indentPoints: 0,
+                    verseLineNumber: nil,
+                    lineCount: 1
+                ))
+                usedH += spH
+            }
+
+            let indent = CGFloat(block.indentLevel ?? 0) * 18.0 + (block.type == .verseQuote ? 14.0 : 0.0)
+            let lineNumColW: CGFloat = (isVerseLike && showLineNumbers) ? 30.0 : 0.0
+
+            for (lIdx, rawLine) in block.lines.enumerated() {
+                if isVerseLike {
+                    verseCounter += 1
+                    let vNum: Int? = (showLineNumbers && (verseCounter == 1 || verseCounter % 5 == 0)) ? verseCounter : nil
+                    let availLineW = max(100, geom.textW - lineNumColW - indent)
+                    let lineH = max(singleLineH, measureHeight(rawLine, font: bodyFont, width: availLineW, lineSpacing: geom.lineSpacing)) + 2
+
+                    if usedH + lineH <= budget {
+                        current.append(BookPageItem(
+                            id: "v-\(bIdx)-\(lIdx)",
+                            kind: .verse,
+                            text: rawLine,
+                            blockIndex: bIdx,
+                            isContinuation: false,
+                            indentPoints: Double(indent),
+                            verseLineNumber: vNum,
+                            lineCount: max(1, Int((lineH / singleLineH).rounded()))
+                        ))
+                        usedH += lineH
+                        continue
+                    }
+
+                    if !current.isEmpty && lineH <= budget {
+                        flushPage()
+                        current.append(BookPageItem(
+                            id: "v-\(bIdx)-\(lIdx)",
+                            kind: .verse,
+                            text: rawLine,
+                            blockIndex: bIdx,
+                            isContinuation: false,
+                            indentPoints: Double(indent),
+                            verseLineNumber: vNum,
+                            lineCount: max(1, Int((lineH / singleLineH).rounded()))
+                        ))
+                        usedH += lineH
+                        continue
+                    }
+
+                    // Oversized dialogue/verse line: split by words via binary search
+                    let words = rawLine.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+                    var pos = 0
+                    var chunkIdx = 0
+                    while pos < words.count {
+                        let remH = budget - usedH
+                        var lo = 1
+                        var hi = words.count - pos
+                        var best = 0
+                        while lo <= hi {
+                            let mid = (lo + hi) >> 1
+                            let candidate = words[pos..<(pos + mid)].joined(separator: " ")
+                            let h = measureHeight(candidate, font: bodyFont, width: availLineW, lineSpacing: geom.lineSpacing) + 2
+                            if h <= remH {
+                                best = mid
+                                lo = mid + 1
+                            } else {
+                                hi = mid - 1
+                            }
+                        }
+                        if best == 0 && !current.isEmpty {
+                            flushPage()
+                            continue
+                        }
+                        let take = max(1, best)
+                        let chunkText = words[pos..<(pos + take)].joined(separator: " ")
+                        let chunkH = max(singleLineH, measureHeight(chunkText, font: bodyFont, width: availLineW, lineSpacing: geom.lineSpacing) + 2)
+                        current.append(BookPageItem(
+                            id: "v-\(bIdx)-\(lIdx)-\(chunkIdx)",
+                            kind: .verse,
+                            text: chunkText,
+                            blockIndex: bIdx,
+                            isContinuation: chunkIdx > 0,
+                            indentPoints: Double(indent),
+                            verseLineNumber: chunkIdx == 0 ? vNum : nil,
+                            lineCount: max(1, Int((chunkH / singleLineH).rounded()))
+                        ))
+                        usedH += chunkH
+                        pos += take
+                        chunkIdx += 1
+                        if pos < words.count { flushPage() }
+                    }
+                } else {
+                    if lIdx > 0 && !current.isEmpty {
+                        if usedH + proseParaGapH + singleLineH > budget {
+                            flushPage()
+                        } else {
+                            usedH += proseParaGapH
+                        }
+                    }
+                    let paraAvailW = max(110, geom.textW - indent)
+                    let fullSample = "\u{2003}" + rawLine
+                    let fullH = max(singleLineH, measureHeight(fullSample, font: bodyFont, width: paraAvailW, lineSpacing: geom.lineSpacing)) + proseParaGapH
+                    if usedH + fullH <= budget {
+                        current.append(BookPageItem(
+                            id: "p-\(bIdx)-\(lIdx)-0",
+                            kind: .prose,
+                            text: rawLine,
+                            blockIndex: bIdx,
+                            isContinuation: false,
+                            indentPoints: Double(indent),
+                            verseLineNumber: nil,
+                            lineCount: max(1, Int((fullH / singleLineH).rounded()))
+                        ))
+                        usedH += fullH
+                        continue
+                    }
+
+                    // Binary-search exact word split so the page fills cleanly right down to bottom margin
+                    let words = rawLine.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+                    var pos = 0
+                    var chunkIdx = 0
+                    while pos < words.count {
+                        let remH = budget - usedH
+                        let isFirst = (chunkIdx == 0)
+                        let prefix = isFirst ? "\u{2003}" : ""
+                        var lo = 1
+                        var hi = words.count - pos
+                        var best = 0
+                        while lo <= hi {
+                            let mid = (lo + hi) >> 1
+                            let candidate = prefix + words[pos..<(pos + mid)].joined(separator: " ")
+                            let h = measureHeight(candidate, font: bodyFont, width: paraAvailW, lineSpacing: geom.lineSpacing) + 2
+                            if h <= remH {
+                                best = mid
+                                lo = mid + 1
+                            } else {
+                                hi = mid - 1
+                            }
+                        }
+                        if best == 0 && !current.isEmpty {
+                            flushPage()
+                            continue
+                        }
+                        var take = max(1, best)
+                        // Avoid tiny 1-3 word orphan at page bottom when plenty of words remain
+                        if take < 5 && !current.isEmpty && (words.count - pos) > 8 {
+                            flushPage()
+                            continue
+                        }
+                        // Avoid a 1-3 word widow stranded alone on the next page
+                        if pos + take < words.count && (words.count - (pos + take)) <= 3 && take > 8 {
+                            take -= 3
+                        }
+                        let chunkText = words[pos..<(pos + take)].joined(separator: " ")
+                        let chunkH = max(singleLineH, measureHeight(prefix + chunkText, font: bodyFont, width: paraAvailW, lineSpacing: geom.lineSpacing) + 2)
+                        current.append(BookPageItem(
+                            id: "p-\(bIdx)-\(lIdx)-\(chunkIdx)",
+                            kind: .prose,
+                            text: chunkText,
+                            blockIndex: bIdx,
+                            isContinuation: !isFirst,
+                            indentPoints: Double(indent),
+                            verseLineNumber: nil,
+                            lineCount: max(1, Int((chunkH / singleLineH).rounded()))
+                        ))
+                        usedH += chunkH
+                        pos += take
+                        chunkIdx += 1
+                        if pos < words.count { flushPage() }
+                    }
+                }
+            }
+        }
+
+        flushPage()
+        if rawPages.isEmpty {
+            rawPages = [[]]
+            heights = [headerH]
+        }
+        let pages = BookPaginationEngine.attachSpokenRanges(to: rawPages, entry: entry)
+        return PaginatedBookDocument(pages: pages, contentHeights: heights)
+    }
+}
+
+// MARK: - Native Apple Books Page Curl Engines (macOS CoreImage Metal Curl + iOS UIPageViewController)
+
+#if os(iOS)
+private final class IndexedBookPageController: UIHostingController<AnyView> {
+    let pageIndex: Int
+
+    init(pageIndex: Int, rootView: AnyView) {
+        self.pageIndex = pageIndex
+        super.init(rootView: rootView)
+        view.backgroundColor = .clear
+    }
+
+    @MainActor @objc required dynamic init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+private struct UIKitPageCurlBookView: UIViewControllerRepresentable {
+    let totalPages: Int
+    let cols: Int
+    @Binding var spreadIndex: Int
+    let layoutSignature: Int
+    let pageBuilder: (Int) -> AnyView
+    let onManualTurn: (Int) -> Void
+
+    private var paddedCount: Int {
+        if cols == 2 {
+            return max(2, totalPages + (totalPages % 2 == 0 ? 0 : 1))
+        }
+        return max(1, totalPages)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let spine: UIPageViewController.SpineLocation = (cols == 2) ? .mid : .min
+        let pvc = UIPageViewController(
+            transitionStyle: .pageCurl,
+            navigationOrientation: .horizontal,
+            options: [.spineLocation: NSNumber(value: spine.rawValue)]
+        )
+        pvc.isDoubleSided = (cols == 2)
+        pvc.dataSource = context.coordinator
+        pvc.delegate = context.coordinator
+        pvc.view.backgroundColor = .clear
+        context.coordinator.applySpread(spreadIndex, on: pvc, animated: false)
+        context.coordinator.lastLayoutSignature = layoutSignature
+        return pvc
+    }
+
+    func updateUIViewController(_ pvc: UIPageViewController, context: Context) {
+        context.coordinator.parent = self
+        if context.coordinator.lastLayoutSignature != layoutSignature {
+            context.coordinator.lastLayoutSignature = layoutSignature
+            pvc.isDoubleSided = (cols == 2)
+            context.coordinator.applySpread(spreadIndex, on: pvc, animated: false)
+            return
+        }
+        if context.coordinator.currentSpread != spreadIndex {
+            let forward = spreadIndex > context.coordinator.currentSpread
+            context.coordinator.applySpread(spreadIndex, on: pvc, animated: true, forward: forward)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        var parent: UIKitPageCurlBookView
+        var currentSpread: Int = 0
+        var lastLayoutSignature: Int = 0
+
+        init(parent: UIKitPageCurlBookView) {
+            self.parent = parent
+            self.currentSpread = parent.spreadIndex
+        }
+
+        private func makeController(for pageIdx: Int) -> IndexedBookPageController {
+            IndexedBookPageController(pageIndex: pageIdx, rootView: parent.pageBuilder(pageIdx))
+        }
+
+        func applySpread(_ targetSpread: Int, on pvc: UIPageViewController, animated: Bool, forward: Bool = true) {
+            let maxSpread = max(0, (parent.paddedCount / parent.cols) - 1)
+            let clamped = min(max(0, targetSpread), maxSpread)
+            currentSpread = clamped
+            let startIdx = clamped * parent.cols
+            let controllers: [UIViewController] = (parent.cols == 2)
+                ? [makeController(for: startIdx), makeController(for: startIdx + 1)]
+                : [makeController(for: startIdx)]
+            pvc.setViewControllers(
+                controllers,
+                direction: forward ? .forward : .reverse,
+                animated: animated,
+                completion: nil
+            )
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            viewControllerBefore viewController: UIViewController
+        ) -> UIViewController? {
+            guard let indexed = viewController as? IndexedBookPageController else { return nil }
+            let prev = indexed.pageIndex - 1
+            guard prev >= 0 else { return nil }
+            return makeController(for: prev)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            viewControllerAfter viewController: UIViewController
+        ) -> UIViewController? {
+            guard let indexed = viewController as? IndexedBookPageController else { return nil }
+            let next = indexed.pageIndex + 1
+            guard next < parent.paddedCount else { return nil }
+            return makeController(for: next)
+        }
+
+        func pageViewController(
+            _ pageViewController: UIPageViewController,
+            didFinishAnimating finished: Bool,
+            previousViewControllers: [UIViewController],
+            transitionCompleted completed: Bool
+        ) {
+            guard completed,
+                  let leading = pageViewController.viewControllers?.first as? IndexedBookPageController else { return }
+            let newSpread = leading.pageIndex / max(1, parent.cols)
+            currentSpread = newSpread
+            if parent.spreadIndex != newSpread {
+                parent.spreadIndex = newSpread
+                parent.onManualTurn(newSpread)
+            }
+        }
+    }
+}
+#endif
+
+#if os(macOS)
+/// GPU-accelerated real conical paper-curl transition using Apple CoreImage `CIPageCurlWithShadowTransition`
+/// with live interactive mouse/trackpad corner-peeling and translucent mirrored paper backside.
+@MainActor
+private struct MacPageCurlEngine {
+    static let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+
+    static func snapshot<V: View>(_ view: V, size: CGSize, colorScheme: ColorScheme, scale: CGFloat = 2.0) -> CIImage? {
+        let wrapped = view
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, colorScheme)
+        let renderer = ImageRenderer(content: wrapped)
+        renderer.scale = scale
+        renderer.proposedSize = ProposedViewSize(size)
+        guard let cg = renderer.cgImage else { return nil }
+        return CIImage(cgImage: cg)
+    }
+
+    static func makeBackside(from source: CIImage, extent: CGRect, isDark: Bool) -> CIImage {
+        let mirrored = source
+            .transformed(by: CGAffineTransform(scaleX: -1, y: 1).translatedBy(x: -extent.width, y: 0))
+            .cropped(to: extent)
+        let veilColor: CIColor = isDark
+            ? CIColor(red: 0.145, green: 0.145, blue: 0.165, alpha: 0.86)
+            : CIColor(red: 0.965, green: 0.945, blue: 0.905, alpha: 0.86)
+        let veil = CIImage(color: veilColor).cropped(to: extent)
+        return veil.composited(over: mirrored).cropped(to: extent)
+    }
+
+    static func renderFrame(
+        from frontImage: CIImage,
+        to targetImage: CIImage,
+        backside: CIImage,
+        progress: Double,
+        forward: Bool,
+        angle: Float
+    ) -> CGImage? {
+        let extent = frontImage.extent
+        guard extent.width > 4, extent.height > 4 else { return nil }
+        let clamped = min(0.999, max(0.001, progress))
+        let filter = CIFilter.pageCurlWithShadowTransition()
+        if forward {
+            filter.inputImage = frontImage
+            filter.targetImage = targetImage
+            filter.backsideImage = backside
+            filter.time = Float(clamped)
+        } else {
+            // Reverse curl: lay the leaf cleanly from left back down onto the book
+            filter.inputImage = targetImage
+            filter.targetImage = frontImage
+            filter.backsideImage = backside
+            filter.time = Float(1.0 - clamped)
+        }
+        filter.extent = extent
+        filter.angle = angle
+        filter.radius = Float(min(extent.width, extent.height) * 0.14)
+        filter.shadowAmount = 0.62
+        filter.shadowSize = 0.42
+        filter.shadowExtent = extent
+        guard let output = filter.outputImage?.cropped(to: extent) else { return nil }
+        return ciContext.createCGImage(output, from: extent)
+    }
+}
+
+private struct ActiveCurlSession {
+    let id = UUID()
+    let fromSpread: Int
+    let toSpread: Int
+    let forward: Bool
+    let frontCI: CIImage
+    let targetCI: CIImage
+    let backsideCI: CIImage
+    let angle: Float
+    var isInteractiveDrag: Bool
+    var dragProgress: Double
+    var animStartDate: Date
+    var animStartProgress: Double
+    var animEndProgress: Double
+    var animDuration: Double
+    var commitsTarget: Bool
+    var isManual: Bool
+}
+#endif
+
+// MARK: - Book Pages Reader (Apple Books / Physical Hardcover Edition)
 
 public struct BookPagedReaderView: View {
     public let entry: ReadingEntryDTO
@@ -939,6 +1579,11 @@ public struct BookPagedReaderView: View {
     @State private var movedForward: Bool = true
     @State private var seminarLine: String? = nil
     @State private var narration = PassageNarrationService.shared
+    @State private var autoFollowAudio: Bool = true
+    @State private var userPausedAutoFollow: Bool = false
+    #if os(macOS)
+    @State private var curlSession: ActiveCurlSession? = nil
+    #endif
     @FocusState private var hasFocus: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -980,38 +1625,204 @@ public struct BookPagedReaderView: View {
         #endif
     }
 
-    private func pageTransition() -> AnyTransition {
+    private func nonCurlTransition() -> AnyTransition {
         switch effectiveStyle {
         case .instant:
             return .identity
-        case .fade:
+        case .fade, .curl:
             return .opacity
         case .slide:
             return movedForward
                 ? .asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))
                 : .asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .trailing))
-        case .curl:
-            let curl = AnyTransition.modifier(active: PageCurlEffect(angle: -80), identity: PageCurlEffect(angle: 0))
-            return movedForward
-                ? .asymmetric(insertion: .opacity, removal: curl)
-                : .asymmetric(insertion: curl, removal: .opacity)
         }
     }
 
-    private func jump(to target: Int, count: Int) {
-        let clamped = min(max(0, target), count - 1)
+    private func jump(
+        to target: Int,
+        count: Int,
+        isManual: Bool,
+        doc: PaginatedBookDocument? = nil,
+        geom: BookPageLayoutGeometry? = nil,
+        curlAngle: Float? = nil
+    ) {
+        let clamped = min(max(0, target), max(0, count - 1))
         guard clamped != spreadIndex else { return }
-        movedForward = clamped > spreadIndex
+        let forward = clamped > spreadIndex
+        movedForward = forward
+        if isManual && narration.activeDayNumber == entry.dayNumber && narration.isPlaying {
+            userPausedAutoFollow = true
+        }
         let style = effectiveStyle
-        // Let the new transition direction render once before the index changes.
-        DispatchQueue.main.async {
-            if style == .instant {
-                spreadIndex = clamped
-            } else {
-                withAnimation(.easeInOut(duration: style == .curl ? 0.55 : 0.3)) {
+
+        #if os(macOS)
+        if style == .curl, let doc, let geom {
+            startMacProgrammaticCurl(
+                from: spreadIndex,
+                to: clamped,
+                forward: forward,
+                doc: doc,
+                geom: geom,
+                angle: curlAngle ?? Float.pi * 0.93,
+                isManual: isManual
+            )
+            return
+        }
+        #endif
+
+        if style == .instant {
+            spreadIndex = clamped
+        } else if style == .curl {
+            // On iOS, UIKitPageCurlBookView observes spreadIndex changes and runs real UIPageViewController curl
+            spreadIndex = clamped
+        } else {
+            DispatchQueue.main.async {
+                withAnimation(.easeInOut(duration: 0.28)) {
                     spreadIndex = clamped
                 }
             }
+        }
+    }
+
+    #if os(macOS)
+    @MainActor
+    private func startMacProgrammaticCurl(
+        from srcIdx: Int,
+        to dstIdx: Int,
+        forward: Bool,
+        doc: PaginatedBookDocument,
+        geom: BookPageLayoutGeometry,
+        angle: Float,
+        isManual: Bool
+    ) {
+        let spreadSize = CGSize(
+            width: geom.pageW * CGFloat(geom.cols) + (geom.cols == 2 ? 12 : 0),
+            height: geom.pageH
+        )
+        let scheme = palette.preferredColorScheme(for: store.preferences.theme)
+        guard let fromCI = MacPageCurlEngine.snapshot(
+            spreadView(doc: doc, idx: srcIdx, geom: geom),
+            size: spreadSize,
+            colorScheme: scheme
+        ),
+        let toCI = MacPageCurlEngine.snapshot(
+            spreadView(doc: doc, idx: dstIdx, geom: geom),
+            size: spreadSize,
+            colorScheme: scheme
+        ) else {
+            withAnimation(.easeInOut(duration: 0.28)) { spreadIndex = dstIdx }
+            return
+        }
+        let backSource = forward ? fromCI : toCI
+        let backside = MacPageCurlEngine.makeBackside(
+            from: backSource,
+            extent: fromCI.extent,
+            isDark: store.preferences.theme == .dark
+        )
+        curlSession = ActiveCurlSession(
+            fromSpread: srcIdx,
+            toSpread: dstIdx,
+            forward: forward,
+            frontCI: fromCI,
+            targetCI: toCI,
+            backsideCI: backside,
+            angle: angle,
+            isInteractiveDrag: false,
+            dragProgress: 0.01,
+            animStartDate: Date(),
+            animStartProgress: 0.01,
+            animEndProgress: 1.0,
+            animDuration: 0.56,
+            commitsTarget: true,
+            isManual: isManual
+        )
+    }
+
+    @MainActor
+    private func handleMacDragChanged(
+        value: DragGesture.Value,
+        idx: Int,
+        spreadCount: Int,
+        doc: PaginatedBookDocument,
+        geom: BookPageLayoutGeometry
+    ) {
+        let dx = value.translation.width
+        guard abs(dx) > 6 else { return }
+        let forward = dx < 0
+        let target = forward ? idx + 1 : idx - 1
+        guard target >= 0 && target < spreadCount else { return }
+
+        let spreadW = geom.pageW * CGFloat(geom.cols) + (geom.cols == 2 ? 12 : 0)
+        let progress = min(0.96, max(0.02, Double(abs(dx)) / Double(max(180, spreadW * 0.72))))
+        let grabUpper = value.startLocation.y < geom.pageH * 0.42
+        let angle: Float = grabUpper ? -Float.pi * 0.93 : Float.pi * 0.93
+
+        if var existing = curlSession, existing.isInteractiveDrag, existing.fromSpread == idx, existing.toSpread == target {
+            existing.dragProgress = progress
+            curlSession = existing
+            return
+        }
+
+        let spreadSize = CGSize(width: spreadW, height: geom.pageH)
+        let scheme = palette.preferredColorScheme(for: store.preferences.theme)
+        guard let fromCI = MacPageCurlEngine.snapshot(spreadView(doc: doc, idx: idx, geom: geom), size: spreadSize, colorScheme: scheme),
+              let toCI = MacPageCurlEngine.snapshot(spreadView(doc: doc, idx: target, geom: geom), size: spreadSize, colorScheme: scheme) else {
+            return
+        }
+        let backside = MacPageCurlEngine.makeBackside(
+            from: forward ? fromCI : toCI,
+            extent: fromCI.extent,
+            isDark: store.preferences.theme == .dark
+        )
+        curlSession = ActiveCurlSession(
+            fromSpread: idx,
+            toSpread: target,
+            forward: forward,
+            frontCI: fromCI,
+            targetCI: toCI,
+            backsideCI: backside,
+            angle: angle,
+            isInteractiveDrag: true,
+            dragProgress: progress,
+            animStartDate: Date(),
+            animStartProgress: progress,
+            animEndProgress: 1.0,
+            animDuration: 0.34,
+            commitsTarget: true,
+            isManual: true
+        )
+    }
+
+    @MainActor
+    private func handleMacDragEnded(value: DragGesture.Value) {
+        guard var session = curlSession, session.isInteractiveDrag else { return }
+        let predicted = abs(value.predictedEndTranslation.width)
+        let shouldCommit = session.dragProgress >= 0.22 || predicted >= 140
+        session.isInteractiveDrag = false
+        session.animStartDate = Date()
+        session.animStartProgress = session.dragProgress
+        session.animEndProgress = shouldCommit ? 1.0 : 0.0
+        session.animDuration = shouldCommit
+            ? max(0.18, 0.44 * (1.0 - session.dragProgress))
+            : max(0.16, 0.32 * session.dragProgress)
+        session.commitsTarget = shouldCommit
+        curlSession = session
+    }
+    #endif
+
+    private func syncPageToAudioIfNeeded(doc: PaginatedBookDocument, geom: BookPageLayoutGeometry, spreadCount: Int, forceResync: Bool = false) {
+        guard narration.activeDayNumber == entry.dayNumber else { return }
+        guard narration.isPlaying || forceResync else { return }
+        guard autoFollowAudio else { return }
+        if !forceResync && userPausedAutoFollow { return }
+        if forceResync { userPausedAutoFollow = false }
+        let spokenPage = BookPaginationEngine.pageIndex(
+            forSpokenFraction: narration.spokenProgressFraction,
+            pages: doc.pages
+        )
+        let targetSpread = min(max(0, spokenPage / max(1, geom.cols)), max(0, spreadCount - 1))
+        if targetSpread != spreadIndex {
+            jump(to: targetSpread, count: spreadCount, isManual: false, doc: doc, geom: geom)
         }
     }
 
@@ -1020,10 +1831,10 @@ public struct BookPagedReaderView: View {
             let prefs = store.preferences
             let showDock = narration.isSessionActive(forDay: entry.dayNumber)
             let dockH: CGFloat = showDock ? 60 : 0
-            let footerH: CGFloat = 54
+            let footerH: CGFloat = 52
             let headerH: CGFloat = isFocusMode ? 28 : 42
-            let availW = max(160, geo.size.width - 32)
-            let availH = max(240, geo.size.height - footerH - headerH - dockH - 8)
+            let availW = max(180, geo.size.width - 32)
+            let availH = max(260, geo.size.height - footerH - headerH - dockH - 10)
             let isPhone = isPhoneDevice || (sizeClass == .compact && !isDesktopPlatform && geo.size.width < 700)
             let cols = BookPaginationEngine.spreadColumns(
                 width: Double(geo.size.width),
@@ -1033,61 +1844,40 @@ public struct BookPagedReaderView: View {
                 isLandscapeViewport: isOuterLandscape,
                 preference: prefs.bookSpread
             )
-            let pageW = min(availW / CGFloat(cols) - (cols == 2 ? 5 : 0), cols == 2 ? 560 : 660)
             let fontSize = prefs.fontSizePoints * prefs.globalFontScale
-            let hasExcerpt = PassageLayoutEngine.shouldDisplayExcerptContext(for: entry)
-            let metrics = BookPageMetrics(
-                pageWidth: Double(pageW),
-                pageHeight: Double(availH),
+            let geom = BookPageLayoutGeometry.resolve(
+                availW: availW,
+                availH: availH,
+                cols: cols,
                 fontSize: fontSize,
-                density: prefs.pageDensity,
-                isSans: prefs.fontFamily.isSans
+                density: prefs.pageDensity
             )
-            let pages = BookPaginationEngine.paginate(
+            let doc = CoreTextBookPaginator.paginate(
                 entry: entry,
-                metrics: metrics,
+                geom: geom,
+                family: prefs.fontFamily,
                 showLineNumbers: prefs.showLineNumbersForVerse,
-                firstPageHeaderLines: hasExcerpt ? 6 : 3
+                globalScale: prefs.globalFontScale
             )
-            let spreadCount = max(1, Int((Double(pages.count) / Double(cols)).rounded(.up)))
+            let spreadCount = max(1, Int((Double(doc.pages.count) / Double(cols)).rounded(.up)))
             let idx = min(max(0, spreadIndex), spreadCount - 1)
+            let spreadW = geom.pageW * CGFloat(cols) + (cols == 2 ? 12 : 0)
 
             VStack(spacing: 0) {
-                topBar
+                topBar(doc: doc, geom: geom, spreadCount: spreadCount)
                     .frame(height: headerH)
                     .padding(.horizontal, 16)
 
-                ZStack {
-                    spreadView(pages: pages, idx: idx, cols: cols, pageW: pageW, pageH: availH, metrics: metrics)
-                        .id(idx)
-                        .transition(pageTransition())
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: availH)
-                .clipped()
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 24).onEnded { value in
-                        if value.translation.width < -40 {
-                            jump(to: idx + 1, count: spreadCount)
-                        } else if value.translation.width > 40 {
-                            jump(to: idx - 1, count: spreadCount)
-                        }
-                    }
+                bookStage(
+                    doc: doc,
+                    idx: idx,
+                    spreadCount: spreadCount,
+                    geom: geom,
+                    spreadW: spreadW,
+                    containerW: geo.size.width
                 )
-                .overlay {
-                    HStack(spacing: 0) {
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .frame(width: geo.size.width * 0.16)
-                            .onTapGesture { jump(to: idx - 1, count: spreadCount) }
-                        Spacer(minLength: 0)
-                        Color.clear
-                            .contentShape(Rectangle())
-                            .frame(width: geo.size.width * 0.16)
-                            .onTapGesture { jump(to: idx + 1, count: spreadCount) }
-                    }
-                }
+                .frame(maxWidth: .infinity)
+                .frame(height: geom.pageH)
 
                 if showDock {
                     CompactNarrationDockView(entry: entry, store: store, palette: palette)
@@ -1095,18 +1885,35 @@ public struct BookPagedReaderView: View {
                         .frame(height: dockH)
                 }
 
-                footer(idx: idx, spreadCount: spreadCount, cols: cols, totalPages: pages.count)
+                footer(idx: idx, spreadCount: spreadCount, doc: doc, geom: geom)
                     .frame(height: footerH)
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .focusable()
             .focused($hasFocus)
             .focusEffectDisabled()
-            .onKeyPress(.leftArrow) { jump(to: idx - 1, count: spreadCount); return .handled }
-            .onKeyPress(.rightArrow) { jump(to: idx + 1, count: spreadCount); return .handled }
-            .onKeyPress(.space) { jump(to: idx + 1, count: spreadCount); return .handled }
+            .onKeyPress(.leftArrow) { jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom); return .handled }
+            .onKeyPress(.rightArrow) { jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom); return .handled }
+            .onKeyPress(.space) { jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom); return .handled }
             .onAppear { hasFocus = true }
-            .onChange(of: entry.dayNumber) { _, _ in spreadIndex = 0 }
+            .onChange(of: entry.dayNumber) { _, _ in
+                spreadIndex = 0
+                userPausedAutoFollow = false
+                #if os(macOS)
+                curlSession = nil
+                #endif
+            }
+            .onChange(of: narration.currentTime) { _, _ in
+                syncPageToAudioIfNeeded(doc: doc, geom: geom, spreadCount: spreadCount)
+            }
+            .onChange(of: narration.isPlaying) { _, nowPlaying in
+                if nowPlaying {
+                    syncPageToAudioIfNeeded(doc: doc, geom: geom, spreadCount: spreadCount)
+                }
+            }
+            .onChange(of: narration.seekGeneration) { _, _ in
+                syncPageToAudioIfNeeded(doc: doc, geom: geom, spreadCount: spreadCount, forceResync: true)
+            }
         }
         .sheet(isPresented: Binding(get: { seminarLine != nil }, set: { if !$0 { seminarLine = nil } })) {
             NavigationStack {
@@ -1121,8 +1928,219 @@ public struct BookPagedReaderView: View {
         .accessibilityIdentifier("book_reader")
     }
 
-    private var topBar: some View {
+    @ViewBuilder
+    private func bookStage(
+        doc: PaginatedBookDocument,
+        idx: Int,
+        spreadCount: Int,
+        geom: BookPageLayoutGeometry,
+        spreadW: CGFloat,
+        containerW: CGFloat
+    ) -> some View {
+        #if os(iOS)
+        if effectiveStyle == .curl && spreadCount > 1 {
+            let layoutSig: Int = {
+                var h = Hasher()
+                h.combine(entry.dayNumber)
+                h.combine(geom)
+                h.combine(store.preferences.fontFamily)
+                h.combine(store.preferences.theme)
+                h.combine(store.preferences.showLineNumbersForVerse)
+                h.combine(doc.pages.count)
+                return h.finalize()
+            }()
+            UIKitPageCurlBookView(
+                totalPages: doc.pages.count,
+                cols: geom.cols,
+                spreadIndex: $spreadIndex,
+                layoutSignature: layoutSig,
+                pageBuilder: { pageIdx in
+                    let col = geom.cols == 2 ? (pageIdx % 2) : 0
+                    return AnyView(
+                        pageView(
+                            doc: doc,
+                            pageIndex: pageIdx,
+                            col: col,
+                            geom: geom,
+                            showSpineShadow: geom.cols == 2
+                        )
+                    )
+                },
+                onManualTurn: { _ in
+                    if narration.activeDayNumber == entry.dayNumber && narration.isPlaying {
+                        userPausedAutoFollow = true
+                    }
+                }
+            )
+            .id(geom.cols)
+            .frame(width: spreadW, height: geom.pageH)
+            .shadow(color: Color.black.opacity(0.14), radius: 14, x: 0, y: 6)
+        } else {
+            fallbackInteractiveStage(doc: doc, idx: idx, spreadCount: spreadCount, geom: geom, spreadW: spreadW, containerW: containerW)
+        }
+        #else
+        ZStack {
+            if let session = curlSession, effectiveStyle == .curl {
+                macCurlRenderView(session: session, spreadW: spreadW, pageH: geom.pageH)
+            } else {
+                spreadView(doc: doc, idx: idx, geom: geom)
+                    .id(idx)
+                    .transition(nonCurlTransition())
+            }
+        }
+        .frame(width: spreadW, height: geom.pageH)
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 12)
+                .onChanged { value in
+                    if effectiveStyle == .curl && spreadCount > 1 {
+                        handleMacDragChanged(value: value, idx: idx, spreadCount: spreadCount, doc: doc, geom: geom)
+                    }
+                }
+                .onEnded { value in
+                    if effectiveStyle == .curl && curlSession != nil {
+                        handleMacDragEnded(value: value)
+                    } else if value.translation.width < -40 {
+                        jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                    } else if value.translation.width > 40 {
+                        jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                    }
+                }
+        )
+        .overlay {
+            HStack(spacing: 0) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(width: min(spreadW * 0.14, 72))
+                    .onTapGesture {
+                        jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                    }
+                Spacer(minLength: 0)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(width: min(spreadW * 0.14, 72))
+                    .onTapGesture {
+                        jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                    }
+            }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    @ViewBuilder
+    private func macCurlRenderView(session: ActiveCurlSession, spreadW: CGFloat, pageH: CGFloat) -> some View {
+        if session.isInteractiveDrag {
+            if let cg = MacPageCurlEngine.renderFrame(
+                from: session.frontCI,
+                to: session.targetCI,
+                backside: session.backsideCI,
+                progress: session.dragProgress,
+                forward: session.forward,
+                angle: session.angle
+            ) {
+                Image(decorative: cg, scale: 2.0)
+                    .resizable()
+                    .frame(width: spreadW, height: pageH)
+            }
+        } else {
+            TimelineView(.animation) { timeline in
+                let elapsed = timeline.date.timeIntervalSince(session.animStartDate)
+                let raw = min(1.0, max(0.0, elapsed / max(0.05, session.animDuration)))
+                // Smooth cubic ease-in-out paper settle curve
+                let eased = raw < 0.5
+                    ? 4.0 * raw * raw * raw
+                    : 1.0 - pow(-2.0 * raw + 2.0, 3.0) / 2.0
+                let t = session.animStartProgress + (session.animEndProgress - session.animStartProgress) * eased
+
+                Group {
+                    if let cg = MacPageCurlEngine.renderFrame(
+                        from: session.frontCI,
+                        to: session.targetCI,
+                        backside: session.backsideCI,
+                        progress: t,
+                        forward: session.forward,
+                        angle: session.angle
+                    ) {
+                        Image(decorative: cg, scale: 2.0)
+                            .resizable()
+                            .frame(width: spreadW, height: pageH)
+                    }
+                }
+                .onChange(of: raw >= 1.0) { _, done in
+                    if done {
+                        finishMacCurl(session)
+                    }
+                }
+            }
+            .task(id: session.id) {
+                let ns = UInt64((session.animDuration + 0.06) * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: ns)
+                if curlSession?.id == session.id {
+                    finishMacCurl(session)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func finishMacCurl(_ session: ActiveCurlSession) {
+        guard curlSession?.id == session.id else { return }
+        if session.commitsTarget {
+            spreadIndex = session.toSpread
+            if session.isManual && narration.activeDayNumber == entry.dayNumber && narration.isPlaying {
+                userPausedAutoFollow = true
+            }
+        }
+        curlSession = nil
+    }
+    #endif
+
+    @ViewBuilder
+    private func fallbackInteractiveStage(
+        doc: PaginatedBookDocument,
+        idx: Int,
+        spreadCount: Int,
+        geom: BookPageLayoutGeometry,
+        spreadW: CGFloat,
+        containerW: CGFloat
+    ) -> some View {
+        ZStack {
+            spreadView(doc: doc, idx: idx, geom: geom)
+                .id(idx)
+                .transition(nonCurlTransition())
+        }
+        .frame(width: spreadW, height: geom.pageH)
+        .clipped()
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { value in
+                if value.translation.width < -40 {
+                    jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                } else if value.translation.width > 40 {
+                    jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom)
+                }
+            }
+        )
+        .overlay {
+            HStack(spacing: 0) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(width: min(spreadW * 0.16, 72))
+                    .onTapGesture { jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom) }
+                Spacer(minLength: 0)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .frame(width: min(spreadW * 0.16, 72))
+                    .onTapGesture { jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom) }
+            }
+        }
+    }
+
+    private func topBar(doc: PaginatedBookDocument, geom: BookPageLayoutGeometry, spreadCount: Int) -> some View {
         let isPlayingThis = (narration.activeDayNumber == entry.dayNumber && narration.isPlaying)
+        let isActiveThis = narration.isSessionActive(forDay: entry.dayNumber)
         return HStack(spacing: 8) {
             Text("\(entry.studyLabel) · \(entry.author)")
                 .font(.caption.weight(.medium))
@@ -1130,6 +2148,41 @@ public struct BookPagedReaderView: View {
                 .lineLimit(1)
 
             Spacer(minLength: 8)
+
+            if isActiveThis && spreadCount > 1 {
+                if userPausedAutoFollow && autoFollowAudio {
+                    Button {
+                        syncPageToAudioIfNeeded(doc: doc, geom: geom, spreadCount: spreadCount, forceResync: true)
+                    } label: {
+                        Label("Sync Page", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(palette.accent)
+                            .foregroundStyle(Color.white)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Jump back to the page currently being read aloud")
+                } else {
+                    Button {
+                        autoFollowAudio.toggle()
+                        if autoFollowAudio {
+                            syncPageToAudioIfNeeded(doc: doc, geom: geom, spreadCount: spreadCount, forceResync: true)
+                        }
+                    } label: {
+                        Label(autoFollowAudio ? "Auto-Flip On" : "Auto-Flip Off", systemImage: autoFollowAudio ? "book.pages.fill" : "book.pages")
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(autoFollowAudio ? palette.accentSoftFill : palette.subtleSurface)
+                            .foregroundStyle(autoFollowAudio ? palette.accent : palette.mutedInk)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Automatically turn pages in sync with voice narration")
+                }
+            }
 
             if !isFocusMode {
                 if !store.preferences.minimalistMode {
@@ -1244,13 +2297,14 @@ public struct BookPagedReaderView: View {
         }
     }
 
-    private func footer(idx: Int, spreadCount: Int, cols: Int, totalPages: Int) -> some View {
-        let first = idx * cols + 1
-        let last = min(first + cols - 1, totalPages)
-        let label = (cols == 2 && last > first) ? "Pages \(first)–\(last) of \(totalPages)" : "Page \(first) of \(totalPages)"
+    private func footer(idx: Int, spreadCount: Int, doc: PaginatedBookDocument, geom: BookPageLayoutGeometry) -> some View {
+        let totalPages = doc.pages.count
+        let first = idx * geom.cols + 1
+        let last = min(first + geom.cols - 1, totalPages)
+        let label = (geom.cols == 2 && last > first) ? "Pages \(first)–\(last) of \(totalPages)" : "Page \(first) of \(totalPages)"
         let isLast = idx >= spreadCount - 1
         return HStack(spacing: 12) {
-            Button { jump(to: idx - 1, count: spreadCount) } label: {
+            Button { jump(to: idx - 1, count: spreadCount, isManual: true, doc: doc, geom: geom) } label: {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
             }
             .buttonStyle(.plain)
@@ -1262,7 +2316,7 @@ public struct BookPagedReaderView: View {
                 Slider(
                     value: Binding(
                         get: { Double(idx) },
-                        set: { jump(to: Int($0.rounded()), count: spreadCount) }
+                        set: { jump(to: Int($0.rounded()), count: spreadCount, isManual: true, doc: doc, geom: geom) }
                     ),
                     in: 0...Double(spreadCount - 1),
                     step: 1
@@ -1291,7 +2345,7 @@ public struct BookPagedReaderView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("book_finish_button")
             } else {
-                Button { jump(to: idx + 1, count: spreadCount) } label: {
+                Button { jump(to: idx + 1, count: spreadCount, isManual: true, doc: doc, geom: geom) } label: {
                     Image(systemName: "chevron.right").font(.body.weight(.semibold))
                 }
                 .buttonStyle(.plain)
@@ -1302,71 +2356,129 @@ public struct BookPagedReaderView: View {
         .padding(.horizontal, 18)
     }
 
-    private func spreadView(pages: [BookPage], idx: Int, cols: Int, pageW: CGFloat, pageH: CGFloat, metrics: BookPageMetrics) -> some View {
+    private func spreadView(doc: PaginatedBookDocument, idx: Int, geom: BookPageLayoutGeometry) -> some View {
         HStack(spacing: 0) {
-            ForEach(0..<cols, id: \.self) { c in
-                let pageIndex = idx * cols + c
+            ForEach(0..<geom.cols, id: \.self) { c in
+                let pageIndex = idx * geom.cols + c
                 pageView(
-                    page: pageIndex < pages.count ? pages[pageIndex] : nil,
-                    pageNumber: pageIndex + 1,
-                    pageW: pageW,
-                    pageH: pageH,
-                    metrics: metrics
+                    doc: doc,
+                    pageIndex: pageIndex,
+                    col: c,
+                    geom: geom,
+                    showSpineShadow: geom.cols == 2
                 )
-                if cols == 2 && c == 0 {
+                if geom.cols == 2 && c == 0 {
                     LinearGradient(
-                        colors: [Color.black.opacity(0.0), Color.black.opacity(0.16), Color.black.opacity(0.0)],
+                        colors: [Color.black.opacity(0.06), Color.black.opacity(0.24), Color.black.opacity(0.08)],
                         startPoint: .leading,
                         endPoint: .trailing
                     )
-                    .frame(width: 10, height: pageH)
+                    .frame(width: 12, height: geom.pageH)
                 }
             }
         }
-        .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 4)
+        .shadow(color: Color.black.opacity(0.14), radius: 14, x: 0, y: 6)
     }
 
-    private func pageView(page: BookPage?, pageNumber: Int, pageW: CGFloat, pageH: CGFloat, metrics: BookPageMetrics) -> some View {
-        let margin = metrics.density.marginFraction
-        let hPad = pageW * margin
-        let vPad = pageH * margin
+    private func pageView(
+        doc: PaginatedBookDocument,
+        pageIndex: Int,
+        col: Int,
+        geom: BookPageLayoutGeometry,
+        showSpineShadow: Bool
+    ) -> some View {
+        let page: BookPage? = (pageIndex >= 0 && pageIndex < doc.pages.count) ? doc.pages[pageIndex] : nil
+        let pageNumber = pageIndex + 1
+        let isSingleShortPage = doc.pages.count == 1 && pageIndex == 0
+        let contentH = (pageIndex >= 0 && pageIndex < doc.contentHeights.count) ? doc.contentHeights[pageIndex] : 0
+        let opticalTopSink: CGFloat = (isSingleShortPage && contentH > 0 && contentH < geom.textH * 0.64)
+            ? min(geom.pageH * 0.14, (geom.textH - contentH) * 0.34)
+            : 0
+        let leadPad = geom.leadingPad(forColumn: col)
+        let trailPad = geom.trailingPad(forColumn: col)
+
         return ZStack(alignment: .top) {
             Rectangle().fill(palette.elevatedCard)
+
             if let page {
-                ScrollView(.vertical, showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if pageNumber == 1 {
-                            firstPageHeader
-                        }
-                        ForEach(page.items) { item in
-                            itemView(item, metrics: metrics)
-                        }
+                // Subtle classical running header on pages 2+
+                if pageNumber > 1 {
+                    HStack {
+                        Text((col == 0 ? entry.author : entry.workTitle).uppercased())
+                            .font(.system(size: 9, weight: .medium))
+                            .tracking(1.4)
+                            .foregroundStyle(palette.mutedInk.opacity(0.75))
+                            .lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, max(10, geom.topPad * 0.34))
+                    .padding(.leading, leadPad)
+                    .padding(.trailing, trailPad)
                 }
-                .padding(.horizontal, hPad)
-                .padding(.top, vPad)
-                .padding(.bottom, max(26, vPad))
-                .frame(width: pageW, height: pageH, alignment: .topLeading)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    if opticalTopSink > 0 {
+                        Color.clear.frame(height: opticalTopSink)
+                    }
+                    if pageNumber == 1 {
+                        firstPageHeader
+                    }
+                    ForEach(Array(page.items.enumerated()), id: \.element.id) { itemIdx, item in
+                        itemView(
+                            item,
+                            prevKind: itemIdx > 0 ? page.items[itemIdx - 1].kind : nil,
+                            geom: geom
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, leadPad)
+                .padding(.trailing, trailPad)
+                .padding(.top, geom.topPad)
+                .padding(.bottom, geom.bottomPad)
+                .frame(width: geom.pageW, height: geom.pageH, alignment: .topLeading)
 
                 VStack {
                     Spacer()
                     Text("\(pageNumber)")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(palette.mutedInk)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, 10)
                 }
             }
+
+            if showSpineShadow {
+                HStack(spacing: 0) {
+                    if col == 1 {
+                        LinearGradient(
+                            colors: [Color.black.opacity(0.11), Color.clear],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 22)
+                        Spacer()
+                    } else {
+                        Spacer()
+                        LinearGradient(
+                            colors: [Color.clear, Color.black.opacity(0.11)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                        .frame(width: 22)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
         }
-        .frame(width: pageW, height: pageH)
+        .frame(width: geom.pageW, height: geom.pageH)
         .clipped()
-        .overlay(Rectangle().strokeBorder(palette.borderHairline.opacity(0.6), lineWidth: 0.5))
+        .overlay(Rectangle().strokeBorder(palette.borderHairline.opacity(0.65), lineWidth: 0.5))
     }
 
     private var firstPageHeader: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.workTitle)
-                .font(LiteraryTypography.displayTitleFont(size: 20))
+                .font(LiteraryTypography.displayTitleFont(size: 21))
                 .foregroundStyle(palette.primaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             Text("\(entry.author) · \(entry.year)")
@@ -1388,25 +2500,30 @@ public struct BookPagedReaderView: View {
     }
 
     @ViewBuilder
-    private func itemView(_ item: BookPageItem, metrics: BookPageMetrics) -> some View {
+    private func itemView(_ item: BookPageItem, prevKind: BookPageItemKind?, geom: BookPageLayoutGeometry) -> some View {
         let family = store.preferences.fontFamily
-        let font = LiteraryTypography.passageFont(family: family, size: metrics.fontSize)
-        let spacing = max(0, metrics.lineHeight - metrics.fontSize * 1.2)
+        let font = LiteraryTypography.passageFont(family: family, size: geom.fontSize)
         let flat = item.text.replacingOccurrences(of: "\n", with: " ")
+        let stanzaGapH = max(8, CGFloat(geom.lineHeight) * 0.72)
+        let proseGapH = max(3, CGFloat(geom.fontSize) * 0.24)
+
         switch item.kind {
         case .gap:
-            Color.clear.frame(height: metrics.lineHeight)
+            Color.clear.frame(height: stanzaGapH)
         case .speaker:
             Text(item.text)
                 .font(.caption.weight(.bold))
-                .tracking(1.2)
+                .tracking(1.3)
                 .foregroundStyle(palette.accent)
-                .frame(maxWidth: .infinity, minHeight: metrics.lineHeight, alignment: .leading)
+                .padding(.bottom, 3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .prose:
             Text((item.isContinuation ? "" : "\u{2003}") + flat)
                 .font(font)
                 .foregroundStyle(palette.primaryInk)
-                .lineSpacing(spacing)
+                .lineSpacing(geom.lineSpacing)
+                .padding(.leading, item.indentPoints)
+                .padding(.top, prevKind == .prose ? proseGapH : 0)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
@@ -1424,7 +2541,7 @@ public struct BookPagedReaderView: View {
                 Text(flat)
                     .font(font)
                     .foregroundStyle(palette.primaryInk)
-                    .lineSpacing(spacing)
+                    .lineSpacing(geom.lineSpacing)
                     .padding(.leading, item.indentPoints)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1433,6 +2550,7 @@ public struct BookPagedReaderView: View {
                         Button("Ask about this line") { seminarLine = flat }
                     }
             }
+            .padding(.bottom, 2)
         }
     }
 }

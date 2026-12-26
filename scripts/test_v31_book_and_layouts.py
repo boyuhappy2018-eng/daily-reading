@@ -312,9 +312,113 @@ with sync_playwright() as pw:
     assert all(player_check.values()), f"Audiobook player check failed: {player_check}"
     print("PASS British Library ranking + audiobook player (pause/resume/seek/skip/remaining/rate/dock/persist)")
 
+    # 8. V36: Verify StPageFlip mounts cleanly (2-page desktop & 1-page mobile), full-page fill ratio (>= 78%), and audio-synced auto page turn
+    v36_desktop = page.evaluate("""() => {
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      state.envelope.preferences.pageTurnStyle = 'Page Curl';
+      state.envelope.preferences.pageDensity = 'Balanced';
+      state.envelope.preferences.fontFamily = 'Georgia';
+      state.envelope.preferences.fontSizePoints = 18;
+      openDay(4);
+      const geom = computeBookGeometry();
+      const hasStInstance = Boolean(state.pageFlipInstance);
+      const hasStWrapper = Boolean(document.querySelector('#stFlipHost .stf__wrapper'));
+      const totalPages = state.bookLastPageCount;
+      const nonFinalHeights = (state.bookPageHeights || []).slice(0, Math.max(1, totalPages - 1));
+      const minFillRatio = nonFinalHeights.length
+        ? Math.min(...nonFinalHeights.map(h => h / Math.max(1, geom.innerH)))
+        : 0;
+      const runningHeadsCount = document.querySelectorAll('.book-running-head').length;
+
+      // Test Audio-Synced Auto Page Turning across spreads on Day 4
+      const fakeAudio = { currentTime: 0, duration: 120, playbackRate: 1, paused: false, play() { return Promise.resolve(); }, pause() {} };
+      state.audioEl = fakeAudio;
+      state.audioDay = 4;
+      state.audioDuration = 120;
+      state.audioCurrentTime = 2;
+      state.isSpeaking = true;
+      state.audioPaused = false;
+      state.audioUsingFallback = false;
+      state.bookAutoFollowAudio = true;
+      state.bookAutoFollowPausedByUser = false;
+      updateBookHeaderAndFooterDOM();
+      const btnTextOn = document.getElementById('bookAudioSyncBtn')?.textContent || '';
+
+      // Advance audio to 90% -> should auto-flip to final spread
+      state.audioCurrentTime = 110;
+      fakeAudio.currentTime = 110;
+      syncBookPageToAudio();
+      const spreadAfterAudio90 = state.bookSpreadIndex;
+      const expectedLastSpread = state.bookLastSpreadCount - 1;
+
+      // Manual flip backward pauses auto-follow and surfaces "Sync Page"
+      turnBookSpread(-1, true);
+      const pausedByUser = state.bookAutoFollowPausedByUser === true;
+      const spreadAfterManualBack = state.bookSpreadIndex;
+      const btnTextSync = document.getElementById('bookAudioSyncBtn')?.textContent || '';
+
+      // Further audio ticks must respect user's manual peek
+      state.audioCurrentTime = 114;
+      fakeAudio.currentTime = 114;
+      syncBookPageToAudio();
+      const stayedOnManualSpread = state.bookSpreadIndex === spreadAfterManualBack;
+
+      // Clicking Sync Page re-engages and jumps back to current spoken spread
+      toggleBookAutoFollow();
+      const spreadAfterResync = state.bookSpreadIndex;
+      const resumedFollow = state.bookAutoFollowPausedByUser === false;
+
+      // Seeking audio to 0s jumps right back to spread 0
+      seekNarration(1);
+      const spreadAfterSeekStart = state.bookSpreadIndex;
+
+      stopNarration(true);
+      return {
+        hasStInstance,
+        hasStWrapper,
+        totalPages,
+        minFillRatio: Number(minFillRatio.toFixed(3)),
+        runningHeadsCount,
+        btnTextOn,
+        spreadAfterAudio90,
+        expectedLastSpread,
+        pausedByUser,
+        btnTextSync,
+        stayedOnManualSpread,
+        spreadAfterResync,
+        resumedFollow,
+        spreadAfterSeekStart
+      };
+    }""")
+    assert v36_desktop["hasStInstance"] and v36_desktop["hasStWrapper"], f"Desktop StPageFlip failed to mount: {v36_desktop}"
+    assert v36_desktop["minFillRatio"] >= 0.78, f"Page fill ratio too low (crammed at top?): {v36_desktop}"
+    assert v36_desktop["runningHeadsCount"] >= 1, f"Expected running headers on pages 2+: {v36_desktop}"
+    assert "Auto-Flip On" in v36_desktop["btnTextOn"], f"Expected Auto-Flip On pill: {v36_desktop}"
+    assert v36_desktop["spreadAfterAudio90"] == v36_desktop["expectedLastSpread"] and v36_desktop["expectedLastSpread"] >= 1, f"Audio did not auto-flip to final spread: {v36_desktop}"
+    assert v36_desktop["pausedByUser"] and "Sync Page" in v36_desktop["btnTextSync"], f"Manual flip did not pause auto-follow: {v36_desktop}"
+    assert v36_desktop["stayedOnManualSpread"], f"Auto-follow overrode user's manual peek: {v36_desktop}"
+    assert v36_desktop["spreadAfterResync"] == v36_desktop["expectedLastSpread"] and v36_desktop["resumedFollow"], f"Sync Page failed to resync: {v36_desktop}"
+    assert v36_desktop["spreadAfterSeekStart"] == 0, f"Seeking audio to start did not return to spread 0: {v36_desktop}"
+    print(f"PASS V36 Desktop StPageFlip + {int(v36_desktop['minFillRatio']*100)}% full-page fill + Audio Auto-Flip & Sync Page")
+
+    v36_mobile = page_m.evaluate("""() => {
+      state.envelope.preferences.layoutMode = 'Book Pages';
+      state.envelope.preferences.pageTurnStyle = 'Page Curl';
+      state.envelope.preferences.fontSizePoints = 18;
+      openDay(4);
+      return {
+        cols: state.bookLastCols,
+        hasStInstance: Boolean(state.pageFlipInstance),
+        hasStWrapper: Boolean(document.querySelector('#stFlipHost .stf__wrapper')),
+        pages: state.bookLastPageCount
+      };
+    }""")
+    assert v36_mobile["cols"] == 1 and v36_mobile["hasStInstance"] and v36_mobile["hasStWrapper"] and v36_mobile["pages"] >= 3, f"Mobile StPageFlip failed: {v36_mobile}"
+    print(f"PASS V36 Mobile 1-page StPageFlip ({v36_mobile['pages']} pages)")
+
     assert not errors, f"Desktop JS errors: {errors}"
     assert not errors_m, f"Mobile JS errors: {errors_m}"
     ctx.close()
     ctx_m.close()
     browser.close()
-    print("ALL V31 + V34 AUDIOBOOK & BRITISH VOICES CHECKS PASSED!")
+    print("ALL V31 + V34 + V36 PHYSICAL PAGE-CURL, TYPOGRAPHY & AUDIO AUTO-FLIP CHECKS PASSED!")

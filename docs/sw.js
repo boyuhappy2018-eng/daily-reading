@@ -1,8 +1,9 @@
-const CACHE_NAME = 'daily-reading-pwa-v7';
+const CACHE_NAME = 'daily-reading-pwa-v8';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './page-flip.browser.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'
