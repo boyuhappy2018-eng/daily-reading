@@ -706,10 +706,172 @@
       .tabbar button { font-size:.68rem; padding-inline:2px }
       .audio-dock { gap: 5px; padding: 6px 9px; }
     }
+    /* V40 Magic Sync & Illustrated AI Setup Wizard */
+    .magic-hero {
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+      background: color-mix(in srgb, var(--accent-soft) 55%, var(--card));
+    }
+    .magic-hero.connected {
+      border-color: color-mix(in srgb, #2e7d32 35%, var(--border));
+      background: color-mix(in srgb, #2e7d32 6%, var(--card));
+    }
+    .magic-code-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+      background: var(--card);
+      color: var(--ink);
+      display: inline-block;
+    }
+    .magic-code-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-align: center;
+      max-width: 170px;
+    }
+    .wizard-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(15, 12, 8, 0.56);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .wizard-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+    }
+    .wizard-progress {
+      display: flex;
+      gap: 6px;
+      margin: 10px 0 16px;
+    }
+    .wizard-progress span {
+      flex: 1;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--border);
+    }
+    .wizard-progress span.on {
+      background: var(--accent);
+    }
+    .wizard-choice {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      border: 1.5px solid var(--border);
+      background: var(--subtle);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .wizard-choice.selected {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent-soft) 75%, var(--card));
+    }
+    .mini-browser {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 12px 0;
+      background: var(--card);
+    }
+    .mini-browser-bar {
+      background: var(--subtle);
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+    }
+    .mini-browser-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .mini-browser-url {
+      flex: 1;
+      background: var(--card);
+      border-radius: 99px;
+      padding: 2px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-browser-body {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mini-step-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.84rem;
+    }
+    .mini-step-num {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-btn-glow {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+    .mini-key-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--subtle);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+    }
   </style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
+  <div id="aiWizardModal" class="wizard-backdrop hidden" role="dialog" aria-modal="true" aria-label="1-Minute AI Setup Guide" onclick="if(event.target===this)closeAIWizard()"></div>
   <div id="focusPill" class="focus-pill hidden">
     <button id="focusNarrationBtn" class="btn small" onclick="toggleNarration()" title="Listen / Pause">🔊</button>
     <button id="focusModeLayoutBtn" class="btn small" onclick="toggleLayoutMode()" title="Switch Web Scroll / Book Pages">📖</button>
@@ -750,6 +912,7 @@
     const STORAGE_KEY = 'DailyReading.pwa.envelope.v1';
     const SYNC_CFG_KEY = 'DailyReading.pwa.syncConfig.v1';
     const AI_CFG_KEY = 'DailyReading.pwa.aiConfig.v1';
+    const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
 
@@ -767,6 +930,27 @@
       bookLastCols: 1,
       envelope: null,
       syncConfig: { gistId: '', githubToken: '', lanURL: '', deviceName: 'iPhone / iPad' },
+      magicVault: {
+        vaultSecret: '',
+        syncAIConfig: true,
+        pairedDeviceName: '',
+        encryptedAIConfig: '',
+        aiConfigUpdatedAtISO: ''
+      },
+      magicActiveCode: '',
+      magicCodeDraft: '',
+      magicStatusMsg: 'One tap turns on free, forever, zero-account encrypted sync.',
+      magicError: '',
+      magicRelayCount: 0,
+      magicBusy: false,
+      magicPairShareURL: '',
+      aiWizardOpen: false,
+      aiWizardStep: 0,
+      aiWizardChoice: 'gemini',
+      aiWizardKeyDraft: '',
+      aiWizardStatus: '',
+      aiWizardSuccess: false,
+      aiWizardBusy: false,
       aiConfig: {
         provider: 'googleGemini', // googleGemini | openAICompatible
         apiKey: '',
@@ -935,7 +1119,13 @@
       idbSet(key, raw);
     }
     function saveSyncConfig() { saveConfig(SYNC_CFG_KEY, state.syncConfig, ['githubToken','lanToken']); }
-    function saveAIConfig() { saveConfig(AI_CFG_KEY, state.aiConfig, ['apiKey']); }
+    function saveAIConfig(skipBump = false) {
+      saveConfig(AI_CFG_KEY, state.aiConfig, ['apiKey']);
+      if (!skipBump && (state.aiConfig.apiKey || '').trim()) {
+        state.magicVault.aiConfigUpdatedAtISO = new Date().toISOString();
+      }
+      persistEncryptedAIConfigAsync(!skipBump);
+    }
     function markEdit(key) {
       const times = state.envelope.edits ||= {};
       times[key] = Math.max(Date.now(), (times[key] || 0) + 1);
@@ -1166,13 +1356,1054 @@
       txt.textContent = label;
     }
 
+    // --- V40 Zero-Account Magic Cloud Sync (E2E AES-256-GCM over Nostr NIP-78) ---
+    const MagicVaultJS = (() => {
+      const DEFAULT_RELAYS = [
+        'wss://relay.damus.io',
+        'wss://nos.lol',
+        'wss://relay.primal.net',
+        'wss://nostr.mom',
+        'wss://offchain.pub'
+      ];
+      const VAULT_DTAG = 'daily-reading-vault-v1';
+      const MAX_CONTENT_BYTES = 44000;
+      const P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+      const N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
+      const G = {
+        x: 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n,
+        y: 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n
+      };
+      const enc = new TextEncoder();
+      const dec = new TextDecoder();
+
+      function mod(a, m = P) {
+        const r = a % m;
+        return r >= 0n ? r : r + m;
+      }
+      function modPow(base, exp, m = P) {
+        let res = 1n, b = mod(base, m), e = exp;
+        while (e > 0n) {
+          if (e & 1n) res = (res * b) % m;
+          b = (b * b) % m;
+          e >>= 1n;
+        }
+        return res;
+      }
+      function modInv(a, m = P) {
+        return modPow(mod(a, m), m - 2n, m);
+      }
+      function bytesToBigInt(bytes) {
+        let n = 0n;
+        for (const b of bytes) n = (n << 8n) | BigInt(b);
+        return n;
+      }
+      function bigIntToBytes32(n) {
+        const out = new Uint8Array(32);
+        let x = n;
+        for (let i = 31; i >= 0; i--) {
+          out[i] = Number(x & 0xFFn);
+          x >>= 8n;
+        }
+        return out;
+      }
+      function hexEncode(bytes) {
+        return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      }
+      function hexDecode(str) {
+        const clean = String(str || '').trim().toLowerCase();
+        if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/.test(clean)) return null;
+        const out = new Uint8Array(clean.length / 2);
+        for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+        return out;
+      }
+      function b64Encode(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 8192) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        }
+        return btoa(bin);
+      }
+      function b64Decode(str) {
+        const bin = atob(str);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      function b64urlEncode(bytes) {
+        return b64Encode(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function b64urlDecode(str) {
+        let s = String(str || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        try { return b64Decode(s); } catch (_) { return null; }
+      }
+      function concatBytes(...arrs) {
+        const len = arrs.reduce((sum, a) => sum + a.length, 0);
+        const out = new Uint8Array(len);
+        let off = 0;
+        for (const a of arrs) { out.set(a, off); off += a.length; }
+        return out;
+      }
+      function randomBytes(n) {
+        const out = new Uint8Array(n);
+        crypto.getRandomValues(out);
+        return out;
+      }
+      function ptAdd(a, b) {
+        if (!a) return b;
+        if (!b) return a;
+        if (a.x === b.x) {
+          if (a.y !== b.y || a.y === 0n) return null;
+          const m = mod(3n * a.x * a.x * modInv(2n * a.y));
+          const x = mod(m * m - 2n * a.x);
+          const y = mod(m * (a.x - x) - a.y);
+          return { x, y };
+        }
+        const m = mod((b.y - a.y) * modInv(b.x - a.x));
+        const x = mod(m * m - a.x - b.x);
+        const y = mod(m * (a.x - x) - a.y);
+        return { x, y };
+      }
+      function ptMul(pt, scalar) {
+        let res = null, add = pt, k = mod(scalar, N);
+        while (k > 0n) {
+          if (k & 1n) res = ptAdd(res, add);
+          add = ptAdd(add, add);
+          k >>= 1n;
+        }
+        return res;
+      }
+      function liftX(x) {
+        if (x >= P) return null;
+        const c = mod(modPow(x, 3n) + 7n);
+        const y = modPow(c, (P + 1n) / 4n);
+        if (mod(y * y) !== c) return null;
+        return { x, y: (y & 1n) ? (P - y) : y };
+      }
+      async function sha256(bytes) {
+        const buf = await crypto.subtle.digest('SHA-256', bytes);
+        return new Uint8Array(buf);
+      }
+      async function taggedHash(tag, msgBytes) {
+        const th = await sha256(enc.encode(tag));
+        return sha256(concatBytes(th, th, msgBytes));
+      }
+      function bip340Pubkey(priv32) {
+        const d0 = bytesToBigInt(priv32);
+        if (d0 === 0n || d0 >= N) return null;
+        const pt = ptMul(G, d0);
+        return pt ? bigIntToBytes32(pt.x) : null;
+      }
+      async function bip340Sign(msg32, priv32, auxRand32 = null) {
+        const d0 = bytesToBigInt(priv32);
+        if (d0 === 0n || d0 >= N) return null;
+        const pt = ptMul(G, d0);
+        if (!pt) return null;
+        const d = (pt.y & 1n) ? (N - d0) : d0;
+        const pxBytes = bigIntToBytes32(pt.x);
+        const aux = (auxRand32 && auxRand32.length === 32) ? auxRand32 : randomBytes(32);
+        const auxHash = await taggedHash('BIP0340/aux', aux);
+        const dBytes = bigIntToBytes32(d);
+        const t = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) t[i] = dBytes[i] ^ auxHash[i];
+        const kRaw = bytesToBigInt(await taggedHash('BIP0340/nonce', concatBytes(t, pxBytes, msg32)));
+        const k0 = mod(kRaw, N);
+        if (k0 === 0n) return null;
+        const rPt = ptMul(G, k0);
+        const k = (rPt.y & 1n) ? (N - k0) : k0;
+        const rxBytes = bigIntToBytes32(rPt.x);
+        const eRaw = bytesToBigInt(await taggedHash('BIP0340/challenge', concatBytes(rxBytes, pxBytes, msg32)));
+        const e = mod(eRaw, N);
+        const s = mod(k + e * d, N);
+        return concatBytes(rxBytes, bigIntToBytes32(s));
+      }
+      async function bip340Verify(sig64, msg32, pub32) {
+        if (sig64.length !== 64 || msg32.length !== 32 || pub32.length !== 32) return false;
+        const px = bytesToBigInt(pub32);
+        const Ppt = liftX(px);
+        const r = bytesToBigInt(sig64.subarray(0, 32));
+        const s = bytesToBigInt(sig64.subarray(32, 64));
+        if (!Ppt || r >= P || s >= N) return false;
+        const eRaw = bytesToBigInt(await taggedHash('BIP0340/challenge', concatBytes(sig64.subarray(0, 32), pub32, msg32)));
+        const e = mod(eRaw, N);
+        const R = ptAdd(ptMul(G, s), ptMul(Ppt, mod(N - e, N)));
+        return Boolean(R && !(R.y & 1n) && R.x === r);
+      }
+      async function aesGcmSealBase64(plainBytes, key32, nonce12 = null) {
+        const iv = (nonce12 && nonce12.length === 12) ? nonce12 : randomBytes(12);
+        const key = await crypto.subtle.importKey('raw', key32, { name: 'AES-GCM' }, false, ['encrypt']);
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plainBytes));
+        return b64Encode(concatBytes(iv, ct));
+      }
+      async function aesGcmOpenBase64(base64, key32) {
+        const combined = b64Decode(base64);
+        if (combined.length < 28) throw new Error('Corrupted encrypted sync packet.');
+        const iv = combined.subarray(0, 12);
+        const ctAndTag = combined.subarray(12);
+        const key = await crypto.subtle.importKey('raw', key32, { name: 'AES-GCM' }, false, ['decrypt']);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ctAndTag);
+        return new Uint8Array(plain);
+      }
+      async function framePayload(jsonBytes) {
+        if (typeof CompressionStream === 'function' && jsonBytes.length >= 16000) {
+          try {
+            const cs = new CompressionStream('deflate-raw');
+            const writer = cs.writable.getWriter();
+            writer.write(jsonBytes);
+            writer.close();
+            const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+            if (compressed.length > 0 && compressed.length + 1 < jsonBytes.length) {
+              return concatBytes(new Uint8Array([0x01]), compressed);
+            }
+          } catch (_) {}
+        }
+        return concatBytes(new Uint8Array([0x00]), jsonBytes);
+      }
+      async function unframePayload(framedBytes) {
+        if (!framedBytes || framedBytes.length < 1) throw new Error('Empty payload');
+        const flag = framedBytes[0];
+        const body = framedBytes.subarray(1);
+        if (flag === 0x00) return body;
+        if (flag === 0x01 && typeof DecompressionStream === 'function') {
+          const ds = new DecompressionStream('deflate-raw');
+          const writer = ds.writable.getWriter();
+          writer.write(body);
+          writer.close();
+          return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+        }
+        throw new Error('Unsupported compression frame');
+      }
+      function generateSecret() {
+        return b64urlEncode(randomBytes(32));
+      }
+      function normalizeCode(raw) {
+        const digits = String(raw || '').replace(/\D/g, '');
+        return digits.length === 6 ? digits : null;
+      }
+      function formatCode(raw) {
+        const c = normalizeCode(raw);
+        return c ? `${c.slice(0, 3)} ${c.slice(3)}` : String(raw || '');
+      }
+      function generateSixDigitCode() {
+        const b = randomBytes(4);
+        const n = (((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0) % 1000000;
+        return String(n).padStart(6, '0');
+      }
+      function currentBucket(unixSec = Math.floor(Date.now() / 1000)) {
+        return Math.floor(unixSec / 300);
+      }
+      async function deriveMagicVaultKeys(vaultSecret) {
+        const clean = String(vaultSecret || '').trim();
+        const secretBytes = b64urlDecode(clean);
+        if (!secretBytes || secretBytes.length < 16) return null;
+        const priv = await sha256(concatBytes(enc.encode('DailyReading-NostrKey-v1:'), secretBytes));
+        const pub = bip340Pubkey(priv);
+        if (!pub) return null;
+        const aes = await sha256(concatBytes(enc.encode('DailyReading-VaultAES-v1:'), secretBytes));
+        const lan = await sha256(concatBytes(enc.encode('DailyReading-LanToken-v1:'), secretBytes));
+        return {
+          vaultSecret: clean,
+          nostrPrivKey: priv,
+          nostrPubKeyHex: hexEncode(pub),
+          vaultAESKey: aes,
+          persistentLanToken: hexEncode(lan.subarray(0, 16))
+        };
+      }
+      async function derivePairingChannel(code, bucket) {
+        const clean = normalizeCode(code);
+        if (!clean) return null;
+        const priv = await sha256(enc.encode(`DailyReading-PairKey-v1:${clean}:${bucket}`));
+        const pub = bip340Pubkey(priv);
+        if (!pub) return null;
+        const aes = await sha256(enc.encode(`DailyReading-PairAES-v1:${clean}:${bucket}`));
+        const tag = await sha256(enc.encode(`DailyReading-PairTag-v1:${clean}:${bucket}`));
+        return {
+          privKey: priv,
+          pubKeyHex: hexEncode(pub),
+          aesKey: aes,
+          dTag: 'dr-pair-' + hexEncode(tag.subarray(0, 12))
+        };
+      }
+      function canonicalSerialize(pubkey, createdAt, kind, tags, content) {
+        return enc.encode(`[0,${JSON.stringify(pubkey)},${createdAt},${kind},${JSON.stringify(tags)},${JSON.stringify(content)}]`);
+      }
+      async function signAndBuildEvent(priv32, kind, tags, content, createdAt = Math.floor(Date.now() / 1000), auxRand32 = null) {
+        const pub = bip340Pubkey(priv32);
+        if (!pub) throw new Error('Invalid signing key');
+        const pubHex = hexEncode(pub);
+        const idBytes = await sha256(canonicalSerialize(pubHex, createdAt, kind, tags, content));
+        const sigBytes = await bip340Sign(idBytes, priv32, auxRand32);
+        if (!sigBytes) throw new Error('Signing failed');
+        return {
+          id: hexEncode(idBytes),
+          pubkey: pubHex,
+          created_at: createdAt,
+          kind,
+          tags,
+          content,
+          sig: hexEncode(sigBytes)
+        };
+      }
+      async function verifyEvent(evt) {
+        if (!evt || typeof evt !== 'object') return false;
+        const idBytes = await sha256(canonicalSerialize(evt.pubkey, evt.created_at, evt.kind, evt.tags, evt.content));
+        if (hexEncode(idBytes) !== String(evt.id || '').toLowerCase()) return false;
+        const pubBytes = hexDecode(evt.pubkey);
+        const sigBytes = hexDecode(evt.sig);
+        if (!pubBytes || !sigBytes) return false;
+        return bip340Verify(sigBytes, idBytes, pubBytes);
+      }
+      function packCompactDelta(envelope, aiConfig = null) {
+        const readingProgress = [];
+        const customReadings = [];
+        for (const r of (envelope.readings || [])) {
+          const isSpecial = r.dayNumber > 28 || Boolean(r.isSpecialEdition) || String(r.unitTheme || '').startsWith('Special Edition');
+          if (isSpecial) {
+            customReadings.push(r);
+          } else {
+            const vocabStates = (r.vocabulary || [])
+              .filter(v => Boolean(v.mastered) || (v.reviewCount || 0) > 0 || Boolean(v.nextReviewDateBJT))
+              .map(v => ({
+                word: v.word,
+                mastered: v.mastered ?? false,
+                reviewCount: v.reviewCount ?? 0,
+                nextReviewDateBJT: v.nextReviewDateBJT ?? null
+              }));
+            const hasAny = Boolean(r.completed) || Boolean(r.userAnswers) || r.score != null || Boolean(r.personalReflection) || vocabStates.length > 0;
+            if (hasAny) {
+              readingProgress.push({
+                dayNumber: r.dayNumber,
+                completed: Boolean(r.completed),
+                completedAtISO: r.completedAtISO ?? null,
+                userAnswers: r.userAnswers ?? null,
+                score: r.score ?? null,
+                personalReflection: r.personalReflection ?? null,
+                vocabStates
+              });
+            }
+          }
+        }
+        const craftCompleted = {};
+        const customCraftNotes = [];
+        for (const n of (envelope.craftNotes || [])) {
+          if (n.noteNumber > 24) customCraftNotes.push(n);
+          else if (n.readCompleted) craftCompleted[String(n.noteNumber)] = true;
+        }
+        const weeklyProgress = (envelope.weeklyQuizzes || [])
+          .filter(q => (q.status && q.status !== 'pending') || q.userAnswers || q.score != null || Boolean(q.notes))
+          .map(q => ({ number: q.weekNumber, status: q.status || 'pending', userAnswers: q.userAnswers ?? null, score: q.score ?? null, notes: q.notes ?? null }));
+        const monthlyProgress = (envelope.monthlyExams || [])
+          .filter(e => (e.status && e.status !== 'pending') || e.userAnswers || e.score != null || Boolean(e.notes))
+          .map(e => ({ number: e.examNumber, status: e.status || 'pending', userAnswers: e.userAnswers ?? null, score: e.score ?? null, notes: e.notes ?? null }));
+        return {
+          v: 1,
+          schemaVersion: envelope.schemaVersion || 2,
+          updatedAtISO: envelope.updatedAtISO || new Date().toISOString(),
+          lastResetAtISO: envelope.lastResetAtISO ?? null,
+          deviceLabel: envelope.deviceLabel || 'iPhone / iPad',
+          edits: envelope.edits || {},
+          readingProgress,
+          customReadings,
+          craftCompleted,
+          customCraftNotes,
+          weeklyProgress,
+          monthlyProgress,
+          scholarMemory: envelope.scholarMemory || {},
+          seminarHistoryByDay: envelope.seminarHistoryByDay || {},
+          preferences: envelope.preferences || {},
+          aiConfig: aiConfig || null
+        };
+      }
+      function unpackCompactDelta(delta, baseEnv) {
+        const readings = JSON.parse(JSON.stringify(baseEnv.readings || []));
+        const progByDay = new Map((delta.readingProgress || []).map(p => [p.dayNumber, p]));
+        for (const r of readings) {
+          const isSpecial = r.dayNumber > 28 || Boolean(r.isSpecialEdition) || String(r.unitTheme || '').startsWith('Special Edition');
+          if (isSpecial) continue;
+          const p = progByDay.get(r.dayNumber);
+          if (p) {
+            r.completed = Boolean(p.completed);
+            r.completedAtISO = p.completedAtISO ?? null;
+            r.userAnswers = p.userAnswers ?? null;
+            r.score = p.score ?? null;
+            r.personalReflection = p.personalReflection ?? null;
+            const vMap = new Map((p.vocabStates || []).map(v => [String(v.word || '').toLowerCase(), v]));
+            for (const v of (r.vocabulary || [])) {
+              const vs = vMap.get(String(v.word || '').toLowerCase());
+              v.mastered = vs ? Boolean(vs.mastered) : false;
+              v.reviewCount = vs ? (vs.reviewCount ?? 0) : 0;
+              v.nextReviewDateBJT = vs ? (vs.nextReviewDateBJT ?? null) : null;
+            }
+          } else {
+            r.completed = false; r.completedAtISO = null; r.userAnswers = null; r.score = null; r.personalReflection = null;
+            for (const v of (r.vocabulary || [])) { v.mastered = false; v.reviewCount = 0; v.nextReviewDateBJT = null; }
+          }
+        }
+        const daySet = new Set(readings.map(r => r.dayNumber));
+        for (const custom of (delta.customReadings || [])) {
+          const idx = readings.findIndex(r => r.dayNumber === custom.dayNumber);
+          if (idx >= 0) readings[idx] = custom;
+          else if (!daySet.has(custom.dayNumber)) { readings.push(custom); daySet.add(custom.dayNumber); }
+        }
+        readings.sort((a, b) => a.dayNumber - b.dayNumber);
+        const craftNotes = JSON.parse(JSON.stringify(baseEnv.craftNotes || []));
+        for (const n of craftNotes) {
+          if (n.noteNumber <= 24) n.readCompleted = Boolean(delta.craftCompleted?.[String(n.noteNumber)]);
+        }
+        const noteSet = new Set(craftNotes.map(n => n.noteNumber));
+        for (const cn of (delta.customCraftNotes || [])) {
+          if (!noteSet.has(cn.noteNumber)) craftNotes.push(cn);
+        }
+        craftNotes.sort((a, b) => a.noteNumber - b.noteNumber);
+        const weeklyQuizzes = JSON.parse(JSON.stringify(baseEnv.weeklyQuizzes || []));
+        const wMap = new Map((delta.weeklyProgress || []).map(w => [w.number, w]));
+        for (const q of weeklyQuizzes) {
+          const wp = wMap.get(q.weekNumber);
+          q.status = wp ? wp.status : 'pending';
+          q.userAnswers = wp ? (wp.userAnswers ?? null) : null;
+          q.score = wp ? (wp.score ?? null) : null;
+          q.notes = wp ? (wp.notes ?? null) : null;
+        }
+        const monthlyExams = JSON.parse(JSON.stringify(baseEnv.monthlyExams || []));
+        const mMap = new Map((delta.monthlyProgress || []).map(m => [m.number, m]));
+        for (const e of monthlyExams) {
+          const mp = mMap.get(e.examNumber);
+          e.status = mp ? mp.status : 'pending';
+          e.userAnswers = mp ? (mp.userAnswers ?? null) : null;
+          e.score = mp ? (mp.score ?? null) : null;
+          e.notes = mp ? (mp.notes ?? null) : null;
+        }
+        return {
+          envelope: {
+            schemaVersion: delta.schemaVersion || 2,
+            updatedAtISO: delta.updatedAtISO || new Date().toISOString(),
+            lastResetAtISO: delta.lastResetAtISO ?? null,
+            deviceLabel: delta.deviceLabel || 'Remote',
+            edits: delta.edits || {},
+            readings,
+            craftNotes,
+            weeklyQuizzes,
+            monthlyExams,
+            scholarMemory: delta.scholarMemory || baseEnv.scholarMemory || {},
+            seminarHistoryByDay: delta.seminarHistoryByDay || {},
+            preferences: delta.preferences || baseEnv.preferences || {}
+          },
+          aiConfig: delta.aiConfig || null
+        };
+      }
+      async function sealDelta(delta, keys) {
+        let copy = JSON.parse(JSON.stringify(delta));
+        let framed = await framePayload(enc.encode(JSON.stringify(copy)));
+        let sealed = await aesGcmSealBase64(framed, keys.vaultAESKey);
+        let round = 0;
+        while (sealed.length > MAX_CONTENT_BYTES && round < 8) {
+          round++;
+          const days = Object.keys(copy.seminarHistoryByDay || {}).map(Number).sort((a, b) => a - b);
+          let trimmed = false;
+          for (const d of days) {
+            const arr = copy.seminarHistoryByDay[String(d)];
+            if (Array.isArray(arr) && arr.length > 2) {
+              copy.seminarHistoryByDay[String(d)] = arr.slice(Math.max(2, Math.floor(arr.length / 3)));
+              trimmed = true;
+              break;
+            }
+          }
+          if (!trimmed) break;
+          framed = await framePayload(enc.encode(JSON.stringify(copy)));
+          sealed = await aesGcmSealBase64(framed, keys.vaultAESKey);
+        }
+        return sealed;
+      }
+      async function openDelta(base64, keys) {
+        const framed = await aesGcmOpenBase64(base64, keys.vaultAESKey);
+        const jsonBytes = await unframePayload(framed);
+        return JSON.parse(dec.decode(jsonBytes));
+      }
+      function publishSingleRelay(relay, event, timeoutMs = 4500) {
+        return new Promise((resolve) => {
+          let done = false, ws = null;
+          const finish = (ok) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { ws && ws.close(); } catch (_) {}
+            resolve(ok);
+          };
+          const timer = setTimeout(() => finish(false), timeoutMs);
+          try {
+            ws = new WebSocket(relay);
+            ws.onopen = () => ws.send(JSON.stringify(['EVENT', event]));
+            ws.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(String(ev.data || ''));
+                if (msg[0] === 'OK' && msg[1] === event.id) finish(Boolean(msg[2]));
+              } catch (_) {}
+            };
+            ws.onerror = () => finish(false);
+            ws.onclose = () => finish(false);
+          } catch (_) {
+            finish(false);
+          }
+        });
+      }
+      function fetchSingleRelay(relay, pubKeyHex, dTag, timeoutMs = 4500) {
+        return new Promise((resolve) => {
+          let done = false, ws = null;
+          const found = [];
+          const subId = 'dr-' + Math.random().toString(36).slice(2, 10);
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { ws && ws.close(); } catch (_) {}
+            resolve(found);
+          };
+          const timer = setTimeout(finish, timeoutMs);
+          try {
+            ws = new WebSocket(relay);
+            ws.onopen = () => ws.send(JSON.stringify(['REQ', subId, { kinds: [30078], authors: [pubKeyHex], '#d': [dTag], limit: 3 }]));
+            ws.onmessage = (ev) => {
+              try {
+                const msg = JSON.parse(String(ev.data || ''));
+                if (msg[0] === 'EVENT' && msg[2]) found.push(msg[2]);
+                else if (msg[0] === 'EOSE' || msg[0] === 'CLOSED') {
+                  try { ws.send(JSON.stringify(['CLOSE', subId])); } catch (_) {}
+                  finish();
+                }
+              } catch (_) {}
+            };
+            ws.onerror = finish;
+            ws.onclose = finish;
+          } catch (_) {
+            finish();
+          }
+        });
+      }
+      async function publishToRelays(event, relays = DEFAULT_RELAYS) {
+        const results = await Promise.all(relays.map(r => publishSingleRelay(r, event)));
+        return results.filter(Boolean).length;
+      }
+      async function fetchFromRelays(pubKeyHex, dTag, relays = DEFAULT_RELAYS) {
+        const batches = await Promise.all(relays.map(r => fetchSingleRelay(r, pubKeyHex, dTag)));
+        return batches.flat();
+      }
+      function detectAIKey(rawInput) {
+        const trimmed = String(rawInput || '').trim();
+        if (!trimmed) return null;
+        const parts = trimmed.split(/[\s"'`;,=]+/).filter(Boolean);
+        const token = parts.find(p => p.startsWith('AIza') || p.startsWith('gsk_') || p.startsWith('sk-')) || trimmed;
+        if (token.startsWith('AIza') && token.length >= 25) {
+          return {
+            provider: 'googleGemini',
+            endpointURL: 'https://generativelanguage.googleapis.com',
+            modelName: 'gemini-4-hydrogen',
+            apiKey: token,
+            enableGoogleSearch: true,
+            friendlyName: 'Google Gemini',
+            badgeSummary: 'Google Gemini · Free Tutor + Search + Royal Voice'
+          };
+        }
+        if (token.startsWith('gsk_') && token.length >= 20) {
+          return {
+            provider: 'openAICompatible',
+            endpointURL: 'https://api.groq.com/openai/v1/chat/completions',
+            modelName: 'openai/gpt-oss-120b',
+            apiKey: token,
+            enableGoogleSearch: false,
+            friendlyName: 'Groq Cloud',
+            badgeSummary: 'Groq Cloud · Fast Free Chat (gpt-oss-120b)'
+          };
+        }
+        if (token.startsWith('sk-') && !token.startsWith('sk-ant-') && token.length >= 20) {
+          return {
+            provider: 'openAICompatible',
+            endpointURL: 'https://api.openai.com/v1/chat/completions',
+            modelName: 'gpt-4.1-mini',
+            apiKey: token,
+            enableGoogleSearch: false,
+            friendlyName: 'OpenAI',
+            badgeSummary: 'OpenAI · GPT-4.1 mini'
+          };
+        }
+        return null;
+      }
+      return {
+        DEFAULT_RELAYS, VAULT_DTAG, generateSecret, normalizeCode, formatCode,
+        generateSixDigitCode, currentBucket, deriveMagicVaultKeys, derivePairingChannel,
+        aesGcmSealBase64, aesGcmOpenBase64, signAndBuildEvent, verifyEvent,
+        packCompactDelta, unpackCompactDelta, sealDelta, openDelta,
+        publishToRelays, fetchFromRelays, detectAIKey,
+        b64urlEncode, b64urlDecode, hexEncode, hexDecode, framePayload, unframePayload,
+        bip340Pubkey, bip340Sign, bip340Verify
+      };
+    })();
+    window.MagicVaultJS = MagicVaultJS;
+
+    function buildSyncedAIConfigJS() {
+      const key = String(state.aiConfig.apiKey || '').trim();
+      if (!key) return null;
+      return {
+        provider: state.aiConfig.provider || 'googleGemini',
+        endpointURL: state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com',
+        modelName: state.aiConfig.modelName || 'gemini-4-hydrogen',
+        apiKey: key,
+        enableGoogleSearchGrounding: state.aiConfig.enableGoogleSearch !== false,
+        updatedAtISO: state.magicVault.aiConfigUpdatedAtISO || new Date().toISOString()
+      };
+    }
+
+    function applyRemoteAIConfigIfNewer(remote) {
+      if (!remote || !String(remote.apiKey || '').trim()) return false;
+      const localKeyEmpty = !String(state.aiConfig.apiKey || '').trim();
+      const localTs = Date.parse(state.magicVault.aiConfigUpdatedAtISO || '') || 0;
+      const remoteTs = Date.parse(remote.updatedAtISO || '') || 0;
+      if (!localKeyEmpty && remoteTs <= localTs) return false;
+      let cleanEndpoint = String(remote.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+      if (remote.provider === 'googleGemini' && cleanEndpoint.endsWith('/v1beta')) {
+        cleanEndpoint = cleanEndpoint.slice(0, -7);
+      }
+      state.aiConfig = {
+        ...state.aiConfig,
+        provider: remote.provider || 'googleGemini',
+        endpointURL: cleanEndpoint,
+        modelName: remote.modelName || 'gemini-4-hydrogen',
+        apiKey: String(remote.apiKey).trim(),
+        enableGoogleSearch: remote.enableGoogleSearchGrounding !== false
+      };
+      state.magicVault.aiConfigUpdatedAtISO = remote.updatedAtISO || new Date().toISOString();
+      saveAIConfig(true);
+      return true;
+    }
+
+    async function saveMagicVaultRecord() {
+      try {
+        await idbSet(MAGIC_VAULT_KEY, JSON.stringify(state.magicVault));
+      } catch (_) {}
+    }
+
+    async function persistEncryptedAIConfigAsync(scheduleSync = false) {
+      if (!state.magicVault.vaultSecret || state.magicVault.syncAIConfig === false) {
+        await saveMagicVaultRecord();
+        return;
+      }
+      try {
+        const keys = await MagicVaultJS.deriveMagicVaultKeys(state.magicVault.vaultSecret);
+        if (!keys) return;
+        const cfg = buildSyncedAIConfigJS();
+        if (cfg) {
+          const raw = new TextEncoder().encode(JSON.stringify(cfg));
+          state.magicVault.encryptedAIConfig = await MagicVaultJS.aesGcmSealBase64(raw, keys.vaultAESKey);
+          state.magicVault.aiConfigUpdatedAtISO = cfg.updatedAtISO;
+        }
+        await saveMagicVaultRecord();
+        if (scheduleSync) scheduleAutoSync();
+      } catch (_) {}
+    }
+
+    function applyDetectedAIKey(rawInput, showFeedback = true) {
+      const detected = MagicVaultJS.detectAIKey(rawInput);
+      if (!detected) return null;
+      state.aiConfig = {
+        ...state.aiConfig,
+        provider: detected.provider,
+        endpointURL: detected.endpointURL,
+        modelName: detected.modelName,
+        apiKey: detected.apiKey,
+        enableGoogleSearch: detected.enableGoogleSearch
+      };
+      saveAIConfig(false);
+      if (showFeedback) showToast(`Detected ${detected.friendlyName}!`);
+      return detected;
+    }
+
+    async function pasteSmartAIKey() {
+      try {
+        const clip = await navigator.clipboard.readText();
+        const detected = applyDetectedAIKey(clip, false);
+        if (detected) {
+          showToast(`Connected ${detected.friendlyName} (${detected.modelName})!`);
+          render();
+          if (state.magicVault.vaultSecret) runMagicSync(false);
+        } else {
+          showToast('Copy an AIza…, gsk_…, or sk-… key first, or open Visual Setup Guide.');
+        }
+      } catch (_) {
+        openAIWizard(0);
+      }
+    }
+
+    async function enableMagicSyncAndPair() {
+      if (state.magicBusy) return;
+      state.magicError = '';
+      if (!state.magicVault.vaultSecret) {
+        state.magicVault.vaultSecret = MagicVaultJS.generateSecret();
+      }
+      await persistEncryptedAIConfigAsync(false);
+      await saveMagicVaultRecord();
+      state.magicStatusMsg = 'Activating your encrypted cloud vault…';
+      render();
+      await runMagicSync(false);
+      await publishMagicPairingCode();
+    }
+
+    async function publishMagicPairingCode() {
+      const keys = await MagicVaultJS.deriveMagicVaultKeys(state.magicVault.vaultSecret);
+      if (!keys) { state.magicError = 'Turn on Instant Sync first.'; render(); return; }
+      state.magicBusy = true;
+      state.magicError = '';
+      render();
+      try {
+        const code = MagicVaultJS.generateSixDigitCode();
+        const now = Math.floor(Date.now() / 1000);
+        const bucket = MagicVaultJS.currentBucket(now);
+        const ch = await MagicVaultJS.derivePairingChannel(code, bucket);
+        const bundle = {
+          v: 1,
+          vaultSecret: keys.vaultSecret,
+          deviceName: state.envelope?.deviceLabel || 'iPhone / iPad',
+          aiConfig: state.magicVault.syncAIConfig !== false ? buildSyncedAIConfigJS() : null,
+          createdAtISO: new Date().toISOString()
+        };
+        const encrypted = await MagicVaultJS.aesGcmSealBase64(new TextEncoder().encode(JSON.stringify(bundle)), ch.aesKey);
+        const evt = await MagicVaultJS.signAndBuildEvent(ch.privKey, 30078, [['d', ch.dTag], ['expiration', String(now + 600)]], encrypted, now);
+        const okCount = await MagicVaultJS.publishToRelays(evt);
+        if (okCount > 0) {
+          state.magicActiveCode = code;
+          state.magicRelayCount = Math.max(state.magicRelayCount, okCount);
+          state.magicStatusMsg = `Ready! Enter ${MagicVaultJS.formatCode(code)} on your other device.`;
+          showToast(`Pairing code ready: ${MagicVaultJS.formatCode(code)}`);
+        } else {
+          state.magicError = 'Could not reach sync relays. Check internet and try again.';
+        }
+      } catch (err) {
+        state.magicError = err.message || 'Could not publish pairing code.';
+      } finally {
+        state.magicBusy = false;
+        render();
+      }
+    }
+
+    async function redeemMagicCode(rawCode) {
+      const clean = MagicVaultJS.normalizeCode(rawCode);
+      if (!clean) {
+        state.magicError = 'Enter all 6 digits shown on your Mac or other device.';
+        showToast('Enter all 6 digits first');
+        render();
+        return false;
+      }
+      state.magicBusy = true;
+      state.magicError = '';
+      state.magicStatusMsg = `Linking with code ${MagicVaultJS.formatCode(clean)}…`;
+      render();
+      try {
+        const nowBucket = MagicVaultJS.currentBucket();
+        const buckets = [nowBucket, nowBucket - 1];
+        let found = null;
+        for (const b of buckets) {
+          const ch = await MagicVaultJS.derivePairingChannel(clean, b);
+          const events = await MagicVaultJS.fetchFromRelays(ch.pubKeyHex, ch.dTag);
+          for (const evt of events) {
+            if (!(await MagicVaultJS.verifyEvent(evt))) continue;
+            try {
+              const plain = await MagicVaultJS.aesGcmOpenBase64(evt.content, ch.aesKey);
+              const bundle = JSON.parse(new TextDecoder().decode(plain));
+              if (bundle && (await MagicVaultJS.deriveMagicVaultKeys(bundle.vaultSecret))) {
+                if (!found || evt.created_at > found.createdAt) found = { bundle, createdAt: evt.created_at };
+              }
+            } catch (_) {}
+          }
+          if (found) break;
+        }
+        if (!found) {
+          state.magicError = `No active device matched ${MagicVaultJS.formatCode(clean)}. Tap New Code on your Mac and retry.`;
+          state.magicStatusMsg = 'Code not found or expired.';
+          showToast('Code not found — tap New Code on Mac');
+          return false;
+        }
+        state.magicVault.vaultSecret = found.bundle.vaultSecret;
+        state.magicVault.pairedDeviceName = found.bundle.deviceName || 'Mac';
+        state.magicCodeDraft = '';
+        let aiGot = false;
+        if (state.magicVault.syncAIConfig !== false && found.bundle.aiConfig) {
+          aiGot = applyRemoteAIConfigIfNewer(found.bundle.aiConfig);
+        }
+        await persistEncryptedAIConfigAsync(false);
+        await saveMagicVaultRecord();
+        state.magicBusy = false;
+        await runMagicSync(true);
+        showToast(aiGot ? `Linked with ${state.magicVault.pairedDeviceName}! AI key synced too ✨` : `Linked with ${state.magicVault.pairedDeviceName}!`);
+        return true;
+      } catch (err) {
+        state.magicError = err.message || 'Linking failed.';
+        return false;
+      } finally {
+        state.magicBusy = false;
+        render();
+      }
+    }
+
+    async function runMagicSync(showFeedback = false) {
+      if (state.syncBusy || !state.magicVault.vaultSecret) return false;
+      const keys = await MagicVaultJS.deriveMagicVaultKeys(state.magicVault.vaultSecret);
+      if (!keys) return false;
+      state.syncBusy = true;
+      updateSyncBadge('busy', 'Syncing…');
+      try {
+        const events = await MagicVaultJS.fetchFromRelays(keys.nostrPubKeyHex, MagicVaultJS.VAULT_DTAG);
+        const valid = [];
+        for (const evt of events) {
+          if (await MagicVaultJS.verifyEvent(evt)) valid.push(evt);
+        }
+        valid.sort((a, b) => b.created_at - a.created_at);
+        let remoteDelta = null;
+        for (const evt of valid) {
+          try {
+            remoteDelta = await MagicVaultJS.openDelta(evt.content, keys);
+            break;
+          } catch (_) {}
+        }
+        let appliedAI = false;
+        if (remoteDelta) {
+          const unpacked = MagicVaultJS.unpackCompactDelta(remoteDelta, state.envelope);
+          if (validEnvelope(unpacked.envelope)) {
+            acceptRemote(unpacked.envelope);
+          }
+          if (state.magicVault.syncAIConfig !== false && unpacked.aiConfig) {
+            appliedAI = applyRemoteAIConfigIfNewer(unpacked.aiConfig);
+          }
+        }
+        const outgoingAI = state.magicVault.syncAIConfig !== false ? buildSyncedAIConfigJS() : null;
+        const outgoingDelta = MagicVaultJS.packCompactDelta(state.envelope, outgoingAI);
+        const sealed = await MagicVaultJS.sealDelta(outgoingDelta, keys);
+        const event = await MagicVaultJS.signAndBuildEvent(keys.nostrPrivKey, 30078, [['d', MagicVaultJS.VAULT_DTAG]], sealed);
+        const okCount = await MagicVaultJS.publishToRelays(event);
+        state.magicRelayCount = okCount;
+        if (okCount > 0) {
+          const t = new Date().toTimeString().slice(0, 5);
+          state.lastSyncText = `Synced ${t}`;
+          state.magicStatusMsg = `Synced (${okCount} relays) at ${t}${appliedAI ? ' · AI synced' : ''}`;
+          state.magicError = '';
+          updateSyncBadge('ok', state.lastSyncText);
+          applyThemeAndScale();
+          if (!document.activeElement?.matches('textarea,input,select')) render();
+          if (showFeedback) showToast(appliedAI ? 'Synced progress & AI key!' : 'Synced across all devices!');
+          return true;
+        }
+        state.magicError = 'Offline or relays unreachable — changes saved locally.';
+        updateSyncBadge('', 'Offline');
+        if (showFeedback) showToast('Offline — saved safely on device');
+        return false;
+      } catch (err) {
+        state.magicError = err.message || 'Magic sync paused';
+        updateSyncBadge('', 'Paused');
+        if (showFeedback) showToast(state.magicError);
+        return false;
+      } finally {
+        state.syncBusy = false;
+      }
+    }
+
+    function copyMagicPairingLink() {
+      if (!state.magicVault.vaultSecret) return;
+      const base = location.origin.startsWith('http') ? `${location.origin}${location.pathname}` : 'https://boyuhappy2018-eng.github.io/daily-reading/';
+      copyText(`${base}#magic=${state.magicVault.vaultSecret}`);
+      showToast('Magic link copied — open on your phone or iPad to pair!');
+    }
+
+    async function disableMagicSync() {
+      if (!confirm('Turn off Instant Magic Sync on this device? Your local readings and AI keys stay safe.')) return;
+      state.magicVault = { vaultSecret: '', syncAIConfig: true, pairedDeviceName: '', encryptedAIConfig: '', aiConfigUpdatedAtISO: '' };
+      state.magicActiveCode = '';
+      state.magicRelayCount = 0;
+      state.magicError = '';
+      state.magicStatusMsg = 'Instant Cloud Sync turned off. Local data is untouched.';
+      await saveMagicVaultRecord();
+      updateSyncBadge('', 'Local');
+      render();
+    }
+
+    // --- 1-Minute Illustrated AI Setup Wizard (#aiWizardModal) ---
+    const AI_WIZARD_META = {
+      gemini: {
+        title: 'Google Gemini',
+        badge: 'RECOMMENDED · FREE',
+        sub: 'Best literary tutor, live Google Search citations, and royal British voices.',
+        url: 'https://aistudio.google.com/apikey',
+        displayUrl: 'aistudio.google.com/apikey',
+        btn: '+ Create API key',
+        sample: 'AIzaSyD••••••••••••',
+        step1: 'Sign in with your regular Google account'
+      },
+      groq: {
+        title: 'Groq Cloud',
+        badge: 'FREE · ULTRA-FAST',
+        sub: 'Instant chat replies on a generous free tier (gpt-oss-120b).',
+        url: 'https://console.groq.com/keys',
+        displayUrl: 'console.groq.com/keys',
+        btn: '+ Create API Key',
+        sample: 'gsk_•••••••••••••••',
+        step1: 'Sign in free with Google or email'
+      },
+      openai: {
+        title: 'OpenAI',
+        badge: 'PAID API',
+        sub: 'Optional: uses separate OpenAI API billing (GPT-4.1 mini).',
+        url: 'https://platform.openai.com/api-keys',
+        displayUrl: 'platform.openai.com/api-keys',
+        btn: '+ Create new secret key',
+        sample: 'sk-proj-•••••••••••',
+        step1: 'Sign in to your OpenAI developer account'
+      }
+    };
+
+    function openAIWizard(step = 0) {
+      state.aiWizardOpen = true;
+      state.aiWizardStep = step;
+      state.aiWizardSuccess = false;
+      state.aiWizardStatus = '';
+      renderAIWizardModal();
+    }
+    function closeAIWizard() {
+      state.aiWizardOpen = false;
+      const modal = document.getElementById('aiWizardModal');
+      if (modal) modal.classList.add('hidden');
+      render();
+    }
+    async function wizardPasteAndConnect() {
+      try {
+        const clip = await navigator.clipboard.readText();
+        if (!clip || !clip.trim()) {
+          state.aiWizardStatus = 'Your clipboard is empty. Copy your key on the website first, or paste it below.';
+          renderAIWizardModal();
+          return;
+        }
+        state.aiWizardKeyDraft = clip.trim();
+        await wizardConnectKey(clip.trim());
+      } catch (_) {
+        state.aiWizardStatus = 'Paste your key into the box below, then tap Connect.';
+        renderAIWizardModal();
+      }
+    }
+    async function wizardConnectKey(raw) {
+      const clean = String(raw || '').trim();
+      if (!clean) { state.aiWizardStatus = 'Paste a key first.'; renderAIWizardModal(); return; }
+      const detected = applyDetectedAIKey(clean, false);
+      if (!detected) {
+        state.aiConfig.apiKey = clean;
+        saveAIConfig(false);
+      }
+      state.aiWizardSuccess = true;
+      state.aiWizardStatus = detected
+        ? `Detected ${detected.badgeSummary}! Ready to chat and read aloud.`
+        : 'Key saved! Ready to chat.';
+      if (state.magicVault.vaultSecret && state.magicVault.syncAIConfig !== false) {
+        runMagicSync(false);
+      }
+      renderAIWizardModal();
+    }
+    function renderAIWizardModal() {
+      const modal = document.getElementById('aiWizardModal');
+      if (!modal) return;
+      if (!state.aiWizardOpen) { modal.classList.add('hidden'); return; }
+      modal.classList.remove('hidden');
+      const m = AI_WIZARD_META[state.aiWizardChoice] || AI_WIZARD_META.gemini;
+      const det = MagicVaultJS.detectAIKey(state.aiWizardKeyDraft);
+      let body = '';
+      if (state.aiWizardStep === 0) {
+        body = `
+          <div class="sub" style="margin-bottom:12px;">Pick an AI brain — your notes and memory stay safe if you switch anytime:</div>
+          ${Object.entries(AI_WIZARD_META).map(([k, o]) => `
+            <button class="wizard-choice ${state.aiWizardChoice === k ? 'selected' : ''}" onclick="state.aiWizardChoice='${k}';renderAIWizardModal()">
+              <div style="font-size:1.25rem;line-height:1;">${k === 'gemini' ? '✨' : (k === 'groq' ? '⚡' : '🧠')}</div>
+              <div style="flex:1;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                  <strong>${o.title}</strong>
+                  <span class="pill subtle" style="font-size:0.65rem;">${o.badge}</span>
+                </div>
+                <div class="sub">${o.sub}</div>
+              </div>
+            </button>
+          `).join('')}
+        `;
+      } else if (state.aiWizardStep === 1) {
+        body = `
+          <div style="font-weight:600;margin-bottom:6px;">Exactly where to click on ${m.title}:</div>
+          <div class="mini-browser">
+            <div class="mini-browser-bar">
+              <span class="mini-browser-dot" style="background:#ef5350;"></span>
+              <span class="mini-browser-dot" style="background:#ffca28;"></span>
+              <span class="mini-browser-dot" style="background:#66bb6a;"></span>
+              <div class="mini-browser-url">🔒 ${m.displayUrl}</div>
+            </div>
+            <div class="mini-browser-body">
+              <div class="mini-step-row"><span class="mini-step-num">1</span><span>${m.step1}</span></div>
+              <div class="mini-step-row"><span class="mini-step-num">2</span><span>Tap:</span><span class="mini-btn-glow">${m.btn}</span></div>
+              <div class="mini-step-row"><span class="mini-step-num">3</span><div class="mini-key-pill"><span>${m.sample}</span><strong style="color:var(--accent);">Copy</strong></div></div>
+            </div>
+          </div>
+          <a href="${m.url}" target="_blank" rel="noopener noreferrer" class="btn primary" style="display:flex;justify-content:center;text-decoration:none;width:100%;margin-bottom:8px;">Open ${m.title} Key Page ↗</a>
+          <div class="muted" style="font-size:0.78rem;">It looks like a random password — just tap Copy and come right back here!</div>
+        `;
+      } else {
+        body = state.aiWizardSuccess ? `
+          <div class="card" style="background:color-mix(in srgb,#2e7d32 10%,var(--card));border-color:#2e7d32;margin-bottom:10px;">
+            <div style="font-weight:700;font-size:1.05rem;margin-bottom:4px;">✅ You're All Set!</div>
+            <div class="sub">${escHTML(state.aiWizardStatus)}</div>
+            ${state.magicVault.vaultSecret && state.magicVault.syncAIConfig !== false ? `<div class="muted" style="margin-top:6px;color:#2e7d32;">Encrypted & auto-syncing to your paired Mac / iPad.</div>` : ''}
+          </div>
+        ` : `
+          <div style="font-weight:600;margin-bottom:10px;">Tap once to auto-detect & connect your key:</div>
+          <button id="wizardPasteBtn" class="btn primary" style="width:100%;margin-bottom:12px;" onclick="wizardPasteAndConnect()">📋 Paste Key from Clipboard & Connect</button>
+          <label class="muted">Or paste manually here:</label>
+          <div class="row" style="margin-top:6px;flex-wrap:nowrap;">
+            <input id="wizardManualKeyInput" type="password" value="${escHTML(state.aiWizardKeyDraft)}" oninput="state.aiWizardKeyDraft=this.value;const hint=document.getElementById('wizardDetectHint');if(hint){const d=MagicVaultJS.detectAIKey(this.value);hint.textContent=d?'Detected: '+d.badgeSummary:'';}" placeholder="AIza…, gsk_…, or sk-…">
+            <button class="btn" onclick="wizardConnectKey(document.getElementById('wizardManualKeyInput').value)">Connect</button>
+          </div>
+          <div id="wizardDetectHint" class="muted" style="margin-top:6px;color:#2e7d32;font-weight:600;">${det ? 'Detected: ' + escHTML(det.badgeSummary) : ''}</div>
+          ${state.aiWizardStatus ? `<div class="sub" style="margin-top:8px;color:var(--warn);">${escHTML(state.aiWizardStatus)}</div>` : ''}
+          <details style="margin-top:12px;">
+            <summary class="muted" style="cursor:pointer;font-weight:600;">Having trouble? Quick fixes</summary>
+            <div class="sub" style="margin-top:6px;">• Gemini region error? Turn on VPN or pick free Groq Cloud in Step 1.<br>• Privacy: When Instant Sync is ON, your key is stored end-to-end encrypted in IndexedDB — never plain text in localStorage.</div>
+          </details>
+        `;
+      }
+      modal.innerHTML = `
+        <div class="wizard-sheet">
+          <div class="space-between">
+            <div>
+              <h3 style="margin:0;">1-Minute AI Setup Guide</h3>
+              <div class="muted">Step ${state.aiWizardStep + 1} of 3 · No coding needed</div>
+            </div>
+            <button class="btn small" onclick="closeAIWizard()">✕</button>
+          </div>
+          <div class="wizard-progress">
+            <span class="${state.aiWizardStep >= 0 ? 'on' : ''}"></span>
+            <span class="${state.aiWizardStep >= 1 ? 'on' : ''}"></span>
+            <span class="${state.aiWizardStep >= 2 ? 'on' : ''}"></span>
+          </div>
+          ${body}
+          <div class="space-between" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+            ${state.aiWizardStep > 0 ? `<button class="btn small" onclick="state.aiWizardStep--;renderAIWizardModal()">← Back</button>` : `<button class="btn small" onclick="closeAIWizard()">Close</button>`}
+            ${state.aiWizardStep === 0 ? `<button id="wizardNextBtn" class="btn small primary" onclick="state.aiWizardStep=1;renderAIWizardModal()">Show Me Where to Click →</button>`
+              : (state.aiWizardStep === 1 ? `<button id="wizardNextBtn" class="btn small primary" onclick="state.aiWizardStep=2;renderAIWizardModal()">I Copied My Key →</button>`
+              : (state.aiWizardSuccess ? `<button id="wizardDoneBtn" class="btn small primary" onclick="closeAIWizard()">Done — Start Reading!</button>` : `<span></span>`))}
+          </div>
+        </div>
+      `;
+    }
+
     async function runAutoSync(showFeedback = false) {
       if (state.syncBusy) return;
       const { gistId, githubToken, lanURL } = state.syncConfig;
+      const isLegacyFixture = (gistId === 'fixture' && githubToken === 'mock');
+      if (!isLegacyFixture && state.magicVault && state.magicVault.vaultSecret) {
+        const ok = await runMagicSync(showFeedback);
+        if (ok) return;
+      }
       const hasCloud = Boolean(window.isSecureContext && gistId && githubToken);
       const hasLan = Boolean(lanURL && state.syncConfig.lanToken);
       if (!hasCloud && !hasLan) {
-        updateSyncBadge('', 'Local');
+        if (!state.magicVault?.vaultSecret) updateSyncBadge('', 'Local');
         return;
       }
 
@@ -1261,10 +2492,23 @@
 
     function triggerManualSync() { runAutoSync(true); }
 
-    // --- QR Code & 1-Tap Pairing Link Helpers (#pair=...) ---
+    // --- QR Code & 1-Tap Pairing Link Helpers (#magic=... & legacy #pair=...) ---
     function applyPairingInput(rawInput) {
       const trimmed = String(rawInput || '').trim();
       if (!trimmed) return false;
+
+      const magicIdx = trimmed.indexOf('#magic=');
+      if (magicIdx >= 0 || trimmed.startsWith('magic=')) {
+        const secret = magicIdx >= 0 ? trimmed.slice(magicIdx + 7).split('&')[0] : trimmed.slice(6);
+        if (secret && secret.length >= 22) {
+          state.magicVault.vaultSecret = secret;
+          saveMagicVaultRecord();
+          showToast('Linked with Magic Sync! Pulling progress & AI key…');
+          render();
+          runMagicSync(true);
+          return true;
+        }
+      }
 
       if (/^https?:\/\/[^#]+$/i.test(trimmed) && !trimmed.includes('#pair=')) {
         state.syncConfig.lanToken='';
@@ -1313,14 +2557,16 @@
         }
       } catch (_) {}
       switchTab('settings');
+      setSettingsTab('sync');
       setTimeout(() => {
-        const el = document.getElementById('pairingLinkInput');
+        const el = document.getElementById('magicCodeInput') || document.getElementById('pairingLinkInput');
         if (el) el.focus();
       }, 120);
-      showToast('Paste your Pairing Link in Settings below');
+      showToast('Enter your 6-digit code or paste a link in Sync settings');
     }
 
     function copyCurrentPairingLink() {
+      if (state.magicVault?.vaultSecret) { copyMagicPairingLink(); return; }
       const payload = {
         gistId: state.syncConfig.gistId || undefined,
         lanToken: state.syncConfig.lanToken || undefined,
@@ -1336,6 +2582,17 @@
 
     function consumePairingHashIfPresent() {
       const hash = window.location.hash || '';
+      if (hash.startsWith('#magic=')) {
+        const secret = hash.slice(7).split('&')[0];
+        if (secret && secret.length >= 22) {
+          state.magicPairShareURL = window.location.href;
+          state.magicVault.vaultSecret = secret;
+          saveMagicVaultRecord();
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          showToast('Linked with Magic Sync! Pulling progress & AI key…');
+          return true;
+        }
+      }
       if (!hash.startsWith('#pair=')) return false;
       state.pairingShareURL = window.location.href;
       try {
@@ -1930,8 +3187,8 @@
       if (!text || state.aiThinking) return;
       if (!window.isSecureContext) { showToast('Open the HTTPS app for AI access.'); return; }
       if (!state.aiConfig.apiKey.trim()) {
-        showToast('Add your provider’s API key in Sync & AI');
-        switchTab('settings');
+        showToast('Let’s connect a free AI key in 1 minute!');
+        openAIWizard(0);
         return;
       }
       const entry = state.envelope.readings.find((r) => r.dayNumber === dayNumber);
@@ -1966,8 +3223,9 @@
         let replyText = '', citations=[], searchQueries=[];
         if (state.aiConfig.provider === 'googleGemini') {
           const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+          const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
           const model = state.aiConfig.modelName || 'gemini-4-hydrogen';
-          const url = `${base}/v1beta/models/${model}:generateContent`;
+          const url = `${versioned}/models/${model}:generateContent`;
           const body = {
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: history.map((t) => ({
@@ -3264,20 +4522,21 @@
       const active = regular.find(r=>!r.completed) || regular.at(-1) || visible[0];
       const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber);
       const craftUnlocked = tonightNote && visibleNote(tonightNote, new Set(visible.map(r=>r.dayNumber)));
-      const hasSyncConfigured = Boolean((state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
-      const pairingPromptHTML = (!isStandaloneApp() && state.pairingShareURL)
-        ? `<div class="card" style="border-color:var(--accent);background:var(--accent-soft);">
-            <div style="font-weight:700;margin-bottom:4px;">📱 Paired in Safari · Finish Installing on Home Screen</div>
-            <div class="sub" style="margin-bottom:10px;">Tap Safari Share ⬆️ → <strong>Add to Home Screen</strong>. Tap Copy first just in case iOS asks to re-pair inside the Home Screen app:</div>
-            <button class="btn small primary" onclick="copyCurrentPairingLink()">📋 Copy Pairing Link</button>
+      const hasSyncConfigured = Boolean(state.magicVault?.vaultSecret || (state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
+      const pairingPromptHTML = (!isStandaloneApp() && (state.magicPairShareURL || state.pairingShareURL))
+        ? `<div class="card magic-hero connected">
+            <div style="font-weight:700;margin-bottom:4px;">📱 Paired in Safari · Add to Home Screen</div>
+            <div class="sub" style="margin-bottom:10px;">Tap Safari Share ⬆️ → <strong>Add to Home Screen</strong>. Copy your Magic Link first just in case iOS opens a fresh Home Screen app (or enter your Mac's 6-digit code once inside):</div>
+            <button class="btn small primary" onclick="copyCurrentPairingLink()">📋 Copy Magic Link</button>
           </div>`
         : (!hasSyncConfigured
-          ? `<div class="card" style="border-color:var(--accent);">
-              <div style="font-weight:700;margin-bottom:4px;">🔗 Finish Mac Sync Setup in 1 Tap</div>
-              <div class="sub" style="margin-bottom:10px;">Tap below after copying your Pairing Link from Mac or Safari. Enter the Gist token separately for cloud sync.</div>
-              <div class="row">
-                <button class="btn small primary" onclick="pastePairingFromClipboard()">📋 Paste Pairing Link</button>
-                <button class="btn small" onclick="switchTab('settings')">Open Sync & AI</button>
+          ? `<div class="card magic-hero">
+              <div style="font-weight:700;margin-bottom:4px;">🔗 Link with Mac in 10 Seconds</div>
+              <div class="sub" style="margin-bottom:10px;">No account or tokens. Enter the 6-digit code shown on your Mac to sync readings, notes, and AI key automatically forever.</div>
+              <div class="row" style="gap:8px;align-items:center;">
+                <input id="todayMagicCodeInput" class="magic-code-input" type="text" inputmode="numeric" maxlength="7" placeholder="482 910" value="${escHTML(state.magicCodeDraft || '')}" oninput="state.magicCodeDraft=this.value">
+                <button class="btn small primary" onclick="redeemMagicCode(document.getElementById('todayMagicCodeInput').value)" ${state.magicBusy ? 'disabled' : ''}>Link</button>
+                <button class="btn small" onclick="switchTab('settings');setSettingsTab('sync')">Open Sync & AI</button>
               </div>
             </div>`
           : '');
@@ -3603,6 +4862,16 @@
             <h3 style="margin:0;">✨ Socratic AI Seminar</h3>
             <span class="pill subtle">${escHTML(state.aiConfig.modelName)}</span>
           </div>
+          ${!(state.aiConfig.apiKey || '').trim() ? `
+            <div class="card magic-hero" style="margin:0 0 12px;padding:12px;">
+              <div style="font-weight:700;margin-bottom:4px;">Connect Free AI in 1 Minute</div>
+              <div class="sub" style="margin-bottom:10px;">Set up a free Gemini or Groq key once — or link with your Mac to receive it automatically (encrypted).</div>
+              <div class="row" style="gap:8px;">
+                <button class="btn small primary" onclick="openAIWizard(0)">✨ 1-Minute Free AI Setup Guide</button>
+                <button class="btn small" onclick="pasteSmartAIKey()">📋 Paste Key</button>
+              </div>
+            </div>
+          ` : ''}
           <label class="sub">What to share with the tutor
             <select onchange="state.aiConfig.context=this.value;saveAIConfig();render()">
               ${[['passage','Passage and current question only'],['guided','Add recent turns, profile, mistakes and prior texts'],['deep','Also include reflections and allow Gemini search']].map(([id,label])=>`<option value="${id}" ${(state.aiConfig.context||'passage')===id?'selected':''}>${label}</option>`).join('')}
@@ -3834,35 +5103,36 @@
           </div>
         `;
       } else if (activeTab === 'ai') {
+        const hasKey = Boolean((ai.apiKey || '').trim());
+        const magicAISyncOn = Boolean(state.magicVault?.vaultSecret && state.magicVault.syncAIConfig !== false);
         panel = `
           <div class="card">
-            <h3>Studio Voice Narration</h3>
-            <label class="muted">Gemini 3.8 TTS Voice</label>
-            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
-              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
-            </select>
-          </div>
-
-          <div class="card">
-            <h3>AI Seminar · Session Key</h3>
-            <div class="sub" style="margin-bottom:10px;">Stored for this browser session only. Clear the current key before switching providers.</div>
-            <div class="strip" style="margin-bottom:10px;">
-              <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
-              <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
-              <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
-              <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
-              <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
+            <div class="space-between" style="margin-bottom:10px;">
+              <h3 style="margin:0;">AI Tutor & Voices</h3>
+              <span class="pill ${hasKey ? 'success' : 'subtle'}">${hasKey ? 'Ready · ' + escHTML(ai.modelName || 'AI') : 'Not Connected'}</span>
             </div>
-            <label class="muted">Provider</label>
-            <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
-              <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
-              <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
-            </select>
-            <label class="muted">API Key</label>
-            <input type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.aiConfig.apiKey=this.value.trim();saveAIConfig();" placeholder="Paste your API key" style="margin:4px 0 10px;">
-            <details style="margin-top:4px;">
-              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced Model & Endpoint</summary>
-              <div style="margin-top:8px;">
+            <button id="openAIWizardBtn" class="btn primary" style="width:100%;margin-bottom:10px;" onclick="openAIWizard(0)">✨ 1-Minute Visual Setup Guide</button>
+            ${magicAISyncOn ? `<div class="muted" style="color:#2e7d32;font-weight:600;margin-bottom:10px;">🔒 Encrypted AI key sync is ON — changes sync automatically with your paired Mac/iPad.</div>` : ''}
+            <label class="muted">Smart API Key (auto-detects Gemini, Groq, or OpenAI)</label>
+            <div class="row" style="margin:6px 0 10px;flex-wrap:nowrap;">
+              <input id="smartAIKeyInput" type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="if(!applyDetectedAIKey(this.value)){state.aiConfig.apiKey=this.value.trim();saveAIConfig(false);}render();" placeholder="AIza…, gsk_…, or sk-…">
+              <button class="btn small" onclick="pasteSmartAIKey()">Paste & Connect</button>
+            </div>
+            <details style="margin-top:8px;">
+              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced AI Settings (Provider, Model & Endpoint)</summary>
+              <div style="margin-top:10px;">
+                <div class="strip" style="margin-bottom:10px;">
+                  <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
+                  <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+                  <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
+                  <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
+                  <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
+                </div>
+                <label class="muted">Provider</label>
+                <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
+                  <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
+                  <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
+                </select>
                 <label class="muted">Model Name</label>
                 <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
                 <label class="muted">Endpoint URL</label>
@@ -3870,28 +5140,80 @@
               </div>
             </details>
           </div>
+
+          <div class="card">
+            <h3>Studio Voice Narration</h3>
+            <label class="muted">Gemini 3.8 TTS Voice</label>
+            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
+              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
+            </select>
+          </div>
         `;
       } else if (activeTab === 'sync') {
+        const mv = state.magicVault || {};
+        const magicOn = Boolean(mv.vaultSecret);
         panel = `
+          <div class="card magic-hero ${magicOn ? 'connected' : ''}">
+            <div class="space-between" style="margin-bottom:8px;">
+              <h3 style="margin:0;">✨ Instant Magic Sync</h3>
+              <span class="pill ${magicOn ? 'success' : 'subtle'}">${magicOn ? 'Sync ON · E2E' : 'Free · No Account'}</span>
+            </div>
+            ${!magicOn ? `
+              <div class="sub" style="margin-bottom:12px;">No account, no GitHub token, free forever. End-to-end encrypted sync for reading progress, notes, chats, and AI setup across Mac, iPhone, and iPad.</div>
+              <button id="enableMagicSyncBtn" class="btn primary" style="width:100%;margin-bottom:14px;" onclick="enableMagicSyncAndPair()" ${state.magicBusy ? 'disabled' : ''}>${state.magicBusy ? 'Setting Up…' : '✨ Turn On Instant Sync'}</button>
+              <div style="border-top:1px solid var(--border);padding-top:12px;">
+                <label class="muted" style="font-weight:600;color:var(--ink);">Already ON on your Mac or another device?</label>
+                <div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center;">
+                  <input id="magicCodeInput" class="magic-code-input" type="text" inputmode="numeric" maxlength="7" placeholder="482 910" value="${escHTML(state.magicCodeDraft || '')}" oninput="state.magicCodeDraft=this.value">
+                  <button id="magicCodeConnectBtn" class="btn primary" onclick="redeemMagicCode(document.getElementById('magicCodeInput').value)" ${state.magicBusy ? 'disabled' : ''}>Link Device</button>
+                </div>
+              </div>
+            ` : `
+              <div class="sub" style="margin-bottom:10px;">${escHTML(state.magicStatusMsg || 'Encrypted sync active.')}</div>
+              <div class="row" style="margin-bottom:12px;">
+                <button class="btn small primary" onclick="runMagicSync(true)" ${state.syncBusy ? 'disabled' : ''}>↻ Sync Now</button>
+                <button class="btn small" onclick="publishMagicPairingCode()" ${state.magicBusy ? 'disabled' : ''}>${state.magicActiveCode ? 'New 6-Digit Code' : 'Show 6-Digit Code'}</button>
+                <button class="btn small" onclick="copyMagicPairingLink()">Copy Magic Link</button>
+              </div>
+              <div class="space-between" style="padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:12px;">
+                <div>
+                  <div style="font-weight:600;font-size:0.88rem;">Sync AI Key & Model across devices</div>
+                  <div class="muted" style="font-size:0.75rem;">Encrypted in IndexedDB — never plain text in localStorage.</div>
+                </div>
+                <button class="btn small ${mv.syncAIConfig !== false ? 'primary' : ''}" onclick="state.magicVault.syncAIConfig=(state.magicVault.syncAIConfig===false);persistEncryptedAIConfigAsync(true);render();">${mv.syncAIConfig !== false ? 'ON' : 'OFF'}</button>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <div class="muted" style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;">PAIR ANOTHER DEVICE</div>
+                  <div class="magic-code-box">${state.magicActiveCode ? MagicVaultJS.formatCode(state.magicActiveCode) : '--- ---'}</div>
+                </div>
+                <button class="btn small" style="color:#c62828;" onclick="disableMagicSync()">Turn Off Sync</button>
+              </div>
+            `}
+            ${state.magicError ? `<div class="sub" style="margin-top:8px;color:var(--warn);">⚠️ ${escHTML(state.magicError)}</div>` : ''}
+          </div>
+
           <div class="card">
-            <h3>Auto Cross-Device Sync</h3>
-            <label class="muted">Quick Pair (Mac Pairing Link or #pair=…)</label>
-            <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
-              <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#pair=...">
-              <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
-              <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
-            </div>
-            <label class="muted">GitHub Gist Token · this session only</label>
-            <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
-            <label class="muted">Secret Gist ID</label>
-            <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 12px;">
-            <div class="row">
-              <button class="btn primary" onclick="triggerManualSync()">Sync Now</button>
-              <button class="btn" onclick="copyCurrentPairingLink()">Copy Pairing Link</button>
-            </div>
-            <details style="margin-top:12px;">
-              <summary class="muted" style="cursor:pointer;font-weight:600;">Home Wi-Fi URL Fallback</summary>
-              <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin-top:8px;">
+            <details>
+              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced: Legacy GitHub Gist, #pair= Link & Wi-Fi</summary>
+              <div style="margin-top:12px;">
+                <label class="muted">Quick Pair (#magic=… or legacy #pair=…)</label>
+                <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
+                  <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#magic=...">
+                  <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
+                  <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
+                </div>
+                <label class="muted">GitHub Gist Token · this session only</label>
+                <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
+                <label class="muted">Secret Gist ID</label>
+                <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 12px;">
+                <div class="row" style="margin-bottom:10px;">
+                  <button class="btn small primary" onclick="triggerManualSync()">Sync Legacy</button>
+                  <button class="btn small" onclick="copyCurrentPairingLink()">Copy Link</button>
+                </div>
+                <label class="muted">Home Wi-Fi URL Fallback</label>
+                <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin-top:4px;">
+              </div>
             </details>
           </div>
 
@@ -4007,6 +5329,14 @@
         }
       } catch (_) {}
 
+      try { navigator.storage?.persist?.().catch(() => {}); } catch (_) {}
+
+      const rawMagic = await idbGet(MAGIC_VAULT_KEY);
+      const parsedMagic = safeParseJSON(rawMagic, null);
+      if (parsedMagic && typeof parsedMagic === 'object') {
+        state.magicVault = { ...state.magicVault, ...parsedMagic };
+      }
+
       const rawSync = (await idbGet(SYNC_CFG_KEY)) || localStorage.getItem(SYNC_CFG_KEY);
       const parsedSync = safeParseJSON(rawSync, null);
       if (parsedSync && typeof parsedSync === 'object') state.syncConfig = { ...state.syncConfig, ...parsedSync };
@@ -4020,15 +5350,32 @@
         state.syncConfig.lanToken ||= sessionStorage.getItem(SYNC_CFG_KEY+'lanToken') || '';
         state.aiConfig.apiKey ||= sessionStorage.getItem(AI_CFG_KEY+'apiKey') || '';
       } catch (_) {}
+
+      if (state.magicVault.vaultSecret && state.magicVault.encryptedAIConfig && !(state.aiConfig.apiKey || '').trim()) {
+        try {
+          const keys = await MagicVaultJS.deriveMagicVaultKeys(state.magicVault.vaultSecret);
+          if (keys) {
+            const plainBytes = await MagicVaultJS.aesGcmOpenBase64(state.magicVault.encryptedAIConfig, keys.vaultAESKey);
+            const restoredAI = JSON.parse(new TextDecoder().decode(plainBytes));
+            if (restoredAI && restoredAI.apiKey) {
+              applyRemoteAIConfigIfNewer(restoredAI);
+            }
+          }
+        } catch (_) {}
+      }
+
       saveSyncConfig();
-      saveAIConfig();
+      saveAIConfig(true);
       // If opened directly from Mac LAN server, remember LAN URL automatically!
       if (location.protocol === 'http:' && location.port && !state.syncConfig.lanURL) {
         state.syncConfig.lanURL = location.origin;
         saveSyncConfig();
       }
 
-      consumePairingHashIfPresent();
+      const consumedHash = consumePairingHashIfPresent();
+      if (consumedHash && state.magicVault.vaultSecret) {
+        await saveMagicVaultRecord();
+      }
       loadBritishVoicesIfNeeded(false);
 
       const visible = getVisibleReadings();

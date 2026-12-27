@@ -146,6 +146,16 @@ public enum ClipboardHelper {
         UIPasteboard.general.string = text
         #endif
     }
+
+    public static func readText() -> String? {
+        #if os(macOS)
+        return NSPasteboard.general.string(forType: .string)
+        #elseif canImport(UIKit)
+        return UIPasteboard.general.string
+        #else
+        return nil
+        #endif
+    }
 }
 
 public extension View {

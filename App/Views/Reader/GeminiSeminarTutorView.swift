@@ -11,6 +11,7 @@ public struct GeminiSeminarTutorView: View {
     @State private var quickAPIKey: String = ""
     @State private var showQuickKeyEntry: Bool = false
     @State private var showMemoryStudio: Bool = false
+    @State private var showAISetupWizard: Bool = false
 
     public init(entry: ReadingEntryDTO, store: CurriculumStore, initialQuestion: String = "") {
         self.initialQuestion = initialQuestion
@@ -130,6 +131,9 @@ public struct GeminiSeminarTutorView: View {
         .sheet(isPresented: $showMemoryStudio) {
             ScholarMemoryStudioView(store: store)
         }
+        .sheet(isPresented: $showAISetupWizard) {
+            AISetupWizardSheet(store: store)
+        }
         .accessibilityIdentifier("gemini_seminar_tutor_card")
     }
 
@@ -201,39 +205,50 @@ public struct GeminiSeminarTutorView: View {
     }
 
     private var setupCalloutCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Enter the API key for your selected model. Change providers in curriculum settings.")
+        VStack(alignment: .leading, spacing: 9) {
+            Text("Connect a free AI key once to chat with your reading tutor, get live literary context, and unlock royal voices. Paired devices receive it automatically.")
                 .font(LiteraryTypography.uiFont(12, scale: scale))
                 .foregroundStyle(palette.secondaryInk)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 10) {
-                if store.aiConfiguration.provider == .googleGemini, let studioURL = URL(string: "https://aistudio.google.com/apikey") {
-                    Link(destination: studioURL) {
-                        Label("Get Gemini API Key", systemImage: "arrow.up.right.square")
-                            .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
-                    }
-                    .buttonStyle(.bordered)
+                Button {
+                    showAISetupWizard = true
+                } label: {
+                    Label("1-Minute Free AI Setup Guide", systemImage: "sparkles.rectangle.stack")
+                        .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(palette.accent)
 
                 Button(showQuickKeyEntry ? "Hide Key Box" : "Paste Key Here") {
                     showQuickKeyEntry.toggle()
                 }
                 .font(LiteraryTypography.uiFont(12, weight: .semibold, scale: scale))
-                .buttonStyle(.borderedProminent)
-                .tint(palette.accent)
+                .buttonStyle(.bordered)
             }
 
             if showQuickKeyEntry {
                 HStack(spacing: 8) {
-                    SecureField("API key (saved locally)", text: $quickAPIKey)
+                    SecureField("Paste AIza…, gsk_…, or sk-… key", text: $quickAPIKey)
                         .textFieldStyle(.roundedBorder)
                         .font(LiteraryTypography.uiFont(12, scale: scale))
 
                     Button("Save") {
                         let cleaned = quickAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !cleaned.isEmpty else { return }
-                        store.aiConfiguration.apiKey = cleaned
+                        if let detected = AIKeyAutoDetector.detect(from: cleaned) {
+                            store.aiConfiguration = AICompanionConfiguration(
+                                provider: detected.provider,
+                                endpointURL: detected.endpointURL,
+                                modelName: detected.modelName,
+                                apiKey: detected.apiKey,
+                                enableGoogleSearchGrounding: detected.enableGoogleSearchGrounding,
+                                remoteFeedURL: store.aiConfiguration.remoteFeedURL
+                            )
+                        } else {
+                            store.aiConfiguration.apiKey = cleaned
+                        }
                         quickAPIKey = ""
                         showQuickKeyEntry = false
                     }

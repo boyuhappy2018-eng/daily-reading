@@ -70,12 +70,14 @@ public final class CurriculumStore {
     public var connectionTestMessage: String? = nil
     public var isTestingConnection: Bool = false
     public var onLocalDataMutated: (() -> Void)? = nil
+    public var onAIConfigMutated: (() -> Void)? = nil
     public private(set) var lastDiskSnapshotStatus: String? = nil
     public let snapshotDirectoryURL: URL?
 
     private var isApplyingRemoteSync: Bool = false
     private var lastContentMutationAt: Date = CurriculumStore.seedBaselineDate
     private var lastResetAtISO: String? = nil
+    private var aiConfigUpdatedAtISO: String? = nil
     private var edits: [String: Int64] = [:] {
         didSet {
             if syncMode != .inMemoryTesting { UserDefaults.standard.set(edits, forKey: "DailyReading.edits") }
@@ -90,6 +92,7 @@ public final class CurriculumStore {
 
     private let preferencesDefaultsKey = "DailyReading.readerPreferences.v1"
     private let aiConfigDefaultsKey = "DailyReading.aiConfiguration.v1"
+    private let aiConfigUpdatedAtDefaultsKey = "DailyReading.aiConfigUpdatedAtISO.v1"
     private let scholarMemoryDefaultsKey = "DailyReading.scholarMemory.v1"
     private let seminarHistoryDefaultsKey = "DailyReading.seminarHistoryByDay.v1"
     private let lastMutationDefaultsKey = "DailyReading.lastMutationAtISO.v1"
@@ -110,12 +113,14 @@ public final class CurriculumStore {
         if containerOutcome.syncMode != .inMemoryTesting {
             self.preferences = Self.loadSavedPreferences(key: preferencesDefaultsKey)
             self.aiConfiguration = Self.loadSavedAIConfiguration(key: aiConfigDefaultsKey)
+            self.aiConfigUpdatedAtISO = UserDefaults.standard.string(forKey: aiConfigUpdatedAtDefaultsKey)
             self.scholarMemory = Self.loadSavedScholarMemory(key: scholarMemoryDefaultsKey)
             self.seminarHistoryByDay = Self.loadSavedSeminarHistory(key: seminarHistoryDefaultsKey)
             self.lastResetAtISO = UserDefaults.standard.string(forKey: lastResetDefaultsKey)
         } else {
             self.preferences = ReaderPreferences()
             self.aiConfiguration = AICompanionConfiguration()
+            self.aiConfigUpdatedAtISO = nil
             self.scholarMemory = ScholarMemoryProfile(updatedAt: Self.seedBaselineDate)
             self.seminarHistoryByDay = [:]
             self.lastResetAtISO = nil
@@ -1022,6 +1027,46 @@ public final class CurriculumStore {
         return result
     }
 
+    public func buildSyncedAIConfig() -> SyncedAIConfig? {
+        let key = aiConfiguration.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return nil }
+        return SyncedAIConfig(
+            provider: aiConfiguration.provider.rawValue,
+            endpointURL: aiConfiguration.endpointURL,
+            modelName: aiConfiguration.modelName,
+            apiKey: key,
+            enableGoogleSearchGrounding: aiConfiguration.enableGoogleSearchGrounding,
+            updatedAtISO: aiConfigUpdatedAtISO ?? DailyReadingSyncCoder.isoString(from: Date())
+        )
+    }
+
+    @discardableResult
+    public func applyRemoteAIConfigIfNewer(_ remote: SyncedAIConfig) -> Bool {
+        let cleanKey = remote.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanKey.isEmpty else { return false }
+        let localKeyEmpty = aiConfiguration.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let localDate = DailyReadingSyncCoder.parseISO(aiConfigUpdatedAtISO) ?? .distantPast
+        let remoteDate = DailyReadingSyncCoder.parseISO(remote.updatedAtISO) ?? .distantPast
+        guard localKeyEmpty || remoteDate > localDate else { return false }
+
+        guard let provider = AIProviderKind(rawValue: remote.provider) else { return false }
+        isApplyingRemoteSync = true
+        defer { isApplyingRemoteSync = false }
+        aiConfiguration = AICompanionConfiguration(
+            provider: provider,
+            endpointURL: remote.endpointURL,
+            modelName: remote.modelName,
+            apiKey: cleanKey,
+            enableGoogleSearchGrounding: remote.enableGoogleSearchGrounding,
+            remoteFeedURL: aiConfiguration.remoteFeedURL
+        )
+        aiConfigUpdatedAtISO = remote.updatedAtISO
+        if syncMode != .inMemoryTesting {
+            UserDefaults.standard.set(remote.updatedAtISO, forKey: aiConfigUpdatedAtDefaultsKey)
+        }
+        return true
+    }
+
     @discardableResult
     public func applyMergedSyncEnvelope(_ envelope: DailyReadingSyncEnvelope) -> Bool {
         guard !envelope.readings.isEmpty else { return false }
@@ -1363,6 +1408,12 @@ public final class CurriculumStore {
         }
         if let data = try? JSONEncoder().encode(publicSettings) {
             UserDefaults.standard.set(data, forKey: aiConfigDefaultsKey)
+        }
+        if !isApplyingRemoteSync {
+            let nowISO = DailyReadingSyncCoder.isoString(from: Date())
+            aiConfigUpdatedAtISO = nowISO
+            UserDefaults.standard.set(nowISO, forKey: aiConfigUpdatedAtDefaultsKey)
+            onAIConfigMutated?()
         }
     }
 

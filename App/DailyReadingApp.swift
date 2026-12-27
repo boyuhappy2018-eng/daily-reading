@@ -50,6 +50,7 @@ struct DailyReadingApp: App {
                 if !ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory") {
                     _ = await NotificationManager.shared.requestAuthorizationIfNeeded()
                     CloudGistSyncService.shared.attach(store: store)
+                    MagicCloudSyncService.shared.attach(store: store)
                     #if os(macOS)
                     Task {
                         await AppUpdaterService.shared.checkForUpdates(silent: true)
@@ -70,6 +71,7 @@ struct DailyReadingApp: App {
                     store.reloadFromSwiftData()
                     Task {
                         if !ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory") {
+                            await MagicCloudSyncService.shared.syncNow(reason: "foreground")
                             await CloudGistSyncService.shared.syncNow(reason: "foreground")
                         }
                         await NotificationManager.shared.syncSchedule(

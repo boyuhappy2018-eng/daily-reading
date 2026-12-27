@@ -292,3 +292,532 @@ public final class CloudGistSyncService {
         }
     }
 }
+
+// MARK: - Zero-Account Magic Cloud Sync (E2E AES-256-GCM over Nostr NIP-78 Relays)
+
+@MainActor
+@Observable
+public final class MagicCloudSyncService {
+    public static let shared = MagicCloudSyncService()
+    public static let publicPWABaseURL = "https://boyuhappy2018-eng.github.io/daily-reading/"
+
+    public var vaultSecret: String {
+        didSet {
+            if vaultSecret.isEmpty {
+                _ = ReadingSecrets.save("", as: vaultSecretKey)
+                UserDefaults.standard.removeObject(forKey: vaultSecretFallbackKey)
+            } else if ReadingSecrets.save(vaultSecret, as: vaultSecretKey) {
+                UserDefaults.standard.removeObject(forKey: vaultSecretFallbackKey)
+            } else {
+                UserDefaults.standard.set(vaultSecret, forKey: vaultSecretFallbackKey)
+            }
+        }
+    }
+
+    public var syncAIConfig: Bool {
+        didSet {
+            UserDefaults.standard.set(syncAIConfig, forKey: syncAIConfigKey)
+        }
+    }
+
+    public var pairedDeviceName: String? {
+        didSet {
+            if let pairedDeviceName, !pairedDeviceName.isEmpty {
+                UserDefaults.standard.set(pairedDeviceName, forKey: pairedDeviceNameKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: pairedDeviceNameKey)
+            }
+        }
+    }
+
+    public var activePairingCode: String = ""
+    public var pairingCodeExpiresAt: Date? = nil
+    public var isPublishingPairing: Bool = false
+    public var isRedeemingPairing: Bool = false
+    public var isSyncing: Bool = false
+    public var lastSyncedAt: Date? = nil
+    public var lastSyncedDevice: String? = nil
+    public var connectedRelaysCount: Int = 0
+    public var statusMessage: String = "One tap to turn on free, forever, zero-account encrypted sync."
+    public var lastError: String? = nil
+
+    private let vaultSecretKey = "DailyReading.magicSync.vaultSecret.v1"
+    private let vaultSecretFallbackKey = "DailyReading.magicSync.vaultSecretFallback.v1"
+    private let syncAIConfigKey = "DailyReading.magicSync.syncAIConfig.v1"
+    private let pairedDeviceNameKey = "DailyReading.magicSync.pairedDeviceName.v1"
+
+    private weak var attachedStore: CurriculumStore?
+    private var debounceTask: Task<Void, Never>?
+    private var pollTask: Task<Void, Never>?
+
+    public var isEnabled: Bool {
+        MagicVaultKeys(vaultSecret: vaultSecret) != nil
+    }
+
+    public var activeKeys: MagicVaultKeys? {
+        MagicVaultKeys(vaultSecret: vaultSecret)
+    }
+
+    public var formattedPairingCode: String {
+        MagicPairingCode.format(activePairingCode)
+    }
+
+    public var localDeviceName: String {
+        #if os(macOS)
+        return Host.current().localizedName ?? "Mac"
+        #else
+        return "iPhone / iPad"
+        #endif
+    }
+
+    private init() {
+        let fromKeychain = ReadingSecrets.read(vaultSecretKey)
+        let fromFallback = UserDefaults.standard.string(forKey: vaultSecretFallbackKey)
+        let resolvedSecret = (fromKeychain?.isEmpty == false ? fromKeychain : fromFallback) ?? ""
+        self.vaultSecret = resolvedSecret
+        if UserDefaults.standard.object(forKey: syncAIConfigKey) == nil {
+            self.syncAIConfig = true
+        } else {
+            self.syncAIConfig = UserDefaults.standard.bool(forKey: syncAIConfigKey)
+        }
+        self.pairedDeviceName = UserDefaults.standard.string(forKey: pairedDeviceNameKey)
+        if MagicVaultKeys(vaultSecret: resolvedSecret) != nil {
+            self.statusMessage = "Instant Cloud Sync is ON (end-to-end encrypted)."
+        }
+    }
+
+    public func attach(store: CurriculumStore) {
+        self.attachedStore = store
+
+        // Chain onto existing mutation hook so legacy GitHub Gist sync stays active too
+        let previousLocalMutation = store.onLocalDataMutated
+        store.onLocalDataMutated = { [weak self] in
+            previousLocalMutation?()
+            Task { @MainActor [weak self] in
+                self?.scheduleDebouncedSync()
+            }
+        }
+
+        let previousAIMutation = store.onAIConfigMutated
+        store.onAIConfigMutated = { [weak self] in
+            previousAIMutation?()
+            Task { @MainActor [weak self] in
+                guard let self, self.syncAIConfig else { return }
+                self.scheduleDebouncedSync()
+            }
+        }
+
+        startBackgroundPoller()
+
+        if let keys = activeKeys {
+            #if os(macOS)
+            LanSyncServer.shared.start(store: store, persistentToken: keys.persistentLanToken)
+            #endif
+            Task {
+                await syncNow(reason: "launch")
+            }
+        }
+    }
+
+    public func scheduleDebouncedSync() {
+        guard isEnabled else { return }
+        debounceTask?.cancel()
+        debounceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1600))
+            guard !Task.isCancelled else { return }
+            await self?.syncNow(reason: "auto")
+        }
+    }
+
+    private func startBackgroundPoller() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(45))
+                guard !Task.isCancelled else { break }
+                if let self, self.isEnabled, !self.isSyncing {
+                    await self.syncNow(reason: "background")
+                }
+            }
+        }
+    }
+
+    public func magicQRPairingURL() -> String {
+        guard !vaultSecret.isEmpty else { return Self.publicPWABaseURL }
+        return "\(Self.publicPWABaseURL)#magic=\(vaultSecret)"
+    }
+
+    public func enableInstantSyncAndPair() async {
+        guard let store = attachedStore else { return }
+        lastError = nil
+        if activeKeys == nil {
+            let fresh = MagicVaultKeys.generateSecret()
+            self.vaultSecret = fresh
+        }
+        guard let keys = activeKeys else {
+            lastError = "Could not create encryption keys on this device."
+            statusMessage = "Sync setup failed."
+            return
+        }
+        #if os(macOS)
+        LanSyncServer.shared.start(store: store, persistentToken: keys.persistentLanToken)
+        #endif
+        statusMessage = "Activating your encrypted cloud vault..."
+        await syncNow(reason: "setup")
+        await generateAndPublishPairingCode()
+    }
+
+    public func generateAndPublishPairingCode() async {
+        guard let store = attachedStore, let keys = activeKeys else {
+            lastError = "Turn on Instant Sync first."
+            return
+        }
+        guard !isPublishingPairing else { return }
+        isPublishingPairing = true
+        lastError = nil
+        defer { isPublishingPairing = false }
+
+        let code = MagicPairingCode.generateSixDigitCode()
+        let now = Int64(Date().timeIntervalSince1970)
+        let bucket = MagicPairingCode.currentBucket(unixSeconds: now)
+        guard let channel = MagicPairingCode.deriveChannel(code: code, bucket: bucket) else {
+            lastError = "Could not generate pairing channel."
+            return
+        }
+
+        let lan = LanSyncServer.shared
+        let bundle = MagicPairingBundle(
+            v: 1,
+            vaultSecret: keys.vaultSecret,
+            deviceName: localDeviceName,
+            lanURL: lan.isRunning ? lan.baseURLString : nil,
+            lanToken: lan.isRunning ? keys.persistentLanToken : nil,
+            aiConfig: syncAIConfig ? store.buildSyncedAIConfig() : nil,
+            createdAtISO: DailyReadingSyncCoder.isoString(from: Date())
+        )
+
+        do {
+            let bundleData = try JSONEncoder().encode(bundle)
+            let encrypted = try MagicAESGCM.sealBase64(plaintext: bundleData, key32: channel.aesKey)
+            let tags = [
+                ["d", channel.dTag],
+                ["expiration", String(now + 600)]
+            ]
+            guard let event = NostrEvent.signAndBuild(
+                privateKey32: channel.privKey,
+                kind: 30078,
+                tags: tags,
+                content: encrypted,
+                createdAt: now
+            ) else {
+                throw MagicCryptoError.invalidKey
+            }
+
+            let okCount = await Self.publishToRelays(event: event, relays: NostrEvent.defaultRelays)
+            connectedRelaysCount = max(connectedRelaysCount, okCount)
+            if okCount > 0 {
+                activePairingCode = code
+                pairingCodeExpiresAt = Date(timeIntervalSince1970: Double((bucket + 2) * 300))
+                statusMessage = "Ready! Enter \(MagicPairingCode.format(code)) on your iPhone/iPad or scan the QR code."
+            } else {
+                lastError = "Could not reach sync relays. Check Wi-Fi / internet and try again."
+                statusMessage = "Pairing code could not be published."
+            }
+        } catch {
+            lastError = error.localizedDescription
+            statusMessage = "Could not prepare pairing code."
+        }
+    }
+
+    @discardableResult
+    public func redeemPairingCode(_ rawCode: String) async -> Bool {
+        guard let store = attachedStore else { return false }
+        guard let clean = MagicPairingCode.normalize(rawCode) else {
+            lastError = "Enter all 6 digits shown on your other device."
+            return false
+        }
+        guard !isRedeemingPairing else { return false }
+        isRedeemingPairing = true
+        lastError = nil
+        statusMessage = "Linking with code \(MagicPairingCode.format(clean))..."
+        defer { isRedeemingPairing = false }
+
+        let nowBucket = MagicPairingCode.currentBucket()
+        let candidates = [nowBucket, nowBucket - 1].compactMap {
+            MagicPairingCode.deriveChannel(code: clean, bucket: $0)
+        }
+
+        var newestBundle: (bundle: MagicPairingBundle, createdAt: Int64)? = nil
+        for ch in candidates {
+            let events = await Self.fetchFromRelays(
+                pubKeyHex: ch.pubKeyHex,
+                dTag: ch.dTag,
+                relays: NostrEvent.defaultRelays
+            )
+            for evt in events where evt.verifySignature() {
+                if let plain = try? MagicAESGCM.openBase64(evt.content, key32: ch.aesKey),
+                   let bundle = try? JSONDecoder().decode(MagicPairingBundle.self, from: plain),
+                   MagicVaultKeys(vaultSecret: bundle.vaultSecret) != nil {
+                    if newestBundle == nil || evt.created_at > newestBundle!.createdAt {
+                        newestBundle = (bundle, evt.created_at)
+                    }
+                }
+            }
+            if newestBundle != nil { break }
+        }
+
+        guard let found = newestBundle?.bundle else {
+            lastError = "No active device matched code \(MagicPairingCode.format(clean)). Tap New Code on your other device and retry."
+            statusMessage = "Code not found or expired."
+            return false
+        }
+
+        self.vaultSecret = found.vaultSecret
+        self.pairedDeviceName = found.deviceName
+        self.lastSyncedDevice = found.deviceName
+        if self.syncAIConfig, let remoteAI = found.aiConfig {
+            _ = store.applyRemoteAIConfigIfNewer(remoteAI)
+        }
+        #if os(macOS)
+        if let keys = activeKeys {
+            LanSyncServer.shared.start(store: store, persistentToken: keys.persistentLanToken)
+        }
+        #endif
+        await syncNow(reason: "paired")
+        statusMessage = "Linked with \(found.deviceName)! All future syncs happen automatically."
+        return true
+    }
+
+    public func syncNow(reason: String = "manual") async {
+        guard let store = attachedStore, let keys = activeKeys else { return }
+        guard !isSyncing else { return }
+
+        isSyncing = true
+        lastError = nil
+        defer { isSyncing = false }
+
+        // 1. Pull latest encrypted vault event across public relays in parallel
+        let remoteEvents = await Self.fetchFromRelays(
+            pubKeyHex: keys.nostrPubKeyHex,
+            dTag: NostrEvent.vaultDTag,
+            relays: NostrEvent.defaultRelays
+        )
+        let sortedEvents = remoteEvents
+            .filter { $0.verifySignature() }
+            .sorted { $0.created_at > $1.created_at }
+
+        var remoteDelta: DailyReadingCompactDelta? = nil
+        for evt in sortedEvents {
+            if let decoded = try? DailyReadingCompactDelta.openDelta(evt.content, keys: keys) {
+                remoteDelta = decoded
+                break
+            }
+        }
+
+        // 2. Merge conflict-free if a remote snapshot exists
+        let localEnvelope = store.buildSyncEnvelope()
+        let mergedEnvelope: DailyReadingSyncEnvelope
+        var appliedAI = false
+        if let remoteDelta {
+            let unpacked = remoteDelta.unpack(onto: localEnvelope)
+            if (try? DailyReadingSyncCoder.validate(unpacked.envelope, against: localEnvelope)) != nil {
+                mergedEnvelope = DailyReadingSyncMerger.merge(
+                    local: localEnvelope,
+                    remote: unpacked.envelope,
+                    deviceLabel: localEnvelope.deviceLabel
+                )
+                _ = store.applyMergedSyncEnvelope(mergedEnvelope)
+                self.lastSyncedDevice = remoteDelta.deviceLabel
+            } else {
+                mergedEnvelope = localEnvelope
+            }
+            if syncAIConfig, let remoteAI = unpacked.aiConfig {
+                appliedAI = store.applyRemoteAIConfigIfNewer(remoteAI)
+            }
+        } else {
+            mergedEnvelope = localEnvelope
+        }
+
+        // 3. Seal compact delta (+ encrypted AI config when enabled) and publish
+        let outgoingAI = syncAIConfig ? store.buildSyncedAIConfig() : nil
+        let outgoingDelta = DailyReadingCompactDelta.pack(envelope: mergedEnvelope, aiConfig: outgoingAI)
+
+        do {
+            let sealed = try DailyReadingCompactDelta.sealDelta(outgoingDelta, keys: keys)
+            guard let event = NostrEvent.signAndBuild(
+                privateKey32: keys.nostrPrivKey,
+                kind: 30078,
+                tags: [["d", NostrEvent.vaultDTag]],
+                content: sealed,
+                createdAt: Int64(Date().timeIntervalSince1970)
+            ) else {
+                throw MagicCryptoError.invalidKey
+            }
+            let okCount = await Self.publishToRelays(event: event, relays: NostrEvent.defaultRelays)
+            connectedRelaysCount = okCount
+            if okCount > 0 {
+                lastSyncedAt = Date()
+                let formatter = DateFormatter()
+                formatter.dateFormat = "HH:mm:ss"
+                let aiSuffix = appliedAI ? " · AI synced" : ""
+                statusMessage = "Synced (\(okCount) relays) at \(formatter.string(from: Date()))\(aiSuffix)"
+            } else {
+                lastError = "Offline or relays unreachable — changes stay safe locally and will sync automatically."
+                statusMessage = "Waiting for connection…"
+            }
+        } catch {
+            lastError = error.localizedDescription
+            statusMessage = "Sync paused: \(error.localizedDescription)"
+        }
+    }
+
+    public func disableInstantSync() {
+        debounceTask?.cancel()
+        vaultSecret = ""
+        activePairingCode = ""
+        pairingCodeExpiresAt = nil
+        pairedDeviceName = nil
+        lastSyncedAt = nil
+        connectedRelaysCount = 0
+        lastError = nil
+        statusMessage = "Instant Cloud Sync turned off. Local data is untouched."
+    }
+
+    // MARK: - Parallel Nostr WebSocket Relay Helpers
+
+    private nonisolated static func publishToRelays(event: NostrEvent, relays: [String]) async -> Int {
+        guard let eventObjData = try? JSONEncoder().encode(event),
+              let eventJSON = String(data: eventObjData, encoding: .utf8) else {
+            return 0
+        }
+        let messageText = "[\"EVENT\",\(eventJSON)]"
+        let targetId = event.id
+
+        return await withTaskGroup(of: Bool.self) { group in
+            for relay in relays {
+                group.addTask {
+                    await publishSingleRelay(relay: relay, messageText: messageText, eventId: targetId)
+                }
+            }
+            var okCount = 0
+            for await ok in group {
+                if ok { okCount += 1 }
+            }
+            return okCount
+        }
+    }
+
+    private nonisolated static func publishSingleRelay(relay: String, messageText: String, eventId: String) async -> Bool {
+        guard let url = URL(string: relay) else { return false }
+        let ws = URLSession.shared.webSocketTask(with: url)
+        let timeoutTask = Task {
+            try? await Task.sleep(for: .milliseconds(4500))
+            ws.cancel(with: .goingAway, reason: nil)
+        }
+        defer {
+            timeoutTask.cancel()
+            ws.cancel(with: .normalClosure, reason: nil)
+        }
+
+        ws.resume()
+        do {
+            try await ws.send(.string(messageText))
+            for _ in 0..<8 {
+                let msg = try await ws.receive()
+                let text: String
+                switch msg {
+                case .string(let s): text = s
+                case .data(let d): text = String(decoding: d, as: UTF8.self)
+                @unknown default: continue
+                }
+                if let data = text.data(using: .utf8),
+                   let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
+                   arr.count >= 3,
+                   (arr[0] as? String) == "OK",
+                   (arr[1] as? String) == eventId {
+                    return (arr[2] as? Bool) == true
+                }
+            }
+        } catch {
+            return false
+        }
+        return false
+    }
+
+    private nonisolated static func fetchFromRelays(pubKeyHex: String, dTag: String, relays: [String]) async -> [NostrEvent] {
+        await withTaskGroup(of: [NostrEvent].self) { group in
+            for relay in relays {
+                group.addTask {
+                    await fetchSingleRelay(relay: relay, pubKeyHex: pubKeyHex, dTag: dTag)
+                }
+            }
+            var all: [NostrEvent] = []
+            for await batch in group {
+                all.append(contentsOf: batch)
+            }
+            return all
+        }
+    }
+
+    private nonisolated static func fetchSingleRelay(relay: String, pubKeyHex: String, dTag: String) async -> [NostrEvent] {
+        guard let url = URL(string: relay) else { return [] }
+        let subId = "dr-\(UUID().uuidString.prefix(8))"
+        let reqObj: [Any] = [
+            "REQ",
+            subId,
+            [
+                "kinds": [30078],
+                "authors": [pubKeyHex],
+                "#d": [dTag],
+                "limit": 3
+            ]
+        ]
+        guard let reqData = try? JSONSerialization.data(withJSONObject: reqObj),
+              let reqText = String(data: reqData, encoding: .utf8) else {
+            return []
+        }
+
+        let ws = URLSession.shared.webSocketTask(with: url)
+        let timeoutTask = Task {
+            try? await Task.sleep(for: .milliseconds(4500))
+            ws.cancel(with: .goingAway, reason: nil)
+        }
+        defer {
+            timeoutTask.cancel()
+            ws.cancel(with: .normalClosure, reason: nil)
+        }
+
+        ws.resume()
+        var found: [NostrEvent] = []
+        do {
+            try await ws.send(.string(reqText))
+            let decoder = JSONDecoder()
+            for _ in 0..<24 {
+                let msg = try await ws.receive()
+                let text: String
+                switch msg {
+                case .string(let s): text = s
+                case .data(let d): text = String(decoding: d, as: UTF8.self)
+                @unknown default: continue
+                }
+                guard let data = text.data(using: .utf8),
+                      let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
+                      let kind = arr.first as? String else {
+                    continue
+                }
+                if kind == "EVENT", arr.count >= 3,
+                   let eventDict = arr[2] as? [String: Any],
+                   let eventData = try? JSONSerialization.data(withJSONObject: eventDict),
+                   let event = try? decoder.decode(NostrEvent.self, from: eventData) {
+                    found.append(event)
+                } else if kind == "EOSE" || kind == "CLOSED" {
+                    try? await ws.send(.string("[\"CLOSE\",\"\(subId)\"]"))
+                    break
+                }
+            }
+        } catch {
+            return found
+        }
+        return found
+    }
+}

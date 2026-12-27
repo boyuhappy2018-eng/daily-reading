@@ -65,12 +65,16 @@ public final class LanSyncServer {
 
     private init() {}
 
-    public func start(store: CurriculumStore) {
+    public func start(store: CurriculumStore, persistentToken: String? = nil) {
         self.attachedStore = store
         #if os(macOS)
         self.localIPAddress = Self.detectLocalWiFiIPv4() ?? "127.0.0.1"
+        if let persistentToken, !persistentToken.isEmpty {
+            sessionToken = persistentToken
+        } else if sessionToken.isEmpty {
+            sessionToken = UUID().uuidString
+        }
         if isRunning { return }
-        sessionToken = UUID().uuidString
         startListener(startingPort: 8765)
         #endif
     }
@@ -261,6 +265,7 @@ public final class LanSyncServer {
                 formatter.dateFormat = "HH:mm:ss"
                 self.lastLanSyncMessage = "Wi-Fi synced with \(incoming.deviceLabel) at \(formatter.string(from: Date()))"
                 CloudGistSyncService.shared.scheduleDebouncedSync()
+                MagicCloudSyncService.shared.scheduleDebouncedSync()
 
                 let mergedData = try DailyReadingSyncCoder.makeEncoder().encode(merged)
                 return makeHTTPResponse(status: "200 OK", contentType: "application/json; charset=utf-8", body: mergedData)
