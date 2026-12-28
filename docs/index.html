@@ -913,17 +913,254 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.75rem;
     }
+
+    /* V44 Editorial Monochrome Icons, Zero-Overlap Focus Dock & iPhone/iPad Responsive Layouts */
+    html, body { overflow-x: clip; }
+    .app-shell { overflow-x: clip; }
+    .ui-ico {
+      width: 14px; height: 14px;
+      display: inline-block; vertical-align: -2px;
+      flex-shrink: 0;
+      stroke: currentColor; fill: none;
+      stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .ui-ico.fill { fill: currentColor; stroke: none; }
+    .ui-ico.spin { animation: drSpin 0.9s linear infinite; }
+    @keyframes drSpin { to { transform: rotate(360deg); } }
+
+    .focus-pill {
+      gap: 6px; padding: 6px 10px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .focus-pill .btn.small { padding: 5px 9px; min-height: 30px; }
+    .app-shell.focus-active {
+      padding-top: calc(env(safe-area-inset-top, 10px) + 56px);
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 18px);
+    }
+    .app-shell.focus-active.has-audio-dock {
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 124px);
+    }
+    .app-shell.focus-active.has-audio-dock.dock-collapsed {
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 70px);
+    }
+    .app-shell.book-active.has-audio-dock:not(.focus-active) {
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 178px);
+    }
+    .app-shell.book-active.has-audio-dock.dock-collapsed:not(.focus-active) {
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 122px);
+    }
+    .audio-dock.in-book {
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    }
+    .audio-dock.in-focus.in-book {
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+    .audio-dock.collapsed {
+      left: auto; right: 14px; transform: none;
+      width: auto; max-width: calc(100vw - 28px);
+      border-radius: 999px;
+      padding: 6px 10px;
+    }
+    .audio-dock.collapsed .audio-dock-row { gap: 6px; width: auto; }
+    .audio-dock.collapsed .audio-dock-status { display: none; }
+    .audio-dock .dock-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+
+    /* Clean Reader Sub-Navigation */
+    .reader-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 10px; flex-wrap: nowrap;
+    }
+    .reader-seg {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--subtle); padding: 3px; border-radius: 11px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      max-width: 100%; min-width: 0;
+    }
+    .reader-seg::-webkit-scrollbar { display: none; }
+    .reader-seg button {
+      border: 0; background: transparent; color: var(--ink2);
+      padding: 6px 10px; border-radius: 8px;
+      font-size: 0.78rem; font-weight: 600; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .reader-seg button.active {
+      background: var(--card); color: var(--accent);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.09);
+    }
+    .reader-tools {
+      display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    }
+    .reader-tools .btn.small {
+      padding: 6px 9px; font-size: 0.76rem; white-space: nowrap;
+    }
+
+    /* Compact Narration Card & Collapsible Disclosures */
+    .narration-card {
+      padding: 8px 10px; margin: 10px 0 12px; gap: 6px;
+    }
+    .audio-opts-panel {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding-top: 8px; margin-top: 6px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    }
+    .disclosure-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 16px; margin-bottom: 14px;
+    }
+    .disclosure-card > summary,
+    .inline-disclosure > summary {
+      cursor: pointer; list-style: none;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 0.84rem; font-weight: 600; color: var(--ink2);
+      user-select: none;
+    }
+    .disclosure-card > summary::-webkit-details-marker,
+    .inline-disclosure > summary::-webkit-details-marker { display: none; }
+    .disclosure-card > summary::after,
+    .inline-disclosure > summary::after {
+      content: ""; width: 6px; height: 6px; flex-shrink: 0;
+      border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+      transform: rotate(45deg); margin-top: -3px; opacity: 0.65;
+      transition: transform 0.16s ease;
+    }
+    .disclosure-card[open] > summary::after,
+    .inline-disclosure[open] > summary::after {
+      transform: rotate(-135deg); margin-top: 3px;
+    }
+    .disclosure-body {
+      margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    }
+    .inline-disclosure {
+      background: var(--subtle); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 11px; margin-bottom: 10px;
+    }
+    .audio-opts-inline {
+      margin-top: 2px;
+    }
+    .audio-opts-inline > summary {
+      cursor: pointer; list-style: none;
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.76rem; font-weight: 600; color: var(--ink2);
+      padding: 4px 8px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      user-select: none;
+    }
+    .audio-opts-inline > summary::-webkit-details-marker { display: none; }
+
+    /* Context & Seminar Background Tab */
+    .context-section { padding: 12px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+    .context-section:last-child { border-bottom: 0; padding-bottom: 2px; }
+    .context-heading {
+      font-family: var(--sans); font-size: 0.82rem; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 5px;
+    }
+    .context-prose {
+      font-size: 0.94rem; line-height: 1.65; color: var(--ink2);
+    }
+    .context-meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px; font-size: 0.84rem;
+    }
+    .context-meta-item strong {
+      display: block; font-size: 0.7rem; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 2px;
+    }
+    .section-title-row {
+      display: flex; align-items: center; gap: 7px; margin: 0 0 10px;
+    }
+    .section-title-row h3, .section-title-row h2 { margin: 0; }
+    .reading-list-grid {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .compact-note-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px;
+    }
+    .settings-wrap { max-width: 760px; margin: 0 auto; }
+
+    /* iPhone Tailored Refinements (<= 767px) */
+    @media (max-width: 767px) {
+      .app-shell {
+        padding: calc(env(safe-area-inset-top, 10px) + 8px) 12px calc(env(safe-area-inset-bottom, 12px) + 82px);
+      }
+      .topbar { padding-bottom: 10px; margin-bottom: 12px; }
+      .brand img { width: 30px; height: 30px; }
+      .brand-title { font-size: 1.24rem; }
+      .card { padding: 14px; margin-bottom: 12px; }
+      .reader-header { flex-direction: column; align-items: stretch; gap: 7px; }
+      .reader-seg { width: 100%; justify-content: space-between; }
+      .reader-seg button { padding: 6px 8px; font-size: 0.76rem; }
+      .reader-tools { justify-content: flex-end; overflow-x: auto; }
+      input[type="text"], input[type="password"], textarea, select { font-size: 16px; }
+      .narration-select { font-size: 15px; max-width: 100% !important; }
+      .focus-pill { right: 10px; top: calc(env(safe-area-inset-top, 8px) + 8px); }
+      .app-shell.book-active:not(.focus-active) { padding-top: calc(env(safe-area-inset-top, 6px) + 6px); }
+      .app-shell.book-active .topbar { padding-bottom: 6px; margin-bottom: 6px; }
+      .app-shell.book-active .reader-header { margin-bottom: 6px; gap: 5px; }
+      .app-shell.book-active .book-reader { gap: 5px; }
+    }
+
+    /* iPad & Desktop Tailored Editorial Layout (>= 768px) */
+    @media (min-width: 768px) {
+      .app-shell {
+        max-width: 1040px;
+        padding: calc(env(safe-area-inset-top, 14px) + 12px) 28px calc(env(safe-area-inset-bottom, 14px) + 94px);
+      }
+      [data-layout="book"] .app-shell.book-active {
+        max-width: 1220px;
+      }
+      [data-layout="book"] .app-shell.book-active:not(.focus-active) {
+        padding-top: calc(env(safe-area-inset-top, 10px) + 8px);
+      }
+      .app-shell.book-active .topbar { padding-bottom: 8px; margin-bottom: 10px; }
+      .app-shell.book-active.has-audio-dock:not(.focus-active) {
+        padding-bottom: calc(env(safe-area-inset-bottom, 10px) + 188px);
+      }
+      .ipad-grid {
+        display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start;
+      }
+      .ipad-grid-even {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start;
+      }
+      .reading-list-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+        gap: 8px; overflow-x: visible;
+      }
+      .reading-list-grid .day-chip { min-width: 0; width: 100%; }
+      .tabbar {
+        left: 50%; right: auto; transform: translateX(-50%);
+        width: min(540px, calc(100vw - 40px));
+        bottom: calc(env(safe-area-inset-bottom, 6px) + 6px);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px 14px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.11);
+      }
+      .audio-dock.in-book {
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      }
+      .audio-dock.in-focus.in-book {
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      }
+    }
   </style>
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
   <div id="aiWizardModal" class="wizard-backdrop hidden" role="dialog" aria-modal="true" aria-label="1-Minute AI Setup Guide" onclick="if(event.target===this)closeAIWizard()"></div>
   <div id="focusPill" class="focus-pill hidden">
-    <button id="focusNarrationBtn" class="btn small" onclick="toggleNarration()" title="Listen / Pause">🔊</button>
-    <button id="focusModeLayoutBtn" class="btn small" onclick="toggleLayoutMode()" title="Switch Web Scroll / Book Pages">📖</button>
-    <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
-    <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
-    <button class="btn small primary" onclick="toggleFocusMode()">Exit Focus</button>
+    <button id="focusNarrationBtn" class="btn small" onclick="toggleNarration()" title="Listen / Pause" aria-label="Listen or Pause"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/></svg></button>
+    <button id="focusModeLayoutBtn" class="btn small" onclick="toggleLayoutMode()" title="Switch Web Scroll / Book Pages" aria-label="Switch reading layout"><svg class="ui-ico" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg></button>
+    <button class="btn small" onclick="adjustPassageSize(-1)" aria-label="Decrease font size">A−</button>
+    <button class="btn small" onclick="adjustPassageSize(1)" aria-label="Increase font size">A+</button>
+    <button class="btn small primary" onclick="toggleFocusMode()">Exit</button>
   </div>
   <div id="audioDock" class="audio-dock hidden" role="region" aria-label="Narration player"></div>
 
@@ -961,15 +1198,59 @@
     const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
-    const PWA_APP_VERSION = 'v1.0.43';
-    const PWA_SW_VERSION = 'v14';
+    const PWA_APP_VERSION = 'v1.0.44';
+    const PWA_SW_VERSION = 'v15';
+
+    const UI_ICONS = {
+      play: ['fill', '<path d="M7 5.2v13.6a.8.8 0 0 0 1.22.68l10.6-6.8a.8.8 0 0 0 0-1.36L8.22 4.52A.8.8 0 0 0 7 5.2Z"/>'],
+      pause: ['fill', '<rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>'],
+      volume: ['', '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/>'],
+      spinner: ['spin', '<path d="M21 12a9 9 0 1 1-6.2-8.56"/>'],
+      book: ['', '<path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/>'],
+      scroll: ['', '<path d="M8 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2z"/><path d="M8 9h9M8 13h9M8 17h5"/>'],
+      expand: ['', '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'],
+      compress: ['', '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>'],
+      sparkles: ['', '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>'],
+      context: ['', '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'],
+      lock: ['', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+      unlock: ['', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/>'],
+      check: ['', '<path d="m5 12.5 4.5 4.5L19 7.5"/>'],
+      warn: ['', '<path d="M10.3 4.2 2.6 17.6A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-2.9L13.7 4.2a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.2M12 17h.01"/>'],
+      close: ['', '<path d="M6 6l12 12M18 6 6 18"/>'],
+      refresh: ['', '<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/>'],
+      copy: ['', '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'],
+      link: ['', '<path d="M10 14a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 0 0-7.1-7.1L11.5 5.4"/><path d="M14 10a5 5 0 0 0-7.1 0l-2.8 2.8a5 5 0 0 0 7.1 7.1l1.3-1.3"/>'],
+      chevronDown: ['', '<path d="m6 9 6 6 6-6"/>'],
+      chevronUp: ['', '<path d="m18 15-6-6-6 6"/>'],
+      sliders: ['', '<path d="M4 7h4m4 0h8M4 17h10m4 0h2M8 4h4v6H8zM14 14h4v6h-4z"/>'],
+      flame: ['', '<path d="M12 3c2.5 3.2 5 5.5 5 9.5a5 5 0 0 1-10 0c0-2 .8-3.8 2.2-5.2.3 1.4 1.2 2.2 2.3 2.5C11 7.5 11.4 5.1 12 3z"/>'],
+      target: ['', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>'],
+      layers: ['', '<path d="m12 3 9 4.5-9 4.5-9-4.5L12 3z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>'],
+      arrowUp: ['', '<path d="M12 19V5M6 11l6-6 6 6"/>'],
+      arrowRight: ['', '<path d="M5 12h14M13 6l6 6-6 6"/>'],
+      arrowLeft: ['', '<path d="M19 12H5M11 6l-6 6 6 6"/>'],
+      restart: ['', '<path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.5"/><path d="M4 4v4.5h4.5"/>'],
+      mic: ['', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>'],
+      globe: ['', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
+      quote: ['', '<path d="M6 10h4v4H7a3 3 0 0 1 3-3V8a5 5 0 0 0-5 5v3h5v-6M15 10h4v4h-3a3 3 0 0 1 3-3V8a5 5 0 0 0-5 5v3h5v-6"/>'],
+      phone: ['', '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/>'],
+      bolt: ['', '<path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9z"/>'],
+      brain: ['', '<path d="M9.5 4.5A3 3 0 0 0 6 7.5a3 3 0 0 0-2 2.8A3.2 3.2 0 0 0 5.5 13a3 3 0 0 0 2.5 4.5A3 3 0 0 0 12 19V5a3 3 0 0 0-2.5-.5Z"/><path d="M14.5 4.5A3 3 0 0 1 18 7.5a3 3 0 0 1 2 2.8A3.2 3.2 0 0 1 18.5 13a3 3 0 0 1-2.5 4.5A3 3 0 0 1 12 19V5a3 3 0 0 1 2.5-.5Z"/>']
+    };
+    function ico(name, size = 14) {
+      const def = UI_ICONS[name];
+      if (!def) return '';
+      const cls = def[0] ? `ui-ico ${def[0]}` : 'ui-ico';
+      return `<svg class="${cls}" style="width:${size}px;height:${size}px" viewBox="0 0 24 24" aria-hidden="true">${def[1]}</svg>`;
+    }
 
     let state = {
       tab: 'today',
       selectedDay: 3,
-      readerSubTab: 'passage', // passage | quiz | words | ai
+      readerSubTab: 'passage', // passage | context | quiz | words | ai
       settingsTab: 'reading', // reading | ai | sync | cadence
       focusMode: false,
+      audioDockCollapsed: false,
       showAaDrawer: false,
       bookSpreadIndex: 0,
       bookTurnDir: '',
@@ -2298,7 +2579,7 @@
         loadBritishVoicesIfNeeded(false);
         state.magicBusy = false;
         await runMagicSync(true);
-        showToast(aiGot ? `Linked with ${state.magicVault.pairedDeviceName}! AI key synced too ✨` : `Linked with ${state.magicVault.pairedDeviceName}!`);
+        showToast(aiGot ? `Linked with ${state.magicVault.pairedDeviceName} — AI key synced too` : `Linked with ${state.magicVault.pairedDeviceName}`);
         return true;
       } catch (err) {
         state.magicError = err.message || 'Linking failed.';
@@ -2497,7 +2778,7 @@
           <div class="sub" style="margin-bottom:12px;">Pick an AI brain — your notes and memory stay safe if you switch anytime:</div>
           ${Object.entries(AI_WIZARD_META).map(([k, o]) => `
             <button class="wizard-choice ${state.aiWizardChoice === k ? 'selected' : ''}" onclick="state.aiWizardChoice='${k}';renderAIWizardModal()">
-              <div style="font-size:1.25rem;line-height:1;">${k === 'gemini' ? '✨' : (k === 'groq' ? '⚡' : '🧠')}</div>
+              <div style="line-height:1;color:var(--accent);padding-top:2px;">${k === 'gemini' ? ico('sparkles', 18) : (k === 'groq' ? ico('bolt', 18) : ico('brain', 18))}</div>
               <div style="flex:1;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
                   <strong>${o.title}</strong>
@@ -2516,7 +2797,7 @@
               <span class="mini-browser-dot" style="background:#ef5350;"></span>
               <span class="mini-browser-dot" style="background:#ffca28;"></span>
               <span class="mini-browser-dot" style="background:#66bb6a;"></span>
-              <div class="mini-browser-url">🔒 ${m.displayUrl}</div>
+              <div class="mini-browser-url" style="display:flex;align-items:center;gap:4px;">${ico('lock', 11)} ${m.displayUrl}</div>
             </div>
             <div class="mini-browser-body">
               <div class="mini-step-row"><span class="mini-step-num">1</span><span>${m.step1}</span></div>
@@ -2530,13 +2811,13 @@
       } else {
         body = state.aiWizardSuccess ? `
           <div class="card" style="background:color-mix(in srgb,#2e7d32 10%,var(--card));border-color:#2e7d32;margin-bottom:10px;">
-            <div style="font-weight:700;font-size:1.05rem;margin-bottom:4px;">✅ You're All Set!</div>
+            <div style="font-weight:700;font-size:1.05rem;margin-bottom:4px;display:flex;align-items:center;gap:6px;color:#2e7d32;">${ico('check', 16)} You're All Set</div>
             <div class="sub">${escHTML(state.aiWizardStatus)}</div>
             ${state.magicVault.vaultSecret && state.magicVault.syncAIConfig !== false ? `<div class="muted" style="margin-top:6px;color:#2e7d32;">Encrypted & auto-syncing to your paired Mac / iPad.</div>` : ''}
           </div>
         ` : `
           <div style="font-weight:600;margin-bottom:10px;">Tap once to auto-detect & connect your key:</div>
-          <button id="wizardPasteBtn" class="btn primary" style="width:100%;margin-bottom:12px;" onclick="wizardPasteAndConnect()">📋 Paste Key from Clipboard & Connect</button>
+          <button id="wizardPasteBtn" class="btn primary" style="width:100%;margin-bottom:12px;" onclick="wizardPasteAndConnect()">${ico('copy', 14)} Paste Key from Clipboard & Connect</button>
           <label class="muted">Or paste manually here:</label>
           <div class="row" style="margin-top:6px;flex-wrap:nowrap;">
             <input id="wizardManualKeyInput" type="password" value="${escHTML(state.aiWizardKeyDraft)}" oninput="state.aiWizardKeyDraft=this.value;const hint=document.getElementById('wizardDetectHint');if(hint){const d=MagicVaultJS.detectAIKey(this.value);hint.textContent=d?'Detected: '+d.badgeSummary:'';}" placeholder="AIza…, gsk_…, or sk-…">
@@ -2557,7 +2838,7 @@
               <h3 style="margin:0;">1-Minute AI Setup Guide</h3>
               <div class="muted">Step ${state.aiWizardStep + 1} of 3 · No coding needed</div>
             </div>
-            <button class="btn small" onclick="closeAIWizard()">✕</button>
+            <button class="btn small" onclick="closeAIWizard()" aria-label="Close">${ico('close', 14)}</button>
           </div>
           <div class="wizard-progress">
             <span class="${state.aiWizardStep >= 0 ? 'on' : ''}"></span>
@@ -2945,8 +3226,16 @@
       const maxShell = cols === 2 ? 1200 : 720;
       const availW = Math.max(260, Math.min(window.innerWidth, maxShell) - shellPad);
       const spineW = cols === 2 ? 12 : 0;
-      const reservedY = state.focusMode ? 114 : (state.showAaDrawer ? 430 : 264);
-      const pageH = Math.max(320, Math.min(780, window.innerHeight - reservedY));
+      const dockVisible = shouldShowAudioDock();
+      const dockExpanded = dockVisible && !state.audioDockCollapsed;
+      const dockReserve = dockExpanded
+        ? (state.audioUsingFallback ? 124 : 96)
+        : (dockVisible ? 56 : 0);
+      const baseReserved = state.focusMode
+        ? 148
+        : (state.showAaDrawer ? 430 : (window.innerWidth <= 767 ? 270 : 264));
+      const reservedY = baseReserved + dockReserve;
+      const pageH = Math.max(240, Math.min(780, window.innerHeight - reservedY));
       const idealMaxW = cols === 2
         ? Math.min(520, Math.max(320, Math.round(pageH * 0.72)))
         : Math.min(620, Math.max(320, Math.round(pageH * 0.76)));
@@ -3783,19 +4072,25 @@
       const focusBtn = document.getElementById('focusNarrationBtn');
       if (focusBtn) {
         const playingThis = state.audioDay === state.selectedDay && state.isSpeaking;
-        focusBtn.textContent = playingThis ? '⏸' : '🔊';
+        const loadingThis = state.audioDay === state.selectedDay && state.isLoadingAudio;
+        focusBtn.innerHTML = loadingThis ? ico('spinner', 14) : (playingThis ? ico('pause', 14) : ico('volume', 14));
         focusBtn.title = playingThis ? 'Pause narration' : 'Listen / Resume narration';
       }
       const bookBtn = document.getElementById('bookNarrationBtn');
       if (bookBtn) {
         const activeThis = isAudioActive(state.selectedDay);
         const saved = savedAudioPos(state.selectedDay);
-        if (state.isLoadingAudio && activeThis) bookBtn.textContent = '⏳ Cancel';
-        else if (activeThis && state.isSpeaking) bookBtn.textContent = '⏸ Pause';
-        else if (activeThis && state.audioPaused) bookBtn.textContent = '▶ Resume';
-        else if (saved) bookBtn.textContent = `▶ Resume ${formatTime(saved.currentTime)}`;
-        else bookBtn.textContent = '🔊 Listen';
+        if (state.isLoadingAudio && activeThis) bookBtn.innerHTML = `${ico('spinner', 13)} Cancel`;
+        else if (activeThis && state.isSpeaking) bookBtn.innerHTML = `${ico('pause', 13)} Pause`;
+        else if (activeThis && state.audioPaused) bookBtn.innerHTML = `${ico('play', 13)} Resume`;
+        else if (saved) bookBtn.innerHTML = `${ico('play', 13)} Resume ${formatTime(saved.currentTime)}`;
+        else bookBtn.innerHTML = `${ico('volume', 13)} Listen`;
       }
+    }
+
+    function toggleAudioDockCollapse() {
+      state.audioDockCollapsed = !state.audioDockCollapsed;
+      render();
     }
 
     function shouldShowAudioDock() {
@@ -3810,8 +4105,13 @@
       const shell = document.getElementById('appShell');
       if (!dock) return;
       const visible = shouldShowAudioDock();
+      const collapsed = visible && Boolean(state.audioDockCollapsed);
       dock.classList.toggle('hidden', !visible);
-      if (shell) shell.classList.toggle('has-audio-dock', visible);
+      dock.classList.toggle('collapsed', collapsed);
+      if (shell) {
+        shell.classList.toggle('has-audio-dock', visible);
+        shell.classList.toggle('dock-collapsed', collapsed);
+      }
       if (!visible) return;
       const prefs = state.envelope?.preferences || {};
       const isBook = state.tab === 'reader' && (state.readerSubTab === 'passage' || state.focusMode) && prefs.layoutMode === 'Book Pages';
@@ -3821,8 +4121,12 @@
       if (state.isLoadingAudio) {
         const voice = state.audioVoice || prefs.preferredNarrationVoice || 'Charon';
         dock.innerHTML = `
-          <span style="font-size:0.78rem;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">⏳ Loading studio voice (${escHTML(voiceShortLabel(voice))})…</span>
-          <button class="dock-btn" onclick="cancelNarrationLoading()" title="Cancel">✕</button>
+          <div class="audio-dock-row">
+            ${ico('spinner', 14)}
+            ${collapsed ? '' : `<span style="font-size:0.78rem;color:var(--ink2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Loading studio voice (${escHTML(voiceShortLabel(voice))})…</span>`}
+            <button id="dockCollapseBtn" class="dock-btn" onclick="toggleAudioDockCollapse()" title="${collapsed ? 'Expand player' : 'Minimize player'}" aria-label="${collapsed ? 'Expand player' : 'Minimize player'}">${collapsed ? ico('chevronUp', 13) : ico('chevronDown', 13)}</button>
+            <button class="dock-btn" onclick="cancelNarrationLoading()" title="Cancel" aria-label="Cancel">${ico('close', 13)}</button>
+          </div>
         `;
         return;
       }
@@ -3830,35 +4134,48 @@
       const cur = state.audioCurrentTime || 0;
       const dur = state.audioDuration || 0;
       const maxVal = Math.max(dur, 0.1);
+      if (collapsed) {
+        dock.innerHTML = `
+          <div class="audio-dock-row">
+            <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}" aria-label="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? ico('pause', 13) : ico('play', 13)}</button>
+            <span id="dockElapsed" class="narration-time">${formatTime(cur)}</span>
+            <button id="dockCollapseBtn" class="dock-btn" onclick="toggleAudioDockCollapse()" title="Expand player" aria-label="Expand player">${ico('chevronUp', 13)}</button>
+            <button class="dock-btn" onclick="dismissNarration()" title="Close & save position" aria-label="Close player">${ico('close', 13)}</button>
+          </div>
+        `;
+        return;
+      }
+
       const dayBadge = state.audioDay != null && state.audioDay !== state.selectedDay ? `<span class="muted" style="font-size:0.7rem;white-space:nowrap;">D${state.audioDay}</span>` : '';
       let statusHTML = '';
       if (state.audioUsingFallback) {
         const errSnippet = state.audioError ? ` · ${escHTML(String(state.audioError).slice(0, 72))}` : '';
         statusHTML = `
           <div class="audio-dock-status">
-            <span class="diag-warn">⚠️ Device Voice</span>
+            <span class="diag-warn" style="display:inline-flex;align-items:center;gap:4px;">${ico('warn', 12)} Device Voice</span>
             <span style="flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${errSnippet ? errSnippet.slice(3) : 'Studio Voice inactive'}</span>
             <button class="dock-btn" onclick="retryStudioNarration()">Retry</button>
             <button class="dock-btn" onclick="openAISettingsDiagnostics()">Test AI</button>
           </div>
         `;
       } else if (state.audioPaused && cur < 0.5) {
-        statusHTML = `<div class="audio-dock-status"><span>🎙 ${escHTML(state.audioEngine || 'Studio Voice')} ready — tap ▶ to play</span></div>`;
+        statusHTML = `<div class="audio-dock-status">${ico('mic', 12)} <span>${escHTML(state.audioEngine || 'Studio Voice')} ready — tap Play</span></div>`;
       } else if (state.audioEngine) {
-        statusHTML = `<div class="audio-dock-status"><span>🎙 ${escHTML(state.audioEngine)}</span></div>`;
+        statusHTML = `<div class="audio-dock-status">${ico('mic', 12)} <span>${escHTML(state.audioEngine)}</span></div>`;
       }
       dock.innerHTML = `
         <div class="audio-dock-row">
           ${dayBadge}
           <button class="dock-btn" onclick="skipNarration(-10)" title="Back 10s">−10</button>
-          <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? '⏸' : '▶'}</button>
+          <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}" aria-label="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? ico('pause', 13) : ico('play', 13)}</button>
           <button class="dock-btn" onclick="skipNarration(10)" title="Forward 10s">+10</button>
           <span id="dockElapsed" class="narration-time">${formatTime(cur)}</span>
           <input id="dockScrubber" class="narration-scrubber" type="range" min="0" max="${maxVal}" step="0.1" value="${Math.min(maxVal, cur)}"
             oninput="previewScrub(this.value)" onchange="commitScrub(this.value)">
           <button id="dockTrailing" class="narration-time clickable" onclick="toggleNarrationRemaining()" title="Toggle total / remaining time">${trailingLabelFor(cur, dur)}</button>
           <button class="dock-btn" onclick="cycleNarrationRate()" title="Change speed">${formatRate(state.audioRate)}</button>
-          <button class="dock-btn" onclick="dismissNarration()" title="Close & save position">✕</button>
+          <button id="dockCollapseBtn" class="dock-btn" onclick="toggleAudioDockCollapse()" title="Minimize player" aria-label="Minimize player">${ico('chevronDown', 13)}</button>
+          <button class="dock-btn" onclick="dismissNarration()" title="Close & save position" aria-label="Close player">${ico('close', 13)}</button>
         </div>
         ${statusHTML}
       `;
@@ -4208,7 +4525,7 @@
             state.audioError = '';
             updateMediaSession(entry);
             render();
-            showToast('Studio voice ready — tap ▶ Resume to play');
+            showToast('Studio voice ready — tap Resume to play');
             return;
           }
         } catch (err) {
@@ -4388,11 +4705,11 @@
 
       const ukVoices = state.britishVoices || [];
       const hasGeminiKey = isGeminiProviderJS() && Boolean((state.aiConfig.apiKey || '').trim());
-      const mainLabel = (state.isLoadingAudio && active) ? '⏳ Cancel'
-        : (active && state.isSpeaking) ? '⏸ Pause'
-        : (active && state.audioPaused) ? '▶ Resume'
-        : saved ? `▶ Resume ${formatTime(saved.currentTime)}`
-        : (hasGeminiKey ? '▶ Listen · AI Studio Voice' : '▶ Listen · Device Voice');
+      const mainLabel = (state.isLoadingAudio && active) ? `${ico('spinner', 13)} Cancel`
+        : (active && state.isSpeaking) ? `${ico('pause', 13)} Pause`
+        : (active && state.audioPaused) ? `${ico('play', 13)} Resume`
+        : saved ? `${ico('play', 13)} Resume ${formatTime(saved.currentTime)}`
+        : (hasGeminiKey ? `${ico('play', 13)} Listen` : `${ico('play', 13)} Listen`);
       const ukOptGroup = ukVoices.length > 0
         ? `<optgroup label="British Library (en-GB)">${ukVoices.map((v) => `<option value="${escHTML(v.id)}" ${currentVoice === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}</optgroup>`
         : '';
@@ -4401,23 +4718,30 @@
       const rateOptions = AUDIO_RATES.map((r) =>
         `<option value="${r}" ${Math.abs((state.audioRate || 1) - r) < 0.01 ? 'selected' : ''}>${formatRate(r)}</option>`
       ).join('');
+      const voiceTag = `${voiceShortLabel(currentVoice)} · ${formatRate(state.audioRate || 1)}`;
 
       return `
         <div class="narration-card" id="narrationCard">
-          <div class="narration-controls">
+          <div class="narration-controls" style="align-items:center;">
             ${active && !state.isLoadingAudio ? `<button class="btn small" onclick="skipNarration(-10)" title="Back 10 seconds">−10s</button>` : ''}
             <button class="btn small primary" id="narrationMainBtn" onclick="toggleNarration(${entry.dayNumber})">${mainLabel}</button>
             ${active && !state.isLoadingAudio ? `<button class="btn small" onclick="skipNarration(10)" title="Forward 10 seconds">+10s</button>` : ''}
-            ${(active && !state.isLoadingAudio) || (!active && saved) ? `<button class="btn small" onclick="restartNarration(${entry.dayNumber})" title="Restart from beginning">↺</button>` : ''}
-            <select class="narration-select" style="max-width:210px;" aria-label="Voice" onchange="setNarrationVoice(this.value)">${voiceOptions}</select>
-            ${hasGeminiKey && ukVoices.length === 0 ? `<button class="btn small" onclick="loadBritishVoicesIfNeeded(true)" title="Load authentic British (en-GB) voices">${state.loadingBritishVoices ? '⏳ UK…' : '🇬🇧 UK Voices'}</button>` : ''}
-            ${!hasGeminiKey && !active ? `<button class="btn small" onclick="openAIWizard(0)" title="Connect a free Gemini API key for Studio Voice">Connect Gemini</button>` : ''}
-            <select class="narration-select" aria-label="Speed" onchange="setNarrationRate(this.value)">${rateOptions}</select>
+            ${(active && !state.isLoadingAudio) || (!active && saved) ? `<button class="btn small" onclick="restartNarration(${entry.dayNumber})" title="Restart from beginning" aria-label="Restart narration">${ico('restart', 13)}</button>` : ''}
+            <span class="muted" style="font-size:0.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${hasGeminiKey ? 'Studio Voice' : 'Device Voice'} · ${escHTML(voiceTag)}</span>
             <span style="flex:1;"></span>
             ${active
-              ? `<button class="btn small" onclick="dismissNarration()" title="Close & save position">✕</button>`
+              ? `<button class="btn small" onclick="dismissNarration()" title="Close & save position" aria-label="Close player">${ico('close', 13)}</button>`
               : (saved && saved.duration > 0 ? `<span class="narration-time">${formatTime(saved.currentTime)} / ${formatTime(saved.duration)}</span>` : '')}
           </div>
+          <details class="audio-opts-inline">
+            <summary>${ico('sliders', 12)} Voice & Speed</summary>
+            <div class="audio-opts-panel">
+              <select class="narration-select" style="flex:1;min-width:170px;max-width:260px;" aria-label="Voice" onchange="setNarrationVoice(this.value)">${voiceOptions}</select>
+              <select class="narration-select" style="width:auto;" aria-label="Speed" onchange="setNarrationRate(this.value)">${rateOptions}</select>
+              ${hasGeminiKey && ukVoices.length === 0 ? `<button class="btn small" onclick="loadBritishVoicesIfNeeded(true)" title="Load authentic British (en-GB) voices">${state.loadingBritishVoices ? `${ico('spinner', 12)} Loading…` : `${ico('globe', 12)} UK Voices`}</button>` : ''}
+              ${!hasGeminiKey && !active ? `<button class="btn small" onclick="openAIWizard(0)" title="Connect a free Gemini API key for Studio Voice">Connect Gemini</button>` : ''}
+            </div>
+          </details>
           ${active && !state.isLoadingAudio && dur > 0 ? `
             <div class="narration-scrub-row">
               <span id="audioElapsed" class="narration-time">${formatTime(cur)}</span>
@@ -4550,7 +4874,7 @@
           await unlockedAudio.play();
           state.aiTestVoiceResult = { ok: true, text: `Studio Voice OK (${res.model} · ${kb} KB WAV · Playing)`, sampleBlobURL: res.blobURL };
         } catch (_) {
-          state.aiTestVoiceResult = { ok: true, text: `Studio Voice OK (${res.model} · ${kb} KB WAV) — tap ▶ Play Sample`, sampleBlobURL: res.blobURL };
+          state.aiTestVoiceResult = { ok: true, text: `Studio Voice OK (${res.model} · ${kb} KB WAV) — tap Play Sample`, sampleBlobURL: res.blobURL };
         }
         return true;
       } catch (err) {
@@ -4691,13 +5015,13 @@
         syncBtn.classList.toggle('hidden', !showSync);
         if (showSync) {
           if (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio) {
-            syncBtn.textContent = '↻ Sync Page';
+            syncBtn.innerHTML = `${ico('refresh', 13)} Sync Page`;
             syncBtn.className = 'btn small primary';
           } else if (state.bookAutoFollowAudio) {
-            syncBtn.textContent = '📖 Auto-Flip On';
+            syncBtn.innerHTML = `${ico('book', 13)} Auto-Flip On`;
             syncBtn.className = 'btn small';
           } else {
-            syncBtn.textContent = '📖 Auto-Flip Off';
+            syncBtn.innerHTML = `${ico('book', 13)} Auto-Flip Off`;
             syncBtn.className = 'btn small';
           }
         }
@@ -4981,7 +5305,7 @@
       showToast('Copied to clipboard');
     }
     function resetToFreshDayOne() {
-      const typed = prompt('⚠️ DANGER: This will erase all completed days, quiz scores, reflections, vocabulary mastery, and AI chat threads back to Day 1.\\n\\nType RESET in all caps to confirm:');
+      const typed = prompt('DANGER: This will erase all completed days, quiz scores, reflections, vocabulary mastery, and AI chat threads back to Day 1.\\n\\nType RESET in all caps to confirm:');
       if (typed === null) return;
       if (typed.trim() !== 'RESET') {
         showToast('Reset cancelled (must type RESET exactly)');
@@ -5013,35 +5337,76 @@
     function renderToday() {
       const stats = computeStats();
       const visible = getVisibleReadings();
-      const regular=visible.filter(r=>!r.unitTheme.startsWith('Special Edition'));
-      const active = regular.find(r=>!r.completed) || regular.at(-1) || visible[0];
+      const regular = visible.filter(r => !r.unitTheme.startsWith('Special Edition'));
+      const active = regular.find(r => !r.completed) || regular.at(-1) || visible[0];
       const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber);
-      const craftUnlocked = tonightNote && visibleNote(tonightNote, new Set(visible.map(r=>r.dayNumber)));
+      const craftUnlocked = tonightNote && visibleNote(tonightNote, new Set(visible.map(r => r.dayNumber)));
       const hasSyncConfigured = Boolean(state.magicVault?.vaultSecret || (state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
       const pairingPromptHTML = (!isStandaloneApp() && (state.magicPairShareURL || state.pairingShareURL))
         ? `<div class="card magic-hero connected">
-            <div style="font-weight:700;margin-bottom:4px;">📱 Paired in Safari · Add to Home Screen</div>
-            <div class="sub" style="margin-bottom:10px;">Tap Safari Share ⬆️ → <strong>Add to Home Screen</strong>. Copy your Magic Link first just in case iOS opens a fresh Home Screen app (or enter your Mac's 6-digit code once inside):</div>
-            <button class="btn small primary" onclick="copyCurrentPairingLink()">📋 Copy Magic Link</button>
+            <div class="section-title-row" style="margin-bottom:4px;">${ico('phone', 15)} <strong>Paired in Safari · Add to Home Screen</strong></div>
+            <div class="sub" style="margin-bottom:10px;">Tap Safari Share ${ico('arrowUp', 12)} → <strong>Add to Home Screen</strong>. Copy your Magic Link first just in case iOS opens a fresh Home Screen app.</div>
+            <button class="btn small primary" onclick="copyCurrentPairingLink()">${ico('copy', 13)} Copy Magic Link</button>
           </div>`
         : (!hasSyncConfigured
-          ? `<div class="card magic-hero">
-              <div style="font-weight:700;margin-bottom:4px;">🔗 Link with Mac in 10 Seconds</div>
-              <div class="sub" style="margin-bottom:10px;">No account or tokens. Enter the 6-digit code shown on your Mac to sync readings, notes, and AI key automatically forever.</div>
-              <div class="row" style="gap:8px;align-items:center;">
-                <input id="todayMagicCodeInput" class="magic-code-input" type="text" inputmode="numeric" maxlength="7" placeholder="482 910" value="${escHTML(state.magicCodeDraft || '')}" oninput="state.magicCodeDraft=this.value">
-                <button class="btn small primary" onclick="redeemMagicCode(document.getElementById('todayMagicCodeInput').value)" ${state.magicBusy ? 'disabled' : ''}>Link</button>
-                <button class="btn small" onclick="switchTab('settings');setSettingsTab('sync')">Open Sync & AI</button>
+          ? `<details class="disclosure-card" style="margin-bottom:12px;">
+              <summary><span style="display:inline-flex;align-items:center;gap:6px;">${ico('link', 14)} Link with Mac in 10 Seconds</span></summary>
+              <div class="disclosure-body">
+                <div class="sub" style="margin-bottom:10px;">No account or tokens. Enter the 6-digit code shown on your Mac to sync readings, notes, and AI key automatically forever.</div>
+                <div class="row" style="gap:8px;align-items:center;">
+                  <input id="todayMagicCodeInput" class="magic-code-input" type="text" inputmode="numeric" maxlength="7" placeholder="482 910" value="${escHTML(state.magicCodeDraft || '')}" oninput="state.magicCodeDraft=this.value">
+                  <button class="btn small primary" onclick="redeemMagicCode(document.getElementById('todayMagicCodeInput').value)" ${state.magicBusy ? 'disabled' : ''}>Link</button>
+                  <button class="btn small" onclick="switchTab('settings');setSettingsTab('sync')">Open Sync & AI</button>
+                </div>
               </div>
-            </div>`
+            </details>`
           : '');
 
       const isMinimal = Boolean(state.envelope.preferences?.minimalistMode);
       const quietStripHTML = `
         <div class="quiet-day-strip">
-          ${visible.map((r, i) => `${i > 0 ? '<span style="opacity:0.45;">·</span>' : ''}<button class="quiet-day-btn ${r.dayNumber === active?.dayNumber ? 'active' : ''}" onclick="openDay(${r.dayNumber})">${labelFor(r)}${r.completed ? ' ✓' : ''}</button>`).join('')}
+          ${visible.map((r, i) => `${i > 0 ? '<span style="opacity:0.45;">·</span>' : ''}<button class="quiet-day-btn ${r.dayNumber === active?.dayNumber ? 'active' : ''}" onclick="openDay(${r.dayNumber})">${labelFor(r)}${r.completed ? ` ${ico('check', 11)}` : ''}</button>`).join('')}
         </div>
       `;
+
+      const unlockedCardHTML = `
+        <div class="card">
+          <div class="space-between" style="margin-bottom:10px;">
+            <h3 style="margin:0;">Unlocked Readings</h3>
+            <span class="muted">${visible.length} unlocked</span>
+          </div>
+          <div class="reading-list-grid">
+            ${visible.map((r) => `
+              <button class="day-chip ${r.dayNumber === active?.dayNumber ? 'active' : ''} ${r.completed ? 'done' : ''}" onclick="openDay(${r.dayNumber})">
+                <div style="font-weight:700;font-size:0.84rem;display:flex;align-items:center;gap:4px;">${labelFor(r)} ${r.completed ? ico('check', 12) : ''}</div>
+                <div class="muted" style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${escHTML(r.author)}</div>
+              </button>
+            `).join('')}
+            ${getNextLockedDay() ? `
+              <button class="day-chip locked" style="cursor:pointer;" onclick="unlockNextDayAnyway()">
+                <div style="font-weight:700;font-size:0.84rem;display:flex;align-items:center;gap:4px;">${ico('unlock', 12)} Unlock Day ${getNextLockedDay()}</div>
+                <div class="muted" style="font-size:0.72rem;">${active && !active.completed ? `Tap to skip Day ${active.dayNumber}` : 'Tap to read early'}</div>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      const craftCardHTML = tonightNote ? (craftUnlocked ? `
+        <div class="card">
+          <div class="space-between" style="margin-bottom:6px;">
+            <h3 style="margin:0;">Evening Craft Note · 22:30 BJT</h3>
+            <span class="pill success">Unlocked</span>
+          </div>
+          <div style="font-weight:600;margin-bottom:6px;">#${tonightNote.noteNumber} ${escHTML(tonightNote.title)}</div>
+          <div class="sub">${(tonightNote.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
+        </div>
+      ` : `
+        <div class="card compact-note-row">
+          <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:0.86rem;color:var(--ink2);">${ico('lock', 13)} Evening Craft Note</span>
+          <span class="pill subtle">Unlocks 22:30 BJT</span>
+        </div>
+      `) : '';
 
       return `
         <section class="card folio">
@@ -5066,43 +5431,96 @@
           <span>Quiz average · ${stats.avgScore}/3</span>
         </div>
         ${state.pairingShareURL ? pairingPromptHTML : ''}
-        <div class="card">
-          <div class="space-between" style="margin-bottom:10px;">
-            <h3 style="margin:0;">Unlocked Readings</h3>
-            <span class="muted">${visible.length} unlocked</span>
-          </div>
-          <div class="strip">
-            ${visible.map((r) => `
-              <button class="day-chip ${r.dayNumber === active?.dayNumber ? 'active' : ''} ${r.completed ? 'done' : ''}" onclick="openDay(${r.dayNumber})">
-                <div style="font-weight:700;font-size:0.84rem;">${labelFor(r)} ${r.completed ? '✓' : ''}</div>
-                <div class="muted" style="font-size:0.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;">${escHTML(r.author)}</div>
-              </button>
-            `).join('')}
-            ${getNextLockedDay() ? `
-              <button class="day-chip locked" style="cursor:pointer;" onclick="unlockNextDayAnyway()">
-                <div style="font-weight:700;font-size:0.84rem;">🔓 Unlock Day ${getNextLockedDay()}</div>
-                <div class="muted" style="font-size:0.72rem;">${active && !active.completed ? `Tap to skip Day ${active.dayNumber}` : 'Tap to read early'}</div>
-              </button>
-            ` : ''}
+        <div class="ipad-grid">
+          ${unlockedCardHTML}
+          <div>
+            ${craftCardHTML}
+            ${state.pairingShareURL ? '' : pairingPromptHTML}
           </div>
         </div>
+        `}
+      `;
+    }
 
-        ${tonightNote ? `
-          <div class="card">
-            <div class="space-between" style="margin-bottom:6px;">
-              <h3 style="margin:0;">Evening Craft Note · 22:30 BJT</h3>
-              <span class="pill ${craftUnlocked ? 'success' : 'subtle'}">${craftUnlocked ? 'Unlocked' : '🔒 Sealed until 22:30'}</span>
+    function renderContextTab(entry) {
+      const bgSections = Array.isArray(entry.authorBackground) ? entry.authorBackground : [];
+      const surrounding = Array.isArray(entry.surroundingSummary) ? entry.surroundingSummary : (entry.surroundingSummary ? [String(entry.surroundingSummary)] : []);
+      const synth = entry.unitSynthesis || null;
+      const metaItems = [
+        entry.eraLabel ? ['Era', entry.eraLabel] : null,
+        entry.genreLabel ? ['Genre', entry.genreLabel] : null,
+        entry.estimatedMinutes ? ['Reading Time', entry.estimatedMinutes] : null,
+        shouldShowTranslator(entry) ? ['Translator', entry.translator] : null
+      ].filter(Boolean);
+
+      return `
+        <div class="card" id="contextCard">
+          <div class="section-title-row">
+            ${ico('context', 16)}
+            <h3>Author & Seminar Context</h3>
+          </div>
+          <div class="sub" style="margin-bottom:10px;">${escHTML(entry.workTitle)} · ${escHTML(entry.author)} · ${escHTML(entry.year)}</div>
+          ${entry.isExcerpt && entry.excerptContext ? `
+            <div class="excerpt-banner" style="margin-top:0;margin-bottom:12px;">
+              <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:var(--accent);margin-bottom:4px;">CONTEXT IN THE WORK</div>
+              <div class="sub">${escHTML(entry.excerptContext)}</div>
             </div>
-            ${craftUnlocked ? `
-              <div style="font-weight:600;margin-bottom:6px;">#${tonightNote.noteNumber} ${escHTML(tonightNote.title)}</div>
-              <div class="sub">${(tonightNote.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
-            ` : `
-              <div class="sub">Spoiler-Free Cadence is active. Tonight's Literary Craft Note unlocks automatically at 22:30 Beijing Time (you can toggle this anytime in Sync & AI).</div>
-            `}
+          ` : ''}
+          ${bgSections.length > 0 ? bgSections.map((sec) => `
+            <div class="context-section">
+              <div class="context-heading">${escHTML(sec.heading)}</div>
+              <div class="context-prose">${escHTML(sec.body)}</div>
+            </div>
+          `).join('') : `<div class="sub">No additional historical background notes are attached to this reading.</div>`}
+        </div>
+
+        ${surrounding.length > 0 ? `
+          <div class="card">
+            <h3 style="margin-bottom:8px;">Surrounding Passages</h3>
+            <div class="context-prose">
+              ${surrounding.map((item) => `<div class="context-section">${escHTML(item)}</div>`).join('')}
+            </div>
           </div>
         ` : ''}
-        ${state.pairingShareURL ? '' : pairingPromptHTML}
-        `}
+
+        ${synth ? `
+          <div class="card" id="unitSynthesisCard">
+            <div class="space-between" style="margin-bottom:8px;">
+              <span class="pill">Unit ${escHTML(String(synth.unitNumber ?? entry.unitNumber))} Synthesis</span>
+              <span class="muted" style="font-size:0.78rem;">${escHTML(synth.unitTheme || '')}</span>
+            </div>
+            <h3 style="margin-bottom:10px;">${escHTML(synth.synthesisHeadline || 'Unit Synthesis')}</h3>
+            ${Array.isArray(synth.intellectualSynthesis) && synth.intellectualSynthesis.length > 0 ? `
+              <div class="context-section">
+                <div class="context-heading">Intellectual Arc</div>
+                ${synth.intellectualSynthesis.map((p) => `<p class="context-prose" style="margin:0 0 8px;">${escHTML(p)}</p>`).join('')}
+              </div>
+            ` : ''}
+            ${Array.isArray(synth.crossEraConnections) && synth.crossEraConnections.length > 0 ? `
+              <div class="context-section">
+                <div class="context-heading">Cross-Era Connections</div>
+                ${synth.crossEraConnections.map((c) => `<div class="context-prose" style="margin-bottom:6px;">• ${escHTML(c)}</div>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+
+        <details class="disclosure-card">
+          <summary>Edition & Source</summary>
+          <div class="disclosure-body">
+            ${metaItems.length > 0 ? `
+              <div class="context-meta-grid" style="margin-bottom:${entry.sourceLabel || entry.sourceURL ? '12px' : '0'};">
+                ${metaItems.map(([k, v]) => `<div class="context-meta-item"><strong>${escHTML(k)}</strong><span>${escHTML(v)}</span></div>`).join('')}
+              </div>
+            ` : ''}
+            ${entry.sourceLabel || entry.sourceURL ? `
+              <div class="sub">
+                <strong>Source:</strong> ${escHTML(entry.sourceLabel || 'Edition link')}
+                ${entry.sourceURL ? ` · <a href="${escHTML(entry.sourceURL)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open Source ↗</a>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        </details>
       `;
     }
 
@@ -5115,18 +5533,25 @@
       const showLineNums = prefs.showLineNumbersForVerse !== false;
 
       const subNav = state.focusMode ? '' : `
-        <div class="row" style="margin-bottom:10px;">
-          <button class="btn small ${state.readerSubTab === 'passage' ? 'primary' : ''}" onclick="setReaderSubTab('passage')">Passage</button>
-          <button class="btn small ${state.readerSubTab === 'quiz' ? 'primary' : ''}" onclick="setReaderSubTab('quiz')">Quiz ${entry.completed ? `(${entry.score}/3)` : ''}</button>
-          <button class="btn small ${state.readerSubTab === 'words' ? 'primary' : ''}" onclick="setReaderSubTab('words')">5 Words</button>
-          <button class="btn small ${state.readerSubTab === 'ai' ? 'primary' : ''}" onclick="setReaderSubTab('ai')">✨ AI Seminar</button>
-          <div style="margin-left:auto;display:flex;gap:6px;">
-            ${state.readerSubTab === 'passage' ? `<button class="btn small" onclick="toggleLayoutMode()" id="layoutToggleBtn">${isBook ? '📜 Web' : '📖 Book'}</button>` : ''}
+        <div class="reader-header">
+          <div class="reader-seg" role="tablist" aria-label="Reader sections">
+            <button role="tab" aria-selected="${state.readerSubTab === 'passage'}" class="${state.readerSubTab === 'passage' ? 'active' : ''}" onclick="setReaderSubTab('passage')">Passage</button>
+            <button role="tab" aria-selected="${state.readerSubTab === 'context'}" id="readerSubTab-context" class="${state.readerSubTab === 'context' ? 'active' : ''}" onclick="setReaderSubTab('context')">Context</button>
+            <button role="tab" aria-selected="${state.readerSubTab === 'quiz'}" class="${state.readerSubTab === 'quiz' ? 'active' : ''}" onclick="setReaderSubTab('quiz')">Quiz${entry.completed ? ` (${entry.score}/3)` : ''}</button>
+            <button role="tab" aria-selected="${state.readerSubTab === 'words'}" class="${state.readerSubTab === 'words' ? 'active' : ''}" onclick="setReaderSubTab('words')">5 Words</button>
+            <button role="tab" aria-selected="${state.readerSubTab === 'ai'}" class="${state.readerSubTab === 'ai' ? 'active' : ''}" onclick="setReaderSubTab('ai')">${ico('sparkles', 12)} Seminar</button>
+          </div>
+          <div class="reader-tools">
+            ${state.readerSubTab === 'passage' ? `<button class="btn small" onclick="toggleLayoutMode()" id="layoutToggleBtn">${isBook ? `${ico('scroll', 13)} Web` : `${ico('book', 13)} Book`}</button>` : ''}
             ${state.readerSubTab === 'passage' ? `<button class="btn small ${state.showAaDrawer ? 'primary' : ''}" onclick="toggleAaDrawer()" id="aaToggleBtn">Aa</button>` : ''}
-            <button class="btn small" onclick="toggleFocusMode()">⛶ Focus</button>
+            <button class="btn small" onclick="toggleFocusMode()">${ico('expand', 13)} Focus</button>
           </div>
         </div>
       `;
+
+      if (state.readerSubTab === 'context' && !state.focusMode) {
+        return subNav + renderContextTab(entry);
+      }
 
       if (state.readerSubTab === 'passage' || state.focusMode) {
         const aaHTML = (!state.focusMode && state.showAaDrawer) ? renderAaDrawer() : '';
@@ -5210,20 +5635,28 @@
           const isLastSpread = idx >= spreadCount - 1;
           const showSyncBtn = isAudioActive(entry.dayNumber) && spreadCount > 1;
           const syncBtnLabel = (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio)
-            ? '↻ Sync Page'
-            : (state.bookAutoFollowAudio ? '📖 Auto-Flip On' : '📖 Auto-Flip Off');
+            ? `${ico('refresh', 13)} Sync Page`
+            : (state.bookAutoFollowAudio ? `${ico('book', 13)} Auto-Flip On` : `${ico('book', 13)} Auto-Flip Off`);
           const syncBtnCls = (state.bookAutoFollowPausedByUser && state.bookAutoFollowAudio) ? 'btn small primary' : 'btn small';
+          const savedPos = savedAudioPos(entry.dayNumber);
+          const bookNarrationLabel = state.isLoadingAudio && isAudioActive(entry.dayNumber)
+            ? `${ico('spinner', 13)} Cancel`
+            : (isAudioActive(entry.dayNumber) && state.isSpeaking
+              ? `${ico('pause', 13)} Pause`
+              : (isAudioActive(entry.dayNumber) && state.audioPaused
+                ? `${ico('play', 13)} Resume`
+                : (savedPos ? `${ico('play', 13)} Resume ${formatTime(savedPos.currentTime)}` : `${ico('volume', 13)} Listen`)));
 
           return `
             ${subNav}
             ${aaHTML}
             <div class="book-reader" data-cols="${geom.cols}" data-turn="${escHTML(turnStyle)}" data-density="${escHTML(prefs.pageDensity || 'Balanced')}">
               <div class="book-topbar">
-                <span class="muted" style="font-size:0.78rem;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
+                <span class="muted" style="font-size:0.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHTML(labelFor(entry))} · ${escHTML(entry.author)}</span>
                 <div class="row" style="gap:6px;">
                   <button id="bookAudioSyncBtn" class="${syncBtnCls} ${showSyncBtn ? '' : 'hidden'}" onclick="toggleBookAutoFollow()">${syncBtnLabel}</button>
                   ${!state.focusMode ? `<button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
-                  ${!state.focusMode && !isMinimal ? `<button id="bookNarrationBtn" class="btn small" onclick="toggleNarration(${entry.dayNumber})">${state.isLoadingAudio && isAudioActive(entry.dayNumber) ? '⏳ Cancel' : (isAudioActive(entry.dayNumber) && state.isSpeaking ? '⏸ Pause' : (isAudioActive(entry.dayNumber) && state.audioPaused ? '▶ Resume' : (savedAudioPos(entry.dayNumber) ? '▶ Resume ' + formatTime(savedAudioPos(entry.dayNumber).currentTime) : '🔊 Listen')))}</button>` : ''}
+                  ${!state.focusMode && !isMinimal ? `<button id="bookNarrationBtn" class="btn small" onclick="toggleNarration(${entry.dayNumber})">${bookNarrationLabel}</button>` : ''}
                 </div>
               </div>
               <div class="book-stage" id="bookStage" ${stageTouchAttrs}>
@@ -5242,6 +5675,24 @@
 
         const blocksHTML = renderPassageBlocksHTML(entry, showLineNums);
         const translatorLine = shouldShowTranslator(entry) ? `<div class="muted" style="font-size:0.82rem;margin-bottom:6px;">Translated by ${escHTML(entry.translator)}</div>` : '';
+        const bgSections = Array.isArray(entry.authorBackground) ? entry.authorBackground : [];
+        const hasContextPreview = bgSections.length > 0 || Boolean(entry.unitSynthesis);
+        const inlineContextHTML = (!state.focusMode && !isMinimal && hasContextPreview) ? `
+          <details class="disclosure-card" id="inlineContextDisclosure">
+            <summary><span style="display:inline-flex;align-items:center;gap:6px;">${ico('context', 14)} Author & Historical Context</span></summary>
+            <div class="disclosure-body">
+              ${bgSections.slice(0, 2).map((sec) => `
+                <div class="context-section">
+                  <div class="context-heading">${escHTML(sec.heading)}</div>
+                  <div class="context-prose">${escHTML(sec.body)}</div>
+                </div>
+              `).join('')}
+              <div style="margin-top:10px;text-align:right;">
+                <button class="btn small" onclick="setReaderSubTab('context')">Open full Context →</button>
+              </div>
+            </div>
+          </details>
+        ` : '';
         const reflectionHTML = `
           <div class="card">
             <h3>Open Question to Sit With</h3>
@@ -5260,33 +5711,27 @@
             ${!isMinimal ? `
               <div class="space-between" style="margin-bottom:8px;">
                 <span class="pill">${entry.unitTheme.startsWith('Special Edition') ? 'Special Edition' : 'DAY '+entry.dayNumber+' · '+escHTML(entry.unitTheme)}</span>
+                <button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>
               </div>
             ` : ''}
             <h1 style="font-size:${isMinimal ? '1.5rem' : '1.65rem'};">${escHTML(entry.workTitle)}</h1>
             <div class="sub" style="margin-bottom:8px;">${escHTML(entry.author)} · ${escHTML(entry.year)}${isMinimal ? '' : ' · ' + escHTML(entry.excerptLabel)}</div>
             ${translatorLine}
             ${(!state.focusMode && !isMinimal) ? renderNarrationCard(entry) : ''}
-            ${(!state.focusMode && !isMinimal) ? `
-              <div class="row" style="margin-bottom:12px;">
-                <button class="btn small ${prefs.theme === 'Paper' ? 'primary' : ''}" onclick="setTheme('Paper')">Paper</button>
-                <button class="btn small ${prefs.theme === 'Sepia' ? 'primary' : ''}" onclick="setTheme('Sepia')">Sepia</button>
-                <button class="btn small ${prefs.theme === 'Dark' ? 'primary' : ''}" onclick="setTheme('Dark')">Dark</button>
-                <button class="btn small" onclick="adjustPassageSize(-1)">A-</button>
-                <button class="btn small" onclick="adjustPassageSize(1)">A+</button>
-              </div>
-            ` : ''}
             ${entry.isExcerpt && entry.excerptContext ? `
               <div class="excerpt-banner">
                 <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:var(--accent);margin-bottom:4px;">CONTEXT IN THE WORK</div>
                 <div class="sub">${escHTML(entry.excerptContext)}</div>
               </div>
             ` : ''}
-            <button class="btn small" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask about selection</button>
+            ${isMinimal ? `<button class="btn small" style="margin-bottom:10px;" onmousedown="event.preventDefault()" onclick="askSelection(${entry.dayNumber})">Ask selection</button>` : ''}
             <div class="passage-body">${blocksHTML}</div>
           </div>
 
+          ${inlineContextHTML}
+
           ${!state.focusMode ? (isMinimal
-            ? `<details class="card"><summary class="muted" style="cursor:pointer;font-weight:600;">Notes & Reflection</summary><div style="margin-top:10px;">${reflectionHTML.replace(/^[\s\S]*<h3>/, '<h3>').replace(/<\/div>\s*$/, '')}</div></details>`
+            ? `<details class="disclosure-card"><summary>Notes & Reflection</summary><div class="disclosure-body">${reflectionHTML.replace(/^[\s\S]*<h3>/, '<h3>').replace(/<\/div>\s*$/, '')}</div></details>`
             : reflectionHTML) : ''}
         `;
       }
@@ -5320,7 +5765,7 @@
                     `;
                   }).join('')}
                   ${!evaluated ? `<button class="btn small ${chosen==='SKIP'?'primary':''}" onclick="selectQuizOption(${entry.dayNumber},state.envelope.readings.find(r=>r.dayNumber===${entry.dayNumber}).quiz[${idx}].id,'SKIP')">Skip</button>` : ''}
-                  ${evaluated ? `<div class="sub" style="padding:8px 10px;background:var(--subtle);border-radius:8px;margin-top:6px;">💡 ${escHTML(q.explanation)}</div>` : ''}
+                  ${evaluated ? `<div class="sub" style="padding:8px 10px;background:var(--subtle);border-radius:8px;margin-top:6px;display:flex;align-items:flex-start;gap:6px;">${ico('context', 13)} <span><strong>Explanation:</strong> ${escHTML(q.explanation)}</span></div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -5335,12 +5780,12 @@
           <div class="card">
             <h3>5 Words to Keep</h3>
             ${(entry.vocabulary || []).map((v) => `
-              <div class="space-between" style="padding:10px 0;border-bottom:1px solid var(--border);">
+              <div class="space-between" style="padding:10px 0;border-bottom:1px solid var(--border);gap:10px;">
                 <div style="flex:1;">
                   <div><strong>${escHTML(v.word)}</strong> <em class="muted">${escHTML(v.partOfSpeech)}</em></div>
                   <div class="sub">${escHTML(v.definition)}</div>
                 </div>
-                <button class="btn small ${v.mastered ? 'primary' : ''}" data-word="${escHTML(v.word)}" onclick="toggleVocabMastered(${entry.dayNumber}, this.dataset.word)">${v.mastered ? '✓ Mastered' : 'Mark'}</button>
+                <button class="btn small ${v.mastered ? 'primary' : ''}" data-word="${escHTML(v.word)}" onclick="toggleVocabMastered(${entry.dayNumber}, this.dataset.word)">${v.mastered ? `${ico('check', 12)} Mastered` : 'Mark'}</button>
               </div>
             `).join('')}
           </div>
@@ -5349,12 +5794,12 @@
 
       // AI Seminar tab
       const turns = [...(state.envelope.seminarHistoryByDay[String(entry.dayNumber)] || [])];
-      if(state.pendingTurn?.dayNumber===entry.dayNumber) turns.push(state.pendingTurn.userTurn);
+      if (state.pendingTurn?.dayNumber === entry.dayNumber) turns.push(state.pendingTurn.userTurn);
       return `
         ${subNav}
         <div class="card">
           <div class="space-between" style="margin-bottom:10px;">
-            <h3 style="margin:0;">✨ Socratic AI Seminar</h3>
+            <div class="section-title-row" style="margin:0;">${ico('sparkles', 15)} <h3>Socratic AI Seminar</h3></div>
             <span class="pill subtle">${escHTML(state.aiConfig.modelName)}</span>
           </div>
           ${!(state.aiConfig.apiKey || '').trim() ? `
@@ -5362,27 +5807,34 @@
               <div style="font-weight:700;margin-bottom:4px;">Connect Free AI in 1 Minute</div>
               <div class="sub" style="margin-bottom:10px;">Set up a free Gemini or Groq key once — or link with your Mac to receive it automatically (encrypted).</div>
               <div class="row" style="gap:8px;">
-                <button class="btn small primary" onclick="openAIWizard(0)">✨ 1-Minute Free AI Setup Guide</button>
-                <button class="btn small" onclick="pasteSmartAIKey()">📋 Paste Key</button>
+                <button class="btn small primary" onclick="openAIWizard(0)">${ico('sparkles', 12)} 1-Minute Free AI Setup Guide</button>
+                <button class="btn small" onclick="pasteSmartAIKey()">${ico('copy', 12)} Paste Key</button>
               </div>
             </div>
           ` : ''}
-          <label class="sub">What to share with the tutor
-            <select onchange="state.aiConfig.context=this.value;saveAIConfig();render()">
-              ${[['passage','Passage and current question only'],['guided','Add recent turns, profile, mistakes and prior texts'],['deep','Also include reflections and allow Gemini search']].map(([id,label])=>`<option value="${id}" ${(state.aiConfig.context||'passage')===id?'selected':''}>${label}</option>`).join('')}
-            </select>
-          </label>
-          <p class="sub">Chats are saved with your reading history. Copy for ChatGPT includes only this text and question.</p>
-          <div class="row" style="margin:12px 0">
-            <button class="btn small" onclick="copyStudy(${entry.dayNumber})">Copy for ChatGPT</button>
-            <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
-            <button class="btn small" onclick="clearChat(${entry.dayNumber})">Clear chat</button>
-          </div>
-          <div class="strip" style="margin-bottom:12px;">
-            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Walk me through the central tension in this passage, citing exact lines.')">Deconstruct Tension</button>
-            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'What historical conflict or debate was the author responding to?')">Historical Context</button>
-            <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Pose one sharp Socratic counter-argument to test my reading.')">Challenge Me</button>
-          </div>
+          <details class="inline-disclosure">
+            <summary>Seminar Options & Export</summary>
+            <div class="disclosure-body">
+              <label class="sub">What to share with the tutor
+                <select style="margin-top:4px;" onchange="state.aiConfig.context=this.value;saveAIConfig();render()">
+                  ${[['passage','Passage and current question only'],['guided','Add recent turns, profile, mistakes and prior texts'],['deep','Also include reflections and allow Gemini search']].map(([id,label])=>`<option value="${id}" ${(state.aiConfig.context||'passage')===id?'selected':''}>${label}</option>`).join('')}
+                </select>
+              </label>
+              <p class="sub" style="margin:8px 0;">Chats are saved with your reading history. Copy for ChatGPT includes only this text and question.</p>
+              <div class="row" style="margin-top:8px;">
+                <button class="btn small" onclick="copyStudy(${entry.dayNumber})">Copy for ChatGPT</button>
+                <a class="btn small" style="text-decoration:none;" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT ↗</a>
+                <button class="btn small" onclick="clearChat(${entry.dayNumber})">Clear chat</button>
+              </div>
+            </div>
+          </details>
+          ${turns.length === 0 ? `
+            <div class="strip" style="margin-bottom:12px;">
+              <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Walk me through the central tension in this passage, citing exact lines.')">Deconstruct Tension</button>
+              <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'What historical conflict or debate was the author responding to?')">Historical Context</button>
+              <button class="btn small" onclick="sendSeminarMessage(${entry.dayNumber}, 'Pose one sharp Socratic counter-argument to test my reading.')">Challenge Me</button>
+            </div>
+          ` : ''}
           <div>
             ${turns.length === 0 ? `<div class="muted" style="padding:10px;background:var(--subtle);border-radius:10px;margin-bottom:10px;">Ask anything about ${escHTML(entry.author)}'s rhetoric, phrasing, or historical context. Conversations auto-sync with your Mac.</div>` : ''}
             ${turns.map((t, idx) => t.role === 'user'
@@ -5396,8 +5848,8 @@
                   </div>
                 </div>`
             ).join('')}
-            ${state.aiThinking ? `<div class="muted" style="padding:8px 0;">✨ Close-reading the passage...</div>` : ''}
-            ${state.aiError ? `<div style="color:var(--warn);font-size:0.84rem;padding:8px;background:var(--subtle);border-radius:8px;margin-bottom:8px;">⚠️ ${escHTML(state.aiError)}</div>` : ''}
+            ${state.aiThinking ? `<div class="muted" style="padding:8px 0;display:flex;align-items:center;gap:6px;">${ico('spinner', 13)} Close-reading the passage...</div>` : ''}
+            ${state.aiError ? `<div style="color:var(--warn);font-size:0.84rem;padding:8px;background:var(--subtle);border-radius:8px;margin-bottom:8px;display:flex;align-items:flex-start;gap:6px;">${ico('warn', 13)} <span>${escHTML(state.aiError)}</span></div>` : ''}
           </div>
           <div class="row" style="margin-top:8px;flex-wrap:nowrap;">
             <input id="aiDraftInput" value="${escHTML(getDraft('question',entry.dayNumber)||'')}" oninput="setDraft('question',${entry.dayNumber},this.value)" type="text" placeholder="Ask about this passage..." onkeydown="if(event.key==='Enter'){sendSeminarMessage(${entry.dayNumber});}">
@@ -5419,38 +5871,40 @@
       const page=Math.min(state.wordPage||0,pages-1);
 
       return `
-        <div class="card">
-          <div class="space-between">
-            <h3 style="margin:0;">Vocabulary Bank</h3>
-            <span class="pill success">${masteredCount}/${allWords.length} Mastered</span>
+        <div class="ipad-grid-even">
+          <div class="card">
+            <div class="space-between">
+              <h3 style="margin:0;">Vocabulary Bank</h3>
+              <span class="pill success">${masteredCount}/${allWords.length} Mastered</span>
+            </div>
+            ${pages>1 ? `<div class="space-between" style="margin:12px 0">
+              <button class="btn small" ${page===0?'disabled':''} onclick="state.wordPage=${page-1};render()">Previous</button>
+              <span class="sub">${page+1} / ${pages}</span>
+              <button class="btn small" ${page===pages-1?'disabled':''} onclick="state.wordPage=${page+1};render()">Next</button>
+            </div>` : ''}
+            ${allWords.slice(page*perPage, (page+1)*perPage).map((w) => `
+              <div class="space-between" style="padding:9px 0;border-bottom:1px solid var(--border);gap:10px;">
+                <div style="flex:1;">
+                  <div><strong>${escHTML(w.word)}</strong> <span class="muted">${w.dayLabel} · ${escHTML(w.partOfSpeech)}</span></div>
+                  <div class="sub">${escHTML(w.definition)}</div>
+                </div>
+                <button class="btn small ${w.mastered ? 'primary' : ''}" data-word="${escHTML(w.word)}" onclick="toggleVocabMastered(${w.dayNumber}, this.dataset.word)">${w.mastered ? ico('check', 12) : 'Mark'}</button>
+              </div>
+            `).join('')}
           </div>
-          ${pages>1 ? `<div class="space-between" style="margin:12px 0">
-            <button class="btn small" ${page===0?'disabled':''} onclick="state.wordPage=${page-1};render()">Previous</button>
-            <span class="sub">${page+1} / ${pages}</span>
-            <button class="btn small" ${page===pages-1?'disabled':''} onclick="state.wordPage=${page+1};render()">Next</button>
-          </div>` : ''}
-          ${allWords.slice(page*perPage, (page+1)*perPage).map((w) => `
-            <div class="space-between" style="padding:9px 0;border-bottom:1px solid var(--border);">
-              <div style="flex:1;">
-                <div><strong>${escHTML(w.word)}</strong> <span class="muted">${w.dayLabel} · ${escHTML(w.partOfSpeech)}</span></div>
-                <div class="sub">${escHTML(w.definition)}</div>
-              </div>
-              <button class="btn small ${w.mastered ? 'primary' : ''}" data-word="${escHTML(w.word)}" onclick="toggleVocabMastered(${w.dayNumber}, this.dataset.word)">${w.mastered ? '✓' : '○'}</button>
-            </div>
-          `).join('')}
-        </div>
 
-        <div class="card">
-          <h3>Literary Craft Deck</h3>
-          ${notes.map((c) => `
-            <div style="padding:10px 0;border-bottom:1px solid var(--border);">
-              <div class="space-between">
-                <strong>#${c.noteNumber} ${escHTML(c.title)}</strong>
-                <button class="btn small ${c.readCompleted ? 'primary' : ''}" onclick="toggleCraftRead(${c.noteNumber})">${c.readCompleted ? 'Read ✓' : 'Mark Read'}</button>
+          <div class="card">
+            <h3>Literary Craft Deck</h3>
+            ${notes.length === 0 ? `<div class="sub">No craft notes unlocked yet. Tonight's note arrives at 22:30 BJT.</div>` : notes.map((c) => `
+              <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                <div class="space-between" style="gap:8px;">
+                  <strong>#${c.noteNumber} ${escHTML(c.title)}</strong>
+                  <button class="btn small ${c.readCompleted ? 'primary' : ''}" onclick="toggleCraftRead(${c.noteNumber})">${c.readCompleted ? `${ico('check', 12)} Read` : 'Mark Read'}</button>
+                </div>
+                <div class="sub" style="margin-top:4px;">${(c.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
               </div>
-              <div class="sub" style="margin-top:4px;">${(c.keyTakeaways || []).map((t) => `• ${escHTML(t)}`).join('<br>')}</div>
-            </div>
-          `).join('')}
+            `).join('')}
+          </div>
         </div>
       `;
     }
@@ -5458,25 +5912,27 @@
     function renderProgress() {
       const stats = computeStats();
       return `
-        <div class="card">
-          <h2>Progress & Mistake Notebook</h2>
-          <div class="row" style="margin:10px 0;">
-            <span class="pill">🔥 ${stats.streak}-day streak</span>
-            <span class="pill success">🎯 Avg Quiz ${stats.avgScore}/3</span>
-            <span class="pill subtle">📚 ${stats.mistakes.length} Mistakes Logged</span>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Mistake Notebook</h3>
-          ${stats.mistakes.length === 0 ? '<div class="sub">No missed quiz questions yet — spotless record!</div>' : stats.mistakes.map((m) => `
-            <div style="padding:10px 0;border-bottom:1px solid var(--border);">
-              <div class="muted">Day ${m.day} · ${escHTML(m.author)} — ${escHTML(m.work)}</div>
-              <div style="font-weight:600;margin:4px 0;">${escHTML(m.q.prompt)}</div>
-              <div class="sub">You picked <strong>${escHTML(m.q.options.find(o=>o.key===m.picked)?.text || 'Skipped')}</strong> · Correct: <strong style="color:var(--success);">${escHTML(m.q.options.find(o=>o.key===m.q.correctKey)?.text || m.q.correctKey)}</strong></div>
-              <div class="muted" style="margin-top:4px;">${escHTML(m.q.explanation)}</div>
+        <div class="ipad-grid">
+          <div class="card">
+            <h2>Progress & Mistake Notebook</h2>
+            <div class="row" style="margin:10px 0;">
+              <span class="pill">${ico('flame', 13)} ${stats.streak}-day streak</span>
+              <span class="pill success">${ico('target', 13)} Avg Quiz ${stats.avgScore}/3</span>
+              <span class="pill subtle">${ico('layers', 13)} ${stats.mistakes.length} Mistakes Logged</span>
             </div>
-          `).join('')}
+          </div>
+
+          <div class="card">
+            <h3>Mistake Notebook</h3>
+            ${stats.mistakes.length === 0 ? '<div class="sub">No missed quiz questions yet — spotless record!</div>' : stats.mistakes.map((m) => `
+              <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                <div class="muted">Day ${m.day} · ${escHTML(m.author)} — ${escHTML(m.work)}</div>
+                <div style="font-weight:600;margin:4px 0;">${escHTML(m.q.prompt)}</div>
+                <div class="sub">You picked <strong>${escHTML(m.q.options.find(o=>o.key===m.picked)?.text || 'Skipped')}</strong> · Correct: <strong style="color:var(--success);">${escHTML(m.q.options.find(o=>o.key===m.q.correctKey)?.text || m.q.correctKey)}</strong></div>
+                <div class="muted" style="margin-top:4px;">${escHTML(m.q.explanation)}</div>
+              </div>
+            `).join('')}
+          </div>
         </div>
       `;
     }
@@ -5610,8 +6066,8 @@
               <h3 style="margin:0;">AI Tutor & Voices</h3>
               <span class="pill ${hasKey ? 'success' : 'subtle'}">${hasKey ? 'Key Saved · ' + escHTML(ai.modelName || 'AI') : 'Not Connected'}</span>
             </div>
-            <button id="openAIWizardBtn" class="btn primary" style="width:100%;margin-bottom:10px;" onclick="openAIWizard(0)">✨ 1-Minute Visual Setup Guide</button>
-            ${magicAISyncOn ? `<div class="muted" style="color:#2e7d32;font-weight:600;margin-bottom:10px;">🔒 Encrypted AI key sync is ON — changes sync automatically with your paired Mac/iPad.</div>` : ''}
+            <button id="openAIWizardBtn" class="btn primary" style="width:100%;margin-bottom:10px;" onclick="openAIWizard(0)">${ico('sparkles', 14)} 1-Minute Visual Setup Guide</button>
+            ${magicAISyncOn ? `<div class="muted" style="color:#2e7d32;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:5px;">${ico('lock', 13)} Encrypted AI key sync is ON — changes sync automatically with your paired Mac/iPad.</div>` : ''}
             <label class="muted">Smart API Key (auto-detects Gemini, Groq, or OpenAI)</label>
             <div class="row" style="margin:6px 0 10px;flex-wrap:nowrap;">
               <input id="smartAIKeyInput" type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="if(!applyDetectedAIKey(this.value)){state.aiConfig.apiKey=this.value.trim();saveAIConfig(false);}render();" placeholder="AIza…, gsk_…, or sk-…">
@@ -5624,18 +6080,18 @@
                 <span><strong>Key on this device:</strong> <code id="maskedKeyPreview">${escHTML(maskAPIKeyPreview(ai.apiKey))}</code></span>
               </div>
               <div class="row" style="gap:6px;">
-                <button id="testAllAIBtn" class="btn small primary" onclick="runFullAIDiagnosticsPWA()" ${state.aiTestBusy ? 'disabled' : ''}>${state.aiTestBusy ? '⏳ Testing…' : '🧪 Test AI & Studio Voice'}</button>
+                <button id="testAllAIBtn" class="btn small primary" onclick="runFullAIDiagnosticsPWA()" ${state.aiTestBusy ? 'disabled' : ''}>${state.aiTestBusy ? `${ico('spinner', 13)} Testing…` : `${ico('sparkles', 13)} Test AI & Studio Voice`}</button>
                 <button id="testChatOnlyBtn" class="btn small" onclick="testAIConnectionPWA()" ${state.aiTestBusy ? 'disabled' : ''}>Test Chat</button>
-                <button id="testVoiceOnlyBtn" class="btn small" onclick="testStudioVoicePWA()" ${state.aiTestBusy ? 'disabled' : ''}>🔊 Test Studio Voice</button>
-                ${!hasKey && state.magicVault?.vaultSecret ? `<button class="btn small" onclick="runMagicSync(true)">↻ Pull Key from Mac</button>` : ''}
-                <button class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+                <button id="testVoiceOnlyBtn" class="btn small" onclick="testStudioVoicePWA()" ${state.aiTestBusy ? 'disabled' : ''}>${ico('volume', 13)} Test Studio Voice</button>
+                ${!hasKey && state.magicVault?.vaultSecret ? `<button class="btn small" onclick="runMagicSync(true)">${ico('refresh', 13)} Pull Key from Mac</button>` : ''}
+                <button class="btn small" onclick="forceRefreshPWA()">${ico('refresh', 13)} Check & Refresh App</button>
               </div>
-              ${chatRes ? `<div id="aiTestChatStatus" class="diag-line ${chatRes.ok === true ? 'ok' : (chatRes.ok === false ? 'err' : '')}">${chatRes.ok === true ? '✅ ' : (chatRes.ok === false ? '⚠️ ' : '⏳ ')}Chat: ${escHTML(chatRes.text)}</div>` : ''}
-              ${voiceRes ? `<div id="aiTestVoiceStatus" class="diag-line ${voiceRes.ok === true ? 'ok' : (voiceRes.ok === false ? 'err' : '')}">${voiceRes.ok === true ? '✅ ' : (voiceRes.ok === false ? '⚠️ ' : '⏳ ')}Voice: ${escHTML(voiceRes.text)} ${voiceRes.sampleBlobURL ? `<button class="btn small" style="margin-left:6px;" onclick="playVoiceTestSample()">▶ Play Sample</button>` : ''}</div>` : ''}
+              ${chatRes ? `<div id="aiTestChatStatus" class="diag-line ${chatRes.ok === true ? 'ok' : (chatRes.ok === false ? 'err' : '')}" style="display:flex;align-items:flex-start;gap:5px;">${chatRes.ok === true ? ico('check', 13) : (chatRes.ok === false ? ico('warn', 13) : ico('spinner', 13))}<span>Chat: ${escHTML(chatRes.text)}</span></div>` : ''}
+              ${voiceRes ? `<div id="aiTestVoiceStatus" class="diag-line ${voiceRes.ok === true ? 'ok' : (voiceRes.ok === false ? 'err' : '')}" style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">${voiceRes.ok === true ? ico('check', 13) : (voiceRes.ok === false ? ico('warn', 13) : ico('spinner', 13))}<span>Voice: ${escHTML(voiceRes.text)}</span>${voiceRes.sampleBlobURL ? `<button class="btn small" style="margin-left:4px;" onclick="playVoiceTestSample()">${ico('play', 12)} Play Sample</button>` : ''}</div>` : ''}
             </div>
-            <details style="margin-top:10px;">
-              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced AI Settings (Provider, Model & Endpoint)</summary>
-              <div style="margin-top:10px;">
+            <details class="inline-disclosure" style="margin-top:10px;margin-bottom:0;">
+              <summary>Advanced AI Settings (Provider, Model & Endpoint)</summary>
+              <div class="disclosure-body">
                 <div class="strip" style="margin-bottom:10px;">
                   <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
                   <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
@@ -5656,13 +6112,15 @@
             </details>
           </div>
 
-          <div class="card">
-            <h3>Studio Voice Narration</h3>
-            <label class="muted">Gemini 3.8 TTS Voice (auto-falls back to Lite / 2.5 if quota-limited)</label>
-            <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
-              ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
-            </select>
-          </div>
+          <details class="disclosure-card">
+            <summary><span style="display:inline-flex;align-items:center;gap:6px;">${ico('mic', 14)} Studio Voice Narration</span></summary>
+            <div class="disclosure-body">
+              <label class="muted">Gemini 3.8 TTS Voice (auto-falls back to Lite / 2.5 if quota-limited)</label>
+              <select style="margin-top:6px;" onchange="setPref('preferredNarrationVoice', this.value)">
+                ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
+              </select>
+            </div>
+          </details>
         `;
       } else if (activeTab === 'sync') {
         const mv = state.magicVault || {};
@@ -5670,12 +6128,12 @@
         panel = `
           <div class="card magic-hero ${magicOn ? 'connected' : ''}">
             <div class="space-between" style="margin-bottom:8px;">
-              <h3 style="margin:0;">✨ Instant Magic Sync</h3>
+              <div class="section-title-row" style="margin:0;">${ico('sparkles', 15)} <h3>Instant Magic Sync</h3></div>
               <span class="pill ${magicOn ? 'success' : 'subtle'}">${magicOn ? 'Sync ON · E2E' : 'Free · No Account'}</span>
             </div>
             ${!magicOn ? `
               <div class="sub" style="margin-bottom:12px;">No account, no GitHub token, free forever. End-to-end encrypted sync for reading progress, notes, chats, and AI setup across Mac, iPhone, and iPad.</div>
-              <button id="enableMagicSyncBtn" class="btn primary" style="width:100%;margin-bottom:14px;" onclick="enableMagicSyncAndPair()" ${state.magicBusy ? 'disabled' : ''}>${state.magicBusy ? 'Setting Up…' : '✨ Turn On Instant Sync'}</button>
+              <button id="enableMagicSyncBtn" class="btn primary" style="width:100%;margin-bottom:14px;" onclick="enableMagicSyncAndPair()" ${state.magicBusy ? 'disabled' : ''}>${state.magicBusy ? `${ico('spinner', 13)} Setting Up…` : `${ico('sparkles', 13)} Turn On Instant Sync`}</button>
               <div style="border-top:1px solid var(--border);padding-top:12px;">
                 <label class="muted" style="font-weight:600;color:var(--ink);">Already ON on your Mac or another device?</label>
                 <div class="row" style="margin-top:6px;flex-wrap:nowrap;align-items:center;">
@@ -5686,7 +6144,7 @@
             ` : `
               <div class="sub" style="margin-bottom:10px;">${escHTML(state.magicStatusMsg || 'Encrypted sync active.')}</div>
               <div class="row" style="margin-bottom:12px;">
-                <button class="btn small primary" onclick="runMagicSync(true)" ${state.syncBusy ? 'disabled' : ''}>↻ Sync Now</button>
+                <button class="btn small primary" onclick="runMagicSync(true)" ${state.syncBusy ? 'disabled' : ''}>${ico('refresh', 13)} Sync Now</button>
                 <button class="btn small" onclick="publishMagicPairingCode()" ${state.magicBusy ? 'disabled' : ''}>${state.magicActiveCode ? 'New 6-Digit Code' : 'Show 6-Digit Code'}</button>
                 <button class="btn small" onclick="copyMagicPairingLink()">Copy Magic Link</button>
               </div>
@@ -5705,47 +6163,47 @@
                 <button class="btn small" style="color:#c62828;" onclick="disableMagicSync()">Turn Off Sync</button>
               </div>
             `}
-            ${state.magicError ? `<div class="sub" style="margin-top:8px;color:var(--warn);">⚠️ ${escHTML(state.magicError)}</div>` : ''}
+            ${state.magicError ? `<div class="sub" style="margin-top:8px;color:var(--warn);display:flex;align-items:flex-start;gap:5px;">${ico('warn', 13)} <span>${escHTML(state.magicError)}</span></div>` : ''}
           </div>
 
-          <div class="card">
-            <details>
-              <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced: Legacy GitHub Gist, #pair= Link & Wi-Fi</summary>
-              <div style="margin-top:12px;">
-                <label class="muted">Quick Pair (#magic=… or legacy #pair=…)</label>
-                <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
-                  <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#magic=...">
-                  <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
-                  <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
-                </div>
-                <label class="muted">GitHub Gist Token · this session only</label>
-                <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
-                <label class="muted">Secret Gist ID</label>
-                <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 12px;">
-                <div class="row" style="margin-bottom:10px;">
-                  <button class="btn small primary" onclick="triggerManualSync()">Sync Legacy</button>
-                  <button class="btn small" onclick="copyCurrentPairingLink()">Copy Link</button>
-                </div>
-                <label class="muted">Home Wi-Fi URL Fallback</label>
-                <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin-top:4px;">
+          <details class="disclosure-card">
+            <summary>Advanced: Legacy GitHub Gist, #pair= Link & Wi-Fi</summary>
+            <div class="disclosure-body">
+              <label class="muted">Quick Pair (#magic=… or legacy #pair=…)</label>
+              <div class="row" style="margin:4px 0 12px;flex-wrap:nowrap;">
+                <input id="pairingLinkInput" type="text" placeholder="https://boyuhappy2018-eng.github.io/daily-reading/#magic=...">
+                <button class="btn small primary" onclick="if(!applyPairingInput(document.getElementById('pairingLinkInput').value)){showToast('Invalid Pairing Link');}">Apply</button>
+                <button class="btn small" onclick="pastePairingFromClipboard()">Paste</button>
               </div>
-            </details>
-          </div>
-
-          <div class="card">
-            <h3>Offline Backup (.json)</h3>
-            <div class="sub" style="margin-bottom:10px;">Secret-free backup containing readings, quizzes, notes, and AI chats.</div>
-            <div class="row">
-              <button class="btn primary" onclick="exportBackupJSON()">Export (.json)</button>
-              <button class="btn" onclick="document.getElementById('backupImportInput').click()">Import & Merge</button>
-              <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
+              <label class="muted">GitHub Gist Token · this session only</label>
+              <input type="password" value="${escHTML(cfg.githubToken || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="state.syncConfig.githubToken=this.value.trim();saveSyncConfig();" placeholder="ghp_... or github_pat_..." style="margin:4px 0 10px;">
+              <label class="muted">Secret Gist ID</label>
+              <input type="text" value="${escHTML(cfg.gistId || '')}" onchange="state.syncConfig.gistId=this.value.trim();saveSyncConfig();" placeholder="Auto-filled via Mac QR code" style="margin:4px 0 12px;">
+              <div class="row" style="margin-bottom:10px;">
+                <button class="btn small primary" onclick="triggerManualSync()">Sync Legacy</button>
+                <button class="btn small" onclick="copyCurrentPairingLink()">Copy Link</button>
+              </div>
+              <label class="muted">Home Wi-Fi URL Fallback</label>
+              <input type="text" value="${escHTML(cfg.lanURL || '')}" onchange="state.syncConfig.lanToken='';state.syncConfig.lanURL=this.value.trim();saveSyncConfig();" placeholder="http://192.168.x.x:8765" style="margin-top:4px;">
             </div>
-          </div>
+          </details>
+
+          <details class="disclosure-card">
+            <summary>Offline Backup (.json)</summary>
+            <div class="disclosure-body">
+              <div class="sub" style="margin-bottom:10px;">Secret-free backup containing readings, quizzes, notes, and AI chats.</div>
+              <div class="row">
+                <button class="btn primary" onclick="exportBackupJSON()">Export (.json)</button>
+                <button class="btn" onclick="document.getElementById('backupImportInput').click()">Import & Merge</button>
+                <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
+              </div>
+            </div>
+          </details>
 
           <div class="card">
             <div class="space-between">
               <span class="muted">PWA ${PWA_APP_VERSION} · SW ${PWA_SW_VERSION}</span>
-              <button id="forceRefreshAppBtn" class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+              <button id="forceRefreshAppBtn" class="btn small" onclick="forceRefreshPWA()">${ico('refresh', 13)} Check & Refresh App</button>
             </div>
           </div>
         `;
@@ -5769,26 +6227,26 @@
             ` : ''}
           </div>
 
-          <div class="card">
-            <details>
-              <summary class="muted" style="cursor:pointer;font-weight:600;">Danger Zone · Clean-Slate Day 1 Reset</summary>
-              <div class="space-between" style="margin-top:10px;">
+          <details class="disclosure-card">
+            <summary>Danger Zone · Clean-Slate Day 1 Reset</summary>
+            <div class="disclosure-body">
+              <div class="space-between">
                 <span class="muted">Requires typing <strong>RESET</strong> to confirm</span>
                 <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress…</button>
               </div>
-            </details>
-          </div>
+            </div>
+          </details>
 
           <div class="card">
             <div class="space-between">
               <span class="muted">PWA ${PWA_APP_VERSION} · SW ${PWA_SW_VERSION}</span>
-              <button class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+              <button class="btn small" onclick="forceRefreshPWA()">${ico('refresh', 13)} Check & Refresh App</button>
             </div>
           </div>
         `;
       }
 
-      return tabBar + panel;
+      return `<div class="settings-wrap">${tabBar}${panel}</div>`;
     }
 
     function render() {
@@ -5805,7 +6263,7 @@
       }
       const focusLayoutBtn = document.getElementById('focusModeLayoutBtn');
       if (focusLayoutBtn) {
-        focusLayoutBtn.textContent = prefs.layoutMode === 'Book Pages' ? '📜' : '📖';
+        focusLayoutBtn.innerHTML = prefs.layoutMode === 'Book Pages' ? ico('scroll', 14) : ico('book', 14);
         focusLayoutBtn.title = prefs.layoutMode === 'Book Pages' ? 'Switch to Web Scroll' : 'Switch to Book Pages';
       }
 

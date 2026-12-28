@@ -349,11 +349,11 @@ def main() -> None:
             page.evaluate("() => setSettingsTab('sync')")
             assert page.locator("#enableMagicSyncBtn").count() == 0  # already paired from step 3
             assert "Instant Magic Sync" in page.inner_text("body")
-            assert "v1.0.43" in page.inner_text("body")
-            assert "SW v14" in page.inner_text("body")
+            assert "v1.0.44" in page.inner_text("body")
+            assert "SW v15" in page.inner_text("body")
             page.evaluate("() => setSettingsTab('ai')")
             diag_text = page.inner_text("#aiDiagnosticsBox")
-            assert "v1.0.43" in diag_text and "SW v14" in diag_text, diag_text
+            assert "v1.0.44" in diag_text and "SW v15" in diag_text, diag_text
             masked = page.inner_text("#maskedKeyPreview")
             assert masked == "AIza••••4321", f"Expected masked key AIza••••4321, got {masked!r}"
             assert "AIzaSySecretPersistenceTest987654321" not in diag_text, "Full plaintext API key leaked into diagnostics box!"
@@ -380,6 +380,130 @@ def main() -> None:
             page.click("#wizardDoneBtn")
             assert page.evaluate("() => state.aiConfig.modelName") == "openai/gpt-oss-120b"
             print("   PASS 3-step AI Setup Wizard & smart auto-detect work end-to-end")
+
+            print("4b. Running Zero-Emoji DOM audit across all views, tabs, Focus Pill & Audio Dock...")
+            emoji_re = __import__("re").compile(r"[\U0001F300-\U0001FAFF\u23E9-\u23FF\u25B6\u25C0\u2600-\u27BF\u2B00-\u2BFF]")
+            views = [
+                ("today", "() => { state.focusMode = false; switchTab('today'); }"),
+                ("reader-passage", "() => { state.focusMode = false; state.envelope.preferences.layoutMode = 'Web Scroll'; openDay(3); }"),
+                ("reader-context", "() => { openDay(3); setReaderSubTab('context'); }"),
+                ("reader-quiz", "() => { openDay(3); setReaderSubTab('quiz'); }"),
+                ("reader-words", "() => { openDay(3); setReaderSubTab('words'); }"),
+                ("reader-ai", "() => { openDay(3); setReaderSubTab('ai'); }"),
+                ("vocab", "() => { state.focusMode = false; switchTab('vocab'); }"),
+                ("progress", "() => { state.focusMode = false; switchTab('progress'); }"),
+                ("settings-reading", "() => { switchTab('settings'); setSettingsTab('reading'); }"),
+                ("settings-ai", "() => { switchTab('settings'); setSettingsTab('ai'); }"),
+                ("settings-sync", "() => { switchTab('settings'); setSettingsTab('sync'); }"),
+                ("settings-cadence", "() => { switchTab('settings'); setSettingsTab('cadence'); }"),
+                ("focus-dock", """() => {
+                  state.envelope.preferences.layoutMode = 'Book Pages';
+                  state.focusMode = true;
+                  state.audioDay = 3;
+                  state.audioDuration = 120;
+                  state.audioCurrentTime = 20;
+                  state.isSpeaking = true;
+                  state.audioPaused = false;
+                  state.audioUsingFallback = true;
+                  state.audioError = 'HTTP 403 test';
+                  state.audioDockCollapsed = false;
+                  openDay(3);
+                }"""),
+            ]
+            for label, js in views:
+                page.evaluate(js)
+                body_txt = page.inner_text("body")
+                hits = emoji_re.findall(body_txt)
+                assert not hits, f"Found emojis {hits} in view {label}"
+            page.evaluate("() => { state.focusMode = false; state.audioDockCollapsed = false; stopNarration(true); render(); }")
+            print("   PASS Zero emojis across all 13 rendered UI states")
+
+            print("4c. Verifying restored Context tab for Day 3 & Day 7...")
+            page.evaluate("() => { state.envelope.preferences.layoutMode = 'Web Scroll'; openDay(3); setReaderSubTab('context'); }")
+            ctx3 = page.inner_text("#contextCard")
+            ctx3_low = ctx3.lower()
+            for needle in ["Author & Seminar Context", "Jacobean Crisis of Legitimacy", "Thinking Live in Blank Verse", "Dialogue with Day 2", "King Duncan"]:
+                assert needle.lower() in ctx3_low, f"Missing {needle!r} in Day 3 context: {ctx3[:240]}"
+            assert page.locator("details.disclosure-card summary", has_text="Edition & Source").count() == 1
+            page.evaluate("() => { openDay(7); setReaderSubTab('context'); }")
+            synth7 = page.inner_text("#unitSynthesisCard")
+            assert "seven voices across twenty-seven centuries" in synth7.lower(), synth7[:200]
+            assert "cross-era connections" in synth7.lower(), synth7[:200]
+            print("   PASS Context tab displays Day 3 background/excerpt/edition and Day 7 unitSynthesis")
+
+            print("4d. Verifying Zero-Overlap Focus Mode + Audio Dock geometry across iPhone & iPad viewports...")
+            for vp_name, w, h in [("iPhone 390x844", 390, 844), ("iPad Portrait 820x1180", 820, 1180), ("iPad Landscape 1180x820", 1180, 820)]:
+                page.set_viewport_size({"width": w, "height": h})
+                for dock_mode, is_fallback in [("studio", False), ("fallback", True)]:
+                    res = page.evaluate("""(isFallback) => {
+                      state.envelope.preferences.layoutMode = 'Book Pages';
+                      state.envelope.preferences.minimalistMode = false;
+                      state.tab = 'reader';
+                      state.selectedDay = 3;
+                      state.readerSubTab = 'passage';
+                      state.focusMode = true;
+                      state.audioDay = 3;
+                      state.audioDuration = 120;
+                      state.audioCurrentTime = 24;
+                      state.isSpeaking = true;
+                      state.audioPaused = false;
+                      state.audioEngine = isFallback ? 'Device Voice' : 'Studio Voice';
+                      state.audioUsingFallback = isFallback;
+                      state.audioError = isFallback ? 'HTTP 403 Forbidden: quota exceeded for project key' : '';
+                      state.audioDockCollapsed = false;
+                      render();
+                      const rect = (id) => {
+                        const el = document.getElementById(id);
+                        return el ? el.getBoundingClientRect().toJSON() : null;
+                      };
+                      const pill = rect('focusPill');
+                      const stage = rect('bookStage');
+                      const footer = document.querySelector('.book-footer')?.getBoundingClientRect().toJSON();
+                      const dock = rect('audioDock');
+                      return { pill, stage, footer, dock };
+                    }""", is_fallback)
+                    assert res["pill"] and res["stage"] and res["footer"] and res["dock"], (vp_name, dock_mode, res)
+                    assert res["pill"]["bottom"] <= res["stage"]["top"] + 2, (vp_name, dock_mode, "pill vs stage", res)
+                    assert res["stage"]["bottom"] <= res["footer"]["top"] + 2, (vp_name, dock_mode, "stage vs footer", res)
+                    assert res["footer"]["bottom"] <= res["dock"]["top"] + 2, (vp_name, dock_mode, "footer vs dock", res)
+                page.click("#dockCollapseBtn")
+                col_res = page.evaluate("""() => {
+                  const dock = document.getElementById('audioDock');
+                  const footer = document.querySelector('.book-footer')?.getBoundingClientRect().toJSON();
+                  return {
+                    collapsed: dock.classList.contains('collapsed'),
+                    dock: dock.getBoundingClientRect().toJSON(),
+                    footer
+                  };
+                }""")
+                assert col_res["collapsed"], (vp_name, col_res)
+                assert col_res["footer"]["bottom"] <= col_res["dock"]["top"] + 2, (vp_name, "collapsed overlap", col_res)
+                assert col_res["dock"]["width"] < 260, (vp_name, "collapsed dock too wide", col_res)
+            page.evaluate("() => { state.focusMode = false; state.audioDockCollapsed = false; stopNarration(true); render(); }")
+            print("   PASS Zero-overlap Focus + Audio Dock + Collapse Pill across iPhone, iPad Portrait & iPad Landscape")
+
+            print("4e. Verifying no horizontal overflow on iPhone/iPad & 2-col .ipad-grid on iPad...")
+            for vp_name, w, h, expect_2col in [("iPhone 390x844", 390, 844, False), ("iPad Portrait 820x1180", 820, 1180, True), ("iPad Landscape 1180x820", 1180, 820, True)]:
+                page.set_viewport_size({"width": w, "height": h})
+                for tab in ["today", "reader", "vocab", "progress", "settings"]:
+                    ov = page.evaluate("""(t) => {
+                      state.envelope.preferences.layoutMode = 'Web Scroll';
+                      state.envelope.preferences.minimalistMode = false;
+                      state.focusMode = false;
+                      if (t === 'reader') { openDay(3); setReaderSubTab('passage'); }
+                      else { switchTab(t); }
+                      const grid = document.querySelector('.ipad-grid, .ipad-grid-even');
+                      const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+                      return {
+                        scrollW: document.documentElement.scrollWidth,
+                        innerW: window.innerWidth,
+                        cols
+                      };
+                    }""", tab)
+                    assert ov["scrollW"] <= ov["innerW"] + 1, (vp_name, tab, ov)
+                    if expect_2col and tab in ("today", "vocab", "progress"):
+                        assert ov["cols"] == 2, (vp_name, tab, f"Expected 2-col grid, got {ov}")
+            print("   PASS Zero horizontal overflow on iPhone/iPad & 2-column .ipad-grid active on iPad")
 
             assert not errors, errors
             browser.close()
