@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify-and-package-dmg:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
 
@@ -85,7 +85,12 @@ jobs:
 
       - name: Build & Test iOS 17+ (iPhone Simulator)
         run: |
-          IPHONE_SIM=$(xcrun simctl list devices available | grep -E "iPhone 16|iPhone 15" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          IPHONE_SIM=$(xcrun simctl list devices available | grep -E "iPhone (17|16|15|14)" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          if [ -z "$IPHONE_SIM" ]; then
+            IPHONE_SIM=$(xcrun simctl list devices available | grep -E "^\s*iPhone " | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          fi
+          test -n "$IPHONE_SIM"
+          echo "Using iPhone simulator: $IPHONE_SIM"
           xcodebuild test \
             -project DailyReading.xcodeproj \
             -scheme DailyReading \
@@ -94,7 +99,12 @@ jobs:
 
       - name: Build iPadOS 17+ (iPad Simulator)
         run: |
-          IPAD_SIM=$(xcrun simctl list devices available | grep -E "iPad Pro|iPad Air" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          IPAD_SIM=$(xcrun simctl list devices available | grep -E "iPad (Pro|Air|mini)" | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          if [ -z "$IPAD_SIM" ]; then
+            IPAD_SIM=$(xcrun simctl list devices available | grep -E "^\s*iPad " | head -n 1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          fi
+          test -n "$IPAD_SIM"
+          echo "Using iPad simulator: $IPAD_SIM"
           xcodebuild build \
             -project DailyReading.xcodeproj \
             -scheme DailyReading \
