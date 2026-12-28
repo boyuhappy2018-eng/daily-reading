@@ -49,12 +49,45 @@ def main() -> None:
             page.set_default_timeout(5000)
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.route(
-                "**/*",
-                lambda r: r.fulfill(path=DOCS / r.request.url.split("/")[-1])
-                if r.request.url.startswith("https://fixture.invalid/")
-                else r.abort(),
-            )
+            captured_requests = []
+            def route_handler(r):
+                url = r.request.url
+                if url.startswith("https://fixture.invalid/"):
+                    r.fulfill(path=DOCS / url.split("/")[-1])
+                    return
+                if "generativelanguage.googleapis.com" in url:
+                    captured_requests.append({
+                        "url": url,
+                        "method": r.request.method,
+                        "api_key": r.request.headers.get("x-goog-api-key", ""),
+                        "auth": r.request.headers.get("authorization", ""),
+                    })
+                    if "gemini-3.8-flash-tts:generateContent" in url:
+                        # 44-byte valid WAV payload
+                        wav_b64 = "UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
+                        r.fulfill(
+                            status=200,
+                            content_type="application/json",
+                            body=json.dumps({
+                                "candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": wav_b64}}]}}]
+                            }),
+                        )
+                        return
+                    if ":generateContent" in url:
+                        r.fulfill(
+                            status=200,
+                            content_type="application/json",
+                            body=json.dumps({
+                                "candidates": [{"content": {"parts": [{"text": "Mock Gemini seminar response."}]}}]
+                            }),
+                        )
+                        return
+                    if "/voices" in url:
+                        r.fulfill(status=200, content_type="application/json", body=json.dumps({"voices": []}))
+                        return
+                r.abort()
+
+            page.route("**/*", route_handler)
             page.goto("https://fixture.invalid/index.html")
             page.wait_for_function("() => Boolean(state.envelope && state.envelope.readings && state.envelope.readings.length > 0)", timeout=5000)
 
@@ -82,6 +115,19 @@ def main() -> None:
               if (!delta.aiConfig || delta.aiConfig.apiKey !== 'AIzaSyInteropSwiftToJSKey0123456789') {
                 throw new Error('SyncedAIConfig mismatch');
               }
+              if (delta.aiConfig.provider !== 'google_gemini') {
+                throw new Error('Expected raw Swift provider google_gemini, got ' + delta.aiConfig.provider);
+              }
+              // Apply Swift's raw snake_case SyncedAIConfig and confirm normalization
+              const applied = applyRemoteAIConfigIfNewer(delta.aiConfig);
+              if (!applied) throw new Error('applyRemoteAIConfigIfNewer returned false for Swift fixture');
+              if (state.aiConfig.provider !== 'googleGemini') {
+                throw new Error('Expected normalized provider googleGemini, got ' + state.aiConfig.provider);
+              }
+              if (state.aiConfig.endpointURL !== 'https://generativelanguage.googleapis.com') {
+                throw new Error('Expected stripped Gemini endpointURL, got ' + state.aiConfig.endpointURL);
+              }
+              if (!isGeminiProviderJS()) throw new Error('isGeminiProviderJS() returned false after Swift sync');
 
               const pairEvt = JSON.parse(fx.pairEventJSON);
               if (!(await MagicVaultJS.verifyEvent(pairEvt))) throw new Error('Swift pairEvent failed JS BIP-340 verify');
@@ -143,11 +189,13 @@ def main() -> None:
                 "jsEventJSON": js_res["jsEventJSON"],
             }), encoding="utf-8")
 
-            print("3. Verifying IndexedDB encrypted AI key persistence across reload + no plaintext in localStorage...")
+            print("3. Verifying IndexedDB encrypted AI key persistence & google_gemini auto-heal across reload...")
             page.evaluate("""async (secret) => {
               state.magicVault.vaultSecret = secret;
               state.magicVault.syncAIConfig = true;
-              state.aiConfig.provider = 'googleGemini';
+              // Simulate an already-synced v1.0.40 iPhone with corrupted snake_case provider + /v1beta endpoint
+              state.aiConfig.provider = 'google_gemini';
+              state.aiConfig.endpointURL = 'https://generativelanguage.googleapis.com/v1beta';
               state.aiConfig.modelName = 'gemini-4-hydrogen';
               state.aiConfig.apiKey = 'AIzaSySecretPersistenceTest987654321';
               saveAIConfig(false);
@@ -158,9 +206,63 @@ def main() -> None:
             page.evaluate("() => sessionStorage.clear()")
             page.reload()
             page.wait_for_function("() => state.aiConfig && state.aiConfig.apiKey === 'AIzaSySecretPersistenceTest987654321'", timeout=5000)
-            restored_key = page.evaluate("() => state.aiConfig.apiKey")
-            assert restored_key == "AIzaSySecretPersistenceTest987654321", f"Expected restored key, got {restored_key!r}"
-            print("   PASS encrypted IndexedDB AI key restored after reload (with sessionStorage cleared) and zero localStorage leak")
+            healed = page.evaluate("() => ({ apiKey: state.aiConfig.apiKey, provider: state.aiConfig.provider, endpointURL: state.aiConfig.endpointURL, isGemini: isGeminiProviderJS() })")
+            assert healed["apiKey"] == "AIzaSySecretPersistenceTest987654321", healed
+            assert healed["provider"] == "googleGemini", healed
+            assert healed["endpointURL"] == "https://generativelanguage.googleapis.com", healed
+            assert healed["isGemini"] is True, healed
+            print("   PASS auto-healed google_gemini -> googleGemini & restored encrypted IndexedDB key with zero localStorage leak")
+
+            print("3b. Verifying AI Tutor hits Gemini :generateContent (with x-goog-api-key) and NOT OpenAI...")
+            captured_requests.clear()
+            page.evaluate("""async () => {
+              await sendSeminarMessage(3, 'Test close read');
+            }""")
+            tutor_reqs = [req for req in captured_requests if "gemini-4-hydrogen:generateContent" in req["url"]]
+            assert len(tutor_reqs) == 1, f"Expected Gemini tutor request, got {captured_requests}"
+            assert tutor_reqs[0]["api_key"] == "AIzaSySecretPersistenceTest987654321", tutor_reqs[0]
+            assert not tutor_reqs[0]["auth"], f"Unexpected Authorization header: {tutor_reqs[0]}"
+            assert page.evaluate("() => (state.envelope.seminarHistoryByDay['3'] || []).some(t => t.text === 'Mock Gemini seminar response.')")
+            print("   PASS AI Tutor routed to Gemini native :generateContent with x-goog-api-key")
+
+            print("3c. Verifying Studio Voice hits gemini-3.8-flash-tts & preserves WAV on iOS NotAllowedError...")
+            captured_requests.clear()
+            audio_res = page.evaluate("""async () => {
+              const origPlay = HTMLMediaElement.prototype.play;
+              let playCalls = 0;
+              HTMLMediaElement.prototype.play = function() {
+                playCalls += 1;
+                if (playCalls === 1) return Promise.resolve(); // silent unlock succeeds
+                const err = new DOMException('play() failed because the user did not interact', 'NotAllowedError');
+                return Promise.reject(err); // simulate expired gesture after await
+              };
+              try {
+                const entry = state.envelope.readings.find(r => r.dayNumber === 3);
+                await startNarration(entry);
+                return {
+                  playCalls,
+                  audioUsingFallback: state.audioUsingFallback,
+                  audioPaused: state.audioPaused,
+                  isSpeaking: state.isSpeaking,
+                  hasAudioEl: Boolean(state.audioEl),
+                  audioError: state.audioError,
+                  sameUnlocked: Boolean(state.audioEl && state.audioEl === state.unlockedAudioEl)
+                };
+              } finally {
+                HTMLMediaElement.prototype.play = origPlay;
+              }
+            }""")
+            tts_reqs = [req for req in captured_requests if "gemini-3.8-flash-tts:generateContent" in req["url"]]
+            assert len(tts_reqs) == 1, f"Expected Gemini TTS request, got {captured_requests}"
+            assert tts_reqs[0]["api_key"] == "AIzaSySecretPersistenceTest987654321", tts_reqs[0]
+            assert audio_res["playCalls"] == 2, audio_res
+            assert audio_res["sameUnlocked"] is True, audio_res
+            assert audio_res["audioUsingFallback"] is False, audio_res
+            assert audio_res["audioPaused"] is True, audio_res
+            assert audio_res["isSpeaking"] is False, audio_res
+            assert audio_res["hasAudioEl"] is True, audio_res
+            assert audio_res["audioError"] == "", audio_res
+            print("   PASS Studio Voice used unlocked element and preserved WAV on NotAllowedError")
 
             print("4. Verifying Settings Sync/AI tabs + #openAIWizardBtn + 3-step #aiWizardModal...")
             page.click("#tab-settings")

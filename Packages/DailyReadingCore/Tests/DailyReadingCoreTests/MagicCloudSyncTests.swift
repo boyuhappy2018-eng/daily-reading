@@ -263,7 +263,7 @@ struct MagicCloudSyncTests {
                 preferences: ReaderPreferences()
             )
             let ai = SyncedAIConfig(
-                provider: "googleGemini",
+                provider: AIProviderKind.googleGemini.rawValue,
                 endpointURL: AICompanionConfiguration.defaultGeminiBaseURL,
                 modelName: AICompanionConfiguration.defaultGeminiModel,
                 apiKey: "AIzaSyInteropSwiftToJSKey0123456789",
@@ -328,7 +328,23 @@ struct MagicCloudSyncTests {
             let opened = try DailyReadingCompactDelta.openDelta(event.content, keys: keys)
             #expect(opened.deviceLabel == "JSBrowser")
             #expect(opened.aiConfig?.apiKey == "AIzaSyInteropJSToSwiftKey0123456789")
+            let syncedProvider = opened.aiConfig.flatMap { AIProviderKind.fromSyncString($0.provider) }
+            #expect(syncedProvider == .googleGemini)
             #expect(opened.readingProgress.first(where: { $0.dayNumber == 3 })?.personalReflection == "JS to Swift round-trip!")
         }
+    }
+
+    @Test("AIProviderKind.fromSyncString accepts both Swift snake_case and PWA camelCase")
+    func aiProviderFromSyncString() {
+        #expect(AIProviderKind.fromSyncString("google_gemini") == .googleGemini)
+        #expect(AIProviderKind.fromSyncString("googleGemini") == .googleGemini)
+        #expect(AIProviderKind.fromSyncString("GOOGLE_GEMINI") == .googleGemini)
+        #expect(AIProviderKind.fromSyncString("  gemini ") == .googleGemini)
+        #expect(AIProviderKind.fromSyncString("openai_compatible") == .openAICompatible)
+        #expect(AIProviderKind.fromSyncString("openAICompatible") == .openAICompatible)
+        #expect(AIProviderKind.fromSyncString("groq") == .openAICompatible)
+        #expect(AIProviderKind.fromSyncString("openai") == .openAICompatible)
+        #expect(AIProviderKind.fromSyncString("unknown_provider") == nil)
+        #expect(AIProviderKind.fromSyncString("") == nil)
     }
 }

@@ -1049,12 +1049,23 @@ public final class CurriculumStore {
         let remoteDate = DailyReadingSyncCoder.parseISO(remote.updatedAtISO) ?? .distantPast
         guard localKeyEmpty || remoteDate > localDate else { return false }
 
-        guard let provider = AIProviderKind(rawValue: remote.provider) else { return false }
+        let detected = AIKeyAutoDetector.detect(from: cleanKey)
+        guard let provider = AIProviderKind.fromSyncString(remote.provider) ?? detected?.provider else { return false }
+        var normalizedEndpoint = remote.endpointURL
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if provider == .googleGemini {
+            if normalizedEndpoint.isEmpty || normalizedEndpoint == "https://generativelanguage.googleapis.com" {
+                normalizedEndpoint = AICompanionConfiguration.defaultGeminiBaseURL
+            }
+        } else if normalizedEndpoint.isEmpty {
+            normalizedEndpoint = detected?.endpointURL ?? "https://api.groq.com/openai/v1/chat/completions"
+        }
         isApplyingRemoteSync = true
         defer { isApplyingRemoteSync = false }
         aiConfiguration = AICompanionConfiguration(
             provider: provider,
-            endpointURL: remote.endpointURL,
+            endpointURL: normalizedEndpoint,
             modelName: remote.modelName,
             apiKey: cleanKey,
             enableGoogleSearchGrounding: remote.enableGoogleSearchGrounding,

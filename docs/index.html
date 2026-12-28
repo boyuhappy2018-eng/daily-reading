@@ -983,6 +983,7 @@
       audioLastPersistTick: 0,
       audioPositions: {},
       audioEl: null,
+      unlockedAudioEl: null,
       ttsCache: {},
       britishVoices: [],
       loadingBritishVoices: false,
@@ -2016,11 +2017,42 @@
     })();
     window.MagicVaultJS = MagicVaultJS;
 
+    function normalizeAIProviderJS(raw, apiKey = '', endpointURL = '') {
+      const cleaned = String(raw || '').trim().toLowerCase();
+      if (cleaned === 'googlegemini' || cleaned === 'google_gemini' || cleaned === 'gemini') return 'googleGemini';
+      if (cleaned === 'openaicompatible' || cleaned === 'openai_compatible' || cleaned === 'openai' || cleaned === 'groq') return 'openAICompatible';
+      const key = String(apiKey || '').trim();
+      if (key.startsWith('AIza')) return 'googleGemini';
+      if (key.startsWith('gsk_') || key.startsWith('sk-')) return 'openAICompatible';
+      const ep = String(endpointURL || '').toLowerCase();
+      if (ep.includes('generativelanguage.googleapis.com')) return 'googleGemini';
+      return 'googleGemini';
+    }
+
+    function isGeminiProviderJS() {
+      return normalizeAIProviderJS(state.aiConfig.provider, state.aiConfig.apiKey, state.aiConfig.endpointURL) === 'googleGemini';
+    }
+
+    function normalizeLocalAIConfigJS() {
+      const prevProvider = state.aiConfig.provider;
+      const prevEndpoint = state.aiConfig.endpointURL;
+      const nextProvider = normalizeAIProviderJS(prevProvider, state.aiConfig.apiKey, prevEndpoint);
+      let nextEndpoint = String(prevEndpoint || (nextProvider === 'googleGemini' ? 'https://generativelanguage.googleapis.com' : 'https://api.groq.com/openai/v1/chat/completions')).trim().replace(/\/+$/, '');
+      if (nextProvider === 'googleGemini' && nextEndpoint.endsWith('/v1beta')) {
+        nextEndpoint = nextEndpoint.slice(0, -7);
+      }
+      const changed = (nextProvider !== prevProvider) || (nextEndpoint !== prevEndpoint);
+      if (changed) {
+        state.aiConfig = { ...state.aiConfig, provider: nextProvider, endpointURL: nextEndpoint };
+      }
+      return changed;
+    }
+
     function buildSyncedAIConfigJS() {
       const key = String(state.aiConfig.apiKey || '').trim();
       if (!key) return null;
       return {
-        provider: state.aiConfig.provider || 'googleGemini',
+        provider: normalizeAIProviderJS(state.aiConfig.provider, key, state.aiConfig.endpointURL),
         endpointURL: state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com',
         modelName: state.aiConfig.modelName || 'gemini-4-hydrogen',
         apiKey: key,
@@ -2035,13 +2067,14 @@
       const localTs = Date.parse(state.magicVault.aiConfigUpdatedAtISO || '') || 0;
       const remoteTs = Date.parse(remote.updatedAtISO || '') || 0;
       if (!localKeyEmpty && remoteTs <= localTs) return false;
-      let cleanEndpoint = String(remote.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
-      if (remote.provider === 'googleGemini' && cleanEndpoint.endsWith('/v1beta')) {
+      const normalizedProvider = normalizeAIProviderJS(remote.provider, remote.apiKey, remote.endpointURL);
+      let cleanEndpoint = String(remote.endpointURL || (normalizedProvider === 'googleGemini' ? 'https://generativelanguage.googleapis.com' : 'https://api.groq.com/openai/v1/chat/completions')).trim().replace(/\/+$/, '');
+      if (normalizedProvider === 'googleGemini' && cleanEndpoint.endsWith('/v1beta')) {
         cleanEndpoint = cleanEndpoint.slice(0, -7);
       }
       state.aiConfig = {
         ...state.aiConfig,
-        provider: remote.provider || 'googleGemini',
+        provider: normalizedProvider,
         endpointURL: cleanEndpoint,
         modelName: remote.modelName || 'gemini-4-hydrogen',
         apiKey: String(remote.apiKey).trim(),
@@ -2210,6 +2243,7 @@
         }
         await persistEncryptedAIConfigAsync(false);
         await saveMagicVaultRecord();
+        loadBritishVoicesIfNeeded(false);
         state.magicBusy = false;
         await runMagicSync(true);
         showToast(aiGot ? `Linked with ${state.magicVault.pairedDeviceName}! AI key synced too ✨` : `Linked with ${state.magicVault.pairedDeviceName}!`);
@@ -2251,6 +2285,10 @@
           }
           if (state.magicVault.syncAIConfig !== false && unpacked.aiConfig) {
             appliedAI = applyRemoteAIConfigIfNewer(unpacked.aiConfig);
+            if (appliedAI) {
+              await persistEncryptedAIConfigAsync(false);
+              loadBritishVoicesIfNeeded(false);
+            }
           }
         }
         const outgoingAI = state.magicVault.syncAIConfig !== false ? buildSyncedAIConfigJS() : null;
@@ -3294,7 +3332,7 @@
 
       const mode=state.aiConfig.context || 'passage';
       const systemPrompt=studyPrompt(entry,text,mode);
-      const useSearch=state.aiConfig.provider==='googleGemini' && state.aiConfig.enableGoogleSearch && mode==='deep';
+      const useSearch=isGeminiProviderJS() && state.aiConfig.enableGoogleSearch && mode==='deep';
       const history=(mode==='passage'?[]:prior.slice(-8)).concat(userTurn);
       const controller=new AbortController();
       const timer=setTimeout(()=>controller.abort(),60000);
@@ -3302,7 +3340,7 @@
       const clear=state.envelope.edits?.['clear:'+key];
       try {
         let replyText = '', citations=[], searchQueries=[];
-        if (state.aiConfig.provider === 'googleGemini') {
+        if (isGeminiProviderJS()) {
           const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
           const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
           const model = state.aiConfig.modelName || 'gemini-4-hydrogen';
@@ -3461,7 +3499,7 @@
       return scored.sort((a, b) => (b.score - a.score) || a.voice.short.localeCompare(b.voice.short)).slice(0, 18).map((x) => x.voice);
     }
     async function loadBritishVoicesIfNeeded(force = false) {
-      if (state.aiConfig.provider !== 'googleGemini' || !(state.aiConfig.apiKey || '').trim()) return;
+      if (!isGeminiProviderJS() || !(state.aiConfig.apiKey || '').trim()) return;
       if (!force && Array.isArray(state.britishVoices) && state.britishVoices.length > 0) return;
       if (state.loadingBritishVoices) return;
       state.loadingBritishVoices = true;
@@ -3595,15 +3633,16 @@
       if (clearSaved && state.audioDay != null) clearAudioPos(state.audioDay);
       state.audioLoadingToken += 1;
       if (state.audioEl) {
-        try {
-          state.audioEl.ontimeupdate = null;
-          state.audioEl.onloadedmetadata = null;
-          state.audioEl.onended = null;
-          state.audioEl.onerror = null;
-          state.audioEl.pause();
-          state.audioEl.currentTime = 0;
-        } catch (_) {}
+        const oldEl = state.audioEl;
         state.audioEl = null;
+        try {
+          oldEl.ontimeupdate = null;
+          oldEl.onloadedmetadata = null;
+          oldEl.onended = null;
+          oldEl.onerror = null;
+          oldEl.pause();
+          if (oldEl !== state.unlockedAudioEl) oldEl.currentTime = 0;
+        } catch (_) {}
       }
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.cancel(); } catch (_) {}
@@ -3937,6 +3976,36 @@
       audio.playbackRate = state.audioRate || 1.0;
     }
 
+    const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+    function unlockIOSAudioElement() {
+      let audio = state.unlockedAudioEl;
+      if (!audio) {
+        audio = new Audio();
+        audio.playsInline = true;
+        audio.setAttribute('playsinline', '');
+        audio.preload = 'auto';
+        state.unlockedAudioEl = audio;
+      }
+      audio.ontimeupdate = null;
+      audio.onloadedmetadata = null;
+      audio.onended = null;
+      audio.onerror = null;
+      try {
+        audio.muted = true;
+        audio.src = SILENT_WAV_DATA_URI;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (state.audioEl !== audio) {
+              try { audio.pause(); } catch (_) {}
+            }
+          }).catch(() => {});
+        }
+      } catch (_) {}
+      return audio;
+    }
+
     async function startNarration(entry, { voiceName = null, startSec = null, startFrac = null } = {}) {
       if (!entry) return;
       const voice = voiceName || state.envelope?.preferences?.preferredNarrationVoice || 'Charon';
@@ -3949,8 +4018,9 @@
       state.audioVoice = voice;
       state.audioError = '';
 
-      const canUseGeminiTTS = state.aiConfig.provider === 'googleGemini' && Boolean((state.aiConfig.apiKey || '').trim());
+      const canUseGeminiTTS = isGeminiProviderJS() && Boolean((state.aiConfig.apiKey || '').trim());
       if (canUseGeminiTTS) {
+        const unlockedAudio = unlockIOSAudioElement();
         loadBritishVoicesIfNeeded(false);
         state.isLoadingAudio = true;
         state.audioEngine = `Gemini 3.8 Studio · ${voiceShortLabel(voice)}`;
@@ -3958,18 +4028,37 @@
         try {
           const blobURL = await fetchGeminiTTSBlobURL(entry, voice);
           if (state.audioLoadingToken !== token) return;
-          const audio = new Audio(blobURL);
-          state.audioEl = audio;
-          attachAudioListeners(audio, entry, desiredSec, startFrac);
+          unlockedAudio.ontimeupdate = null;
+          unlockedAudio.onloadedmetadata = null;
+          unlockedAudio.onended = null;
+          unlockedAudio.onerror = null;
+          unlockedAudio.muted = false;
+          unlockedAudio.src = blobURL;
+          try { unlockedAudio.load(); } catch (_) {}
+          state.audioEl = unlockedAudio;
+          attachAudioListeners(unlockedAudio, entry, desiredSec, startFrac);
           state.isLoadingAudio = false;
-          state.isSpeaking = true;
-          state.audioPaused = false;
           state.audioUsingFallback = false;
-          await audio.play();
-          updateMediaSession(entry);
-          render();
-          syncBookPageToAudio(false);
-          return;
+          state.audioError = '';
+          try {
+            await unlockedAudio.play();
+            state.isSpeaking = true;
+            state.audioPaused = false;
+            updateMediaSession(entry);
+            render();
+            syncBookPageToAudio(false);
+            return;
+          } catch (playErr) {
+            if (state.audioLoadingToken !== token) return;
+            state.isSpeaking = false;
+            state.audioPaused = true;
+            state.audioUsingFallback = false;
+            state.audioError = '';
+            updateMediaSession(entry);
+            render();
+            showToast('Studio voice ready — tap ▶ Resume to play');
+            return;
+          }
         } catch (err) {
           if (state.audioLoadingToken !== token) return;
           state.isLoadingAudio = false;
@@ -4012,6 +4101,7 @@
           speakFallbackFromCharOffset(state.audioFallbackCharOffset || 0);
         }
       } else if (state.audioEl) {
+        state.audioEl.muted = false;
         state.audioEl.playbackRate = state.audioRate || 1.0;
         state.audioEl.play().catch(() => {});
       }
@@ -4139,14 +4229,13 @@
       const maxVal = Math.max(dur, 0.1);
       const currentVoice = state.envelope.preferences?.preferredNarrationVoice || 'Charon';
 
+      const ukVoices = state.britishVoices || [];
+      const hasGeminiKey = isGeminiProviderJS() && Boolean((state.aiConfig.apiKey || '').trim());
       const mainLabel = (state.isLoadingAudio && active) ? '⏳ Cancel'
         : (active && state.isSpeaking) ? '⏸ Pause'
         : (active && state.audioPaused) ? '▶ Resume'
         : saved ? `▶ Resume ${formatTime(saved.currentTime)}`
-        : '▶ Listen · AI Studio Voice';
-
-      const ukVoices = state.britishVoices || [];
-      const hasGeminiKey = state.aiConfig.provider === 'googleGemini' && Boolean((state.aiConfig.apiKey || '').trim());
+        : (hasGeminiKey ? '▶ Listen · AI Studio Voice' : '▶ Listen · Device Voice');
       const ukOptGroup = ukVoices.length > 0
         ? `<optgroup label="British Library (en-GB)">${ukVoices.map((v) => `<option value="${escHTML(v.id)}" ${currentVoice === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}</optgroup>`
         : '';
@@ -4165,6 +4254,7 @@
             ${(active && !state.isLoadingAudio) || (!active && saved) ? `<button class="btn small" onclick="restartNarration(${entry.dayNumber})" title="Restart from beginning">↺</button>` : ''}
             <select class="narration-select" style="max-width:210px;" aria-label="Voice" onchange="setNarrationVoice(this.value)">${voiceOptions}</select>
             ${hasGeminiKey && ukVoices.length === 0 ? `<button class="btn small" onclick="loadBritishVoicesIfNeeded(true)" title="Load authentic British (en-GB) voices">${state.loadingBritishVoices ? '⏳ UK…' : '🇬🇧 UK Voices'}</button>` : ''}
+            ${!hasGeminiKey && !active ? `<button class="btn small" onclick="openAIWizard(0)" title="Connect a free Gemini API key for Studio Voice">Connect Gemini</button>` : ''}
             <select class="narration-select" aria-label="Speed" onchange="setNarrationRate(this.value)">${rateOptions}</select>
             <span style="flex:1;"></span>
             ${active
@@ -5179,13 +5269,14 @@
             </div>
             <div class="space-between">
               <span>Verse Line Numbers (1, 5, 10…)</span>
-              <button class="btn small ${p.showLineNumbersForVerse !== false ? 'primary' : ''}" onclick="setPref('showLineNumbersForVerse', p.showLineNumbersForVerse === false)">${p.showLineNumbersForVerse !== false ? 'ON' : 'OFF'}</button>
+              <button class="btn small ${p.showLineNumbersForVerse !== false ? 'primary' : ''}" onclick="setPref('showLineNumbersForVerse', ${p.showLineNumbersForVerse === false ? 'true' : 'false'})">${p.showLineNumbersForVerse !== false ? 'ON' : 'OFF'}</button>
             </div>
           </div>
         `;
       } else if (activeTab === 'ai') {
         const hasKey = Boolean((ai.apiKey || '').trim());
         const magicAISyncOn = Boolean(state.magicVault?.vaultSecret && state.magicVault.syncAIConfig !== false);
+        const normProvider = normalizeAIProviderJS(ai.provider, ai.apiKey, ai.endpointURL);
         panel = `
           <div class="card">
             <div class="space-between" style="margin-bottom:10px;">
@@ -5211,8 +5302,8 @@
                 </div>
                 <label class="muted">Provider</label>
                 <select onchange="if(state.aiConfig.apiKey){render();showToast('Clear the current API key first.');return;}state.aiConfig.provider=this.value;if(this.value==='googleGemini'){state.aiConfig.endpointURL='https://generativelanguage.googleapis.com';state.aiConfig.modelName='gemini-4-hydrogen';}else{state.aiConfig.endpointURL='https://api.groq.com/openai/v1/chat/completions';state.aiConfig.modelName='openai/gpt-oss-120b';}saveAIConfig();render();" style="margin:4px 0 10px;">
-                  <option value="googleGemini" ${ai.provider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
-                  <option value="openAICompatible" ${ai.provider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
+                  <option value="googleGemini" ${normProvider === 'googleGemini' ? 'selected' : ''}>Google Gemini (Native + Search + Studio TTS)</option>
+                  <option value="openAICompatible" ${normProvider === 'openAICompatible' ? 'selected' : ''}>OpenAI-Compatible (Groq / OpenAI / DeepSeek)</option>
                 </select>
                 <label class="muted">Model Name</label>
                 <input type="text" value="${escHTML(ai.modelName || '')}" onchange="state.aiConfig.modelName=this.value.trim();saveAIConfig();" style="margin:4px 0 10px;">
@@ -5385,7 +5476,15 @@
         navigator.storage.persist().catch(() => {});
       }
       let swReg = null;
+      const hadSWController = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+      let swReloadPending = false;
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadSWController && !swReloadPending) {
+            swReloadPending = true;
+            location.reload();
+          }
+        });
         try { swReg = await navigator.serviceWorker.register('./sw.js'); } catch (_) {}
       }
 
@@ -5445,8 +5544,12 @@
         } catch (_) {}
       }
 
+      const healedAI = normalizeLocalAIConfigJS();
       saveSyncConfig();
       saveAIConfig(true);
+      if (healedAI) {
+        await persistEncryptedAIConfigAsync(false);
+      }
       // If opened directly from Mac LAN server, remember LAN URL automatically!
       if (location.protocol === 'http:' && location.port && !state.syncConfig.lanURL) {
         state.syncConfig.lanURL = location.origin;

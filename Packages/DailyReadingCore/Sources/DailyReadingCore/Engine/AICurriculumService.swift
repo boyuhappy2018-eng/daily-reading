@@ -13,6 +13,19 @@ public enum AIProviderKind: String, Codable, Hashable, CaseIterable, Sendable {
         case .openAICompatible: return "OpenAI-Compatible"
         }
     }
+
+    /// Accepts both Swift snake_case (`google_gemini`, `openai_compatible`) and PWA camelCase
+    /// (`googleGemini`, `openAICompatible`) wire strings for lossless cross-platform sync.
+    public static func fromSyncString(_ raw: String) -> AIProviderKind? {
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "google_gemini", "googlegemini", "gemini":
+            return .googleGemini
+        case "openai_compatible", "openaicompatible", "openai", "groq":
+            return .openAICompatible
+        default:
+            return nil
+        }
+    }
 }
 
 public struct AICompanionConfiguration: Codable, Hashable, Sendable {
