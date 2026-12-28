@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daily-reading-pwa-v13';
+const CACHE_NAME = 'daily-reading-pwa-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -35,23 +35,32 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Instant 0ms offline-first navigation shell; never stall on flaky cellular or poison with captive portals
+  // Network-first navigation with 2.5s fallback to cached shell so updates arrive immediately when online
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      caches.match('./index.html', { ignoreSearch: true }).then((cachedShell) => {
-        const bgUpdate = fetch('./index.html', { cache: 'no-cache' })
-          .then((res) => {
-            const ctype = (res.headers.get('content-type') || '').toLowerCase();
-            if (res && res.ok && !res.redirected && ctype.includes('text/html')) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-            }
+    event.respondWith((async () => {
+      const cachedShell = await caches.match('./index.html', { ignoreSearch: true });
+      const networkPromise = fetch('./index.html', { cache: 'no-cache' })
+        .then((res) => {
+          const ctype = (res.headers.get('content-type') || '').toLowerCase();
+          if (res && res.ok && !res.redirected && ctype.includes('text/html')) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
             return res;
-          })
-          .catch(() => cachedShell);
-        return cachedShell || bgUpdate;
-      })
-    );
+          }
+          return cachedShell || res;
+        })
+        .catch(() => cachedShell);
+      if (!cachedShell) {
+        return networkPromise;
+      }
+      let timerId = null;
+      const timeoutPromise = new Promise((resolve) => {
+        timerId = setTimeout(() => resolve(cachedShell), 2500);
+      });
+      const result = await Promise.race([networkPromise, timeoutPromise]);
+      if (timerId) clearTimeout(timerId);
+      return result || cachedShell;
+    })());
     return;
   }
 

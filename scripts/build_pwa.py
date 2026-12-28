@@ -90,7 +90,7 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v13';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -127,23 +127,32 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Instant 0ms offline-first navigation shell; never stall on flaky cellular or poison with captive portals
+  // Network-first navigation with 2.5s fallback to cached shell so updates arrive immediately when online
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      caches.match('./index.html', { ignoreSearch: true }).then((cachedShell) => {
-        const bgUpdate = fetch('./index.html', { cache: 'no-cache' })
-          .then((res) => {
-            const ctype = (res.headers.get('content-type') || '').toLowerCase();
-            if (res && res.ok && !res.redirected && ctype.includes('text/html')) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-            }
+    event.respondWith((async () => {
+      const cachedShell = await caches.match('./index.html', { ignoreSearch: true });
+      const networkPromise = fetch('./index.html', { cache: 'no-cache' })
+        .then((res) => {
+          const ctype = (res.headers.get('content-type') || '').toLowerCase();
+          if (res && res.ok && !res.redirected && ctype.includes('text/html')) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
             return res;
-          })
-          .catch(() => cachedShell);
-        return cachedShell || bgUpdate;
-      })
-    );
+          }
+          return cachedShell || res;
+        })
+        .catch(() => cachedShell);
+      if (!cachedShell) {
+        return networkPromise;
+      }
+      let timerId = null;
+      const timeoutPromise = new Promise((resolve) => {
+        timerId = setTimeout(() => resolve(cachedShell), 2500);
+      });
+      const result = await Promise.race([networkPromise, timeoutPromise]);
+      if (timerId) clearTimeout(timerId);
+      return result || cachedShell;
+    })());
     return;
   }
 
@@ -824,15 +833,60 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       width: min(680px, calc(100vw - 24px));
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 20px;
       padding: 7px 12px;
       display: flex;
-      align-items: center;
-      gap: 7px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
       box-shadow: 0 10px 28px rgba(0,0,0,0.16);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
+    .audio-dock-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+    }
+    .audio-dock-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      color: var(--ink2);
+      padding-top: 3px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      flex-wrap: wrap;
+      line-height: 1.3;
+    }
+    .audio-dock-status .diag-warn {
+      color: var(--warn);
+      font-weight: 600;
+    }
+    .diag-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .diag-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 0.76rem;
+      color: var(--ink2);
+      margin-bottom: 10px;
+    }
+    .diag-line {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .diag-line.ok { color: var(--success); font-weight: 600; }
+    .diag-line.err { color: var(--warn); font-weight: 600; }
     .audio-dock.in-focus {
       bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     }
@@ -872,7 +926,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       .folio svg { width:72%; height:65%; opacity:.64 }
       .folio .btn { margin-top:48px }
       .tabbar button { font-size:.68rem; padding-inline:2px }
-      .audio-dock { gap: 5px; padding: 6px 9px; }
+      .audio-dock { padding: 6px 9px; }
+      .audio-dock-row { gap: 5px; }
     }
     /* V40 Magic Sync & Illustrated AI Setup Wizard */
     .magic-hero {
@@ -1083,6 +1138,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
+    const PWA_APP_VERSION = 'v1.0.43';
+    const PWA_SW_VERSION = 'v14';
 
     let state = {
       tab: 'today',
@@ -1119,6 +1176,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       aiWizardStatus: '',
       aiWizardSuccess: false,
       aiWizardBusy: false,
+      aiTestBusy: false,
+      aiTestChatResult: null,
+      aiTestVoiceResult: null,
+      lastTTSModelUsed: '',
       aiConfig: {
         provider: 'googleGemini', // googleGemini | openAICompatible
         apiKey: '',
@@ -2446,7 +2507,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           } catch (_) {}
         }
         let appliedAI = false;
+        let remoteAIConfig = null;
         if (remoteDelta) {
+          remoteAIConfig = remoteDelta.aiConfig || null;
           const unpacked = MagicVaultJS.unpackCompactDelta(remoteDelta, state.envelope);
           if (validEnvelope(unpacked.envelope)) {
             acceptRemote(unpacked.envelope);
@@ -2459,7 +2522,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             }
           }
         }
-        const outgoingAI = state.magicVault.syncAIConfig !== false ? buildSyncedAIConfigJS() : null;
+        const localHasKey = Boolean(String(state.aiConfig.apiKey || '').trim());
+        const isUntouchedSeed = !remoteDelta && state.envelope?.updatedAtISO === SEED_BASELINE_ISO && !localHasKey;
+        if (isUntouchedSeed) {
+          state.magicStatusMsg = 'Waiting for Mac to upload first sync snapshot (tap Sync Now on Mac)…';
+          state.magicError = '';
+          updateSyncBadge('', 'Waiting');
+          if (!document.activeElement?.matches('textarea,input,select')) render();
+          if (showFeedback) showToast('Waiting for Mac snapshot — tap Sync Now on Mac');
+          return false;
+        }
+        const outgoingAI = state.magicVault.syncAIConfig !== false ? (buildSyncedAIConfigJS() || remoteAIConfig) : remoteAIConfig;
         const outgoingDelta = MagicVaultJS.packCompactDelta(state.envelope, outgoingAI);
         const sealed = await MagicVaultJS.sealDelta(outgoingDelta, keys);
         const event = await MagicVaultJS.signAndBuildEvent(keys.nostrPrivKey, 30078, [['d', MagicVaultJS.VAULT_DTAG]], sealed);
@@ -3935,17 +4008,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const dur = state.audioDuration || 0;
       const maxVal = Math.max(dur, 0.1);
       const dayBadge = state.audioDay != null && state.audioDay !== state.selectedDay ? `<span class="muted" style="font-size:0.7rem;white-space:nowrap;">D${state.audioDay}</span>` : '';
+      let statusHTML = '';
+      if (state.audioUsingFallback) {
+        const errSnippet = state.audioError ? ` · ${escHTML(String(state.audioError).slice(0, 72))}` : '';
+        statusHTML = `
+          <div class="audio-dock-status">
+            <span class="diag-warn">⚠️ Device Voice</span>
+            <span style="flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${errSnippet ? errSnippet.slice(3) : 'Studio Voice inactive'}</span>
+            <button class="dock-btn" onclick="retryStudioNarration()">Retry</button>
+            <button class="dock-btn" onclick="openAISettingsDiagnostics()">Test AI</button>
+          </div>
+        `;
+      } else if (state.audioPaused && cur < 0.5) {
+        statusHTML = `<div class="audio-dock-status"><span>🎙 ${escHTML(state.audioEngine || 'Studio Voice')} ready — tap ▶ to play</span></div>`;
+      } else if (state.audioEngine) {
+        statusHTML = `<div class="audio-dock-status"><span>🎙 ${escHTML(state.audioEngine)}</span></div>`;
+      }
       dock.innerHTML = `
-        ${dayBadge}
-        <button class="dock-btn" onclick="skipNarration(-10)" title="Back 10s">−10</button>
-        <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? '⏸' : '▶'}</button>
-        <button class="dock-btn" onclick="skipNarration(10)" title="Forward 10s">+10</button>
-        <span id="dockElapsed" class="narration-time">${formatTime(cur)}</span>
-        <input id="dockScrubber" class="narration-scrubber" type="range" min="0" max="${maxVal}" step="0.1" value="${Math.min(maxVal, cur)}"
-          oninput="previewScrub(this.value)" onchange="commitScrub(this.value)">
-        <button id="dockTrailing" class="narration-time clickable" onclick="toggleNarrationRemaining()" title="Toggle total / remaining time">${trailingLabelFor(cur, dur)}</button>
-        <button class="dock-btn" onclick="cycleNarrationRate()" title="Change speed">${formatRate(state.audioRate)}</button>
-        <button class="dock-btn" onclick="dismissNarration()" title="Close & save position">✕</button>
+        <div class="audio-dock-row">
+          ${dayBadge}
+          <button class="dock-btn" onclick="skipNarration(-10)" title="Back 10s">−10</button>
+          <button class="dock-btn play" id="dockPlayBtn" onclick="toggleNarration(${state.audioDay ?? 'null'})" title="${state.isSpeaking ? 'Pause' : 'Play'}">${state.isSpeaking ? '⏸' : '▶'}</button>
+          <button class="dock-btn" onclick="skipNarration(10)" title="Forward 10s">+10</button>
+          <span id="dockElapsed" class="narration-time">${formatTime(cur)}</span>
+          <input id="dockScrubber" class="narration-scrubber" type="range" min="0" max="${maxVal}" step="0.1" value="${Math.min(maxVal, cur)}"
+            oninput="previewScrub(this.value)" onchange="commitScrub(this.value)">
+          <button id="dockTrailing" class="narration-time clickable" onclick="toggleNarrationRemaining()" title="Toggle total / remaining time">${trailingLabelFor(cur, dur)}</button>
+          <button class="dock-btn" onclick="cycleNarrationRate()" title="Change speed">${formatRate(state.audioRate)}</button>
+          <button class="dock-btn" onclick="dismissNarration()" title="Close & save position">✕</button>
+        </div>
+        ${statusHTML}
       `;
     }
 
@@ -3980,17 +4072,21 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       } catch (_) {}
     }
 
-    async function fetchGeminiTTSBlobURL(entry, voiceName) {
-      const cacheKey = `${entry.dayNumber}:${voiceName}:v3`;
-      if (state.ttsCache[cacheKey]) return state.ttsCache[cacheKey];
+    async function requestGeminiTTSAudio(script, voiceName, { timeoutMs = 90000 } = {}) {
+      const apiKey = String(state.aiConfig.apiKey || '').trim();
+      if (!apiKey) throw new Error('No Gemini API key configured on this device.');
       const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
       const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
-      const url = `${versioned}/models/gemini-3.8-flash-tts:generateContent`;
-      const script = buildVerbatimRecitationScript(entry);
       const style = voiceStyleFor(voiceName);
-      const makePayload = (withMeta, withLang) => {
+      const modelChain = [
+        { model: 'gemini-3.8-flash-tts', label: 'Gemini 3.8 Studio', allowMeta: true },
+        { model: 'gemini-3.8-flash-lite-tts', label: 'Gemini 3.8 Lite', allowMeta: true },
+        { model: 'gemini-2.5-flash-preview-tts', label: 'Gemini 2.5 Studio', allowMeta: false }
+      ];
+
+      const makePayload = (withMeta, withLang, useVoice) => {
         const part = withMeta ? { text: script, speech_metadata: { style } } : { text: script };
-        const speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName } } };
+        const speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: useVoice } } };
         if (withLang) speechConfig.languageCode = 'en-GB';
         return {
           contents: [{ role: 'user', parts: [part] }],
@@ -4000,26 +4096,85 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           }
         };
       };
-      const send = (withMeta, withLang) => fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.aiConfig.apiKey.trim() },
-        body: JSON.stringify(makePayload(withMeta, withLang))
-      });
-      let res = await send(true, true);
-      if (res.status === 400) res = await send(true, false);
-      if (res.status === 400) res = await send(false, false);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error?.message || `TTS HTTP ${res.status}`);
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      const b64 = parts.find((p) => p.inlineData?.data)?.inlineData?.data;
-      if (!b64) throw new Error('No audio bytes returned by Gemini TTS.');
-      const bin = atob(b64);
-      const raw = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
-      const wav = ensureWavBytes(raw);
-      const blobURL = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
-      state.ttsCache[cacheKey] = blobURL;
-      return blobURL;
+
+      const sendReq = async (url, withMeta, withLang, useVoice) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          return await fetch(url, {
+            signal: ctrl.signal,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify(makePayload(withMeta, withLang, useVoice))
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      let lastErr = 'Gemini TTS failed.';
+      for (const spec of modelChain) {
+        const url = `${versioned}/models/${spec.model}:generateContent`;
+        let res;
+        try {
+          if (spec.allowMeta) {
+            res = await sendReq(url, true, true, voiceName);
+            if (res.status === 400) res = await sendReq(url, true, false, voiceName);
+            if (res.status === 400) res = await sendReq(url, false, false, voiceName);
+          } else {
+            res = await sendReq(url, false, false, voiceName);
+            if (res.status === 400 && voiceName !== 'Charon') {
+              res = await sendReq(url, false, false, 'Charon');
+            }
+          }
+        } catch (netErr) {
+          const isAbort = netErr && netErr.name === 'AbortError';
+          lastErr = `${spec.model}: ${isAbort ? 'Timed out' : (netErr?.message || String(netErr))}`;
+          continue;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          const inline = parts.find((p) => p.inlineData?.data)?.inlineData;
+          if (inline && inline.data) {
+            const mime = String(inline.mimeType || 'audio/wav').toLowerCase();
+            const rateMatch = mime.match(/rate=(\d+)/);
+            const parsedRate = rateMatch ? Math.min(96000, Math.max(8000, Number(rateMatch[1]) || 24000)) : 24000;
+            const bin = atob(inline.data);
+            const raw = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+            const passthroughMime = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/mp4', 'audio/aac'].find((m) => mime.startsWith(m));
+            const outBytes = passthroughMime ? raw : ensureWavBytes(raw, parsedRate);
+            const outType = passthroughMime || 'audio/wav';
+            const blobURL = URL.createObjectURL(new Blob([outBytes], { type: outType }));
+            state.lastTTSModelUsed = spec.model;
+            return { blobURL, byteLength: outBytes.length, model: spec.model, label: spec.label };
+          }
+          lastErr = `${spec.model}: No audio bytes returned.`;
+          continue;
+        }
+
+        const msg = data.error?.message || `HTTP ${res.status}`;
+        lastErr = `${spec.model} HTTP ${res.status}: ${msg}`;
+        if (res.status === 401) {
+          throw new Error(lastErr);
+        }
+        const retryable = res.status === 403 || res.status === 404 || res.status === 429 || res.status >= 500;
+        if (!retryable) {
+          throw new Error(lastErr);
+        }
+      }
+      throw new Error(lastErr);
+    }
+
+    async function fetchGeminiTTSBlobURL(entry, voiceName) {
+      const cacheKey = `${entry.dayNumber}:${voiceName}:v4`;
+      if (state.ttsCache[cacheKey]) return state.ttsCache[cacheKey];
+      const script = buildVerbatimRecitationScript(entry);
+      const res = await requestGeminiTTSAudio(script, voiceName, { timeoutMs: 90000 });
+      state.ttsCache[cacheKey] = res.blobURL;
+      return res.blobURL;
     }
 
     function bestBritishBrowserVoice() {
@@ -4153,6 +4308,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         audio.playsInline = true;
         audio.setAttribute('playsinline', '');
         audio.preload = 'auto';
+        audio.style.display = 'none';
+        try { if (document.body) document.body.appendChild(audio); } catch (_) {}
         state.unlockedAudioEl = audio;
       }
       audio.ontimeupdate = null;
@@ -4196,6 +4353,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         try {
           const blobURL = await fetchGeminiTTSBlobURL(entry, voice);
           if (state.audioLoadingToken !== token) return;
+          const modelLabel = state.lastTTSModelUsed === 'gemini-3.8-flash-lite-tts'
+            ? 'Gemini 3.8 Lite'
+            : (state.lastTTSModelUsed === 'gemini-2.5-flash-preview-tts' ? 'Gemini 2.5 Studio' : 'Gemini 3.8 Studio');
+          state.audioEngine = `${modelLabel} · ${voiceShortLabel(voice)}`;
           unlockedAudio.ontimeupdate = null;
           unlockedAudio.onloadedmetadata = null;
           unlockedAudio.onended = null;
@@ -4231,10 +4392,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           if (state.audioLoadingToken !== token) return;
           state.isLoadingAudio = false;
           state.audioError = err.message || String(err);
-          showToast(`Studio voice unavailable; using device voice.`);
+          showToast(`Studio voice failed: ${String(state.audioError).slice(0, 72)}`);
         }
       } else {
-        state.audioError = '';
+        if (!String(state.aiConfig.apiKey || '').trim()) {
+          state.audioError = 'No Gemini API key on this device (open Settings → AI or tap Sync Now).';
+        } else {
+          state.audioError = 'Studio Voice requires Google Gemini (currently OpenAI-Compatible).';
+        }
+        showToast(state.audioError);
       }
       if (state.audioLoadingToken !== token) return;
       startFallbackSpeech(entry, desiredSec, startFrac);
@@ -4441,11 +4607,178 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <div class="narration-meta">
               ${state.audioEngine ? `<span class="narration-badge">${escHTML(state.audioEngine)}</span>` : ''}
               ${state.audioError ? `<span>${escHTML(String(state.audioError).slice(0, 120))}</span>` : ''}
-              ${state.audioUsingFallback && state.audioError ? `<button class="btn small" onclick="retryStudioNarration()">Retry Studio</button>` : ''}
+              ${state.audioUsingFallback ? `<button class="btn small" onclick="retryStudioNarration()">Retry Studio</button><button class="btn small" onclick="openAISettingsDiagnostics()">Test AI</button>` : ''}
             </div>
           ` : ''}
         </div>
       `;
+    }
+
+    // --- Live AI & Studio Voice Diagnostics ---
+    function maskAPIKeyPreview(rawKey) {
+      const k = String(rawKey || '').trim();
+      if (!k) return 'None';
+      if (k.length <= 10) return '••••' + k.slice(-2);
+      return `${k.slice(0, 4)}••••${k.slice(-4)}`;
+    }
+
+    function openAISettingsDiagnostics() {
+      state.tab = 'settings';
+      state.settingsTab = 'ai';
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    async function testAIConnectionPWA({ silentRender = false } = {}) {
+      if (!window.isSecureContext) {
+        state.aiTestChatResult = { ok: false, text: 'Open the HTTPS app URL to test AI connections.' };
+        if (!silentRender) render();
+        return false;
+      }
+      const apiKey = String(state.aiConfig.apiKey || '').trim();
+      if (!apiKey) {
+        state.aiTestChatResult = { ok: false, text: 'No API key on this device yet — tap Sync Now or paste a key.' };
+        if (!silentRender) render();
+        return false;
+      }
+      const started = performance.now();
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      state.aiTestChatResult = { ok: null, text: 'Testing AI chat connection…' };
+      if (!silentRender) render();
+      try {
+        if (isGeminiProviderJS()) {
+          const base = (state.aiConfig.endpointURL || 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
+          const versioned = (base.endsWith('/v1beta') || base.endsWith('/v1')) ? base : `${base}/v1beta`;
+          const model = state.aiConfig.modelName || 'gemini-4-hydrogen';
+          const res = await fetch(`${versioned}/models/${model}:generateContent`, {
+            signal: ctrl.signal,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK.' }] }],
+              generationConfig: { maxOutputTokens: 16, temperature: 0 }
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          const ms = Math.round(performance.now() - started);
+          state.aiTestChatResult = { ok: true, text: `Connected (${model} · ${ms} ms)` };
+          return true;
+        } else {
+          let url = (state.aiConfig.endpointURL.trim() || 'https://api.groq.com/openai/v1/chat/completions').replace(/\/+$/, '');
+          if (url.endsWith('/v1') || url.endsWith('/openai/v1')) url += '/chat/completions';
+          const model = state.aiConfig.modelName.trim() || 'openai/gpt-oss-120b';
+          const res = await fetch(url, {
+            signal: ctrl.signal,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+            body: JSON.stringify({ model, max_tokens: 16, temperature: 0, messages: [{ role: 'user', content: 'Reply OK.' }] })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+          const ms = Math.round(performance.now() - started);
+          state.aiTestChatResult = { ok: true, text: `Connected (${model} · ${ms} ms)` };
+          return true;
+        }
+      } catch (err) {
+        const msg = err && err.name === 'AbortError' ? 'Timed out after 20s (check Wi-Fi / VPN)' : (err?.message || String(err));
+        state.aiTestChatResult = { ok: false, text: `Failed: ${msg}` };
+        return false;
+      } finally {
+        clearTimeout(timer);
+        if (!silentRender) render();
+      }
+    }
+
+    async function testStudioVoicePWA(preUnlockedAudio = null, { silentRender = false } = {}) {
+      if (!window.isSecureContext) {
+        state.aiTestVoiceResult = { ok: false, text: 'Open the HTTPS app URL to test Studio Voice.', sampleBlobURL: '' };
+        if (!silentRender) render();
+        return false;
+      }
+      const apiKey = String(state.aiConfig.apiKey || '').trim();
+      if (!apiKey) {
+        state.aiTestVoiceResult = { ok: false, text: 'No Gemini API key on this device yet.', sampleBlobURL: '' };
+        if (!silentRender) render();
+        return false;
+      }
+      if (!isGeminiProviderJS()) {
+        state.aiTestVoiceResult = { ok: false, text: 'Studio Voice requires Google Gemini (switch away from OpenAI-Compatible).', sampleBlobURL: '' };
+        if (!silentRender) render();
+        return false;
+      }
+      const unlockedAudio = preUnlockedAudio || unlockIOSAudioElement();
+      const voice = state.envelope?.preferences?.preferredNarrationVoice || 'Charon';
+      state.aiTestVoiceResult = { ok: null, text: `Generating Studio Voice sample (${voiceShortLabel(voice)})…`, sampleBlobURL: '' };
+      if (!silentRender) render();
+      try {
+        const res = await requestGeminiTTSAudio('Good evening from Oxford.', voice, { timeoutMs: 30000 });
+        const kb = Math.max(1, Math.round(res.byteLength / 1024));
+        try {
+          unlockedAudio.ontimeupdate = null;
+          unlockedAudio.onloadedmetadata = null;
+          unlockedAudio.onended = null;
+          unlockedAudio.onerror = null;
+          unlockedAudio.muted = false;
+          unlockedAudio.src = res.blobURL;
+          try { unlockedAudio.load(); } catch (_) {}
+          state.audioEl = unlockedAudio;
+          await unlockedAudio.play();
+          state.aiTestVoiceResult = { ok: true, text: `Studio Voice OK (${res.model} · ${kb} KB WAV · Playing)`, sampleBlobURL: res.blobURL };
+        } catch (_) {
+          state.aiTestVoiceResult = { ok: true, text: `Studio Voice OK (${res.model} · ${kb} KB WAV) — tap ▶ Play Sample`, sampleBlobURL: res.blobURL };
+        }
+        return true;
+      } catch (err) {
+        state.aiTestVoiceResult = { ok: false, text: `Studio Voice Failed: ${err?.message || String(err)}`, sampleBlobURL: '' };
+        return false;
+      } finally {
+        if (!silentRender) render();
+      }
+    }
+
+    async function runFullAIDiagnosticsPWA() {
+      if (state.aiTestBusy) return;
+      const unlocked = unlockIOSAudioElement();
+      state.aiTestBusy = true;
+      state.aiTestChatResult = { ok: null, text: 'Testing AI chat connection…' };
+      state.aiTestVoiceResult = { ok: null, text: 'Waiting for chat check…', sampleBlobURL: '' };
+      render();
+      try {
+        await testAIConnectionPWA({ silentRender: true });
+        render();
+        await testStudioVoicePWA(unlocked, { silentRender: true });
+      } finally {
+        state.aiTestBusy = false;
+        render();
+      }
+    }
+
+    function playVoiceTestSample() {
+      const url = state.aiTestVoiceResult?.sampleBlobURL;
+      if (!url) return;
+      const audio = unlockIOSAudioElement();
+      audio.muted = false;
+      audio.src = url;
+      try { audio.load(); } catch (_) {}
+      audio.play().catch(() => showToast('Check iPad silent switch / volume'));
+    }
+
+    async function forceRefreshPWA() {
+      showToast('Refreshing app to latest version…');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter((k) => k.startsWith('daily-reading-pwa-')).map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        }
+      } catch (_) {}
+      const clean = `${location.origin}${location.pathname}?r=${Date.now()}`;
+      location.replace(clean);
     }
 
     // --- Actions ---
@@ -5445,11 +5778,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         const hasKey = Boolean((ai.apiKey || '').trim());
         const magicAISyncOn = Boolean(state.magicVault?.vaultSecret && state.magicVault.syncAIConfig !== false);
         const normProvider = normalizeAIProviderJS(ai.provider, ai.apiKey, ai.endpointURL);
+        const providerLabel = normProvider === 'googleGemini' ? 'Google Gemini' : 'OpenAI-Compatible';
+        const chatRes = state.aiTestChatResult;
+        const voiceRes = state.aiTestVoiceResult;
         panel = `
           <div class="card">
             <div class="space-between" style="margin-bottom:10px;">
               <h3 style="margin:0;">AI Tutor & Voices</h3>
-              <span class="pill ${hasKey ? 'success' : 'subtle'}">${hasKey ? 'Ready · ' + escHTML(ai.modelName || 'AI') : 'Not Connected'}</span>
+              <span class="pill ${hasKey ? 'success' : 'subtle'}">${hasKey ? 'Key Saved · ' + escHTML(ai.modelName || 'AI') : 'Not Connected'}</span>
             </div>
             <button id="openAIWizardBtn" class="btn primary" style="width:100%;margin-bottom:10px;" onclick="openAIWizard(0)">✨ 1-Minute Visual Setup Guide</button>
             ${magicAISyncOn ? `<div class="muted" style="color:#2e7d32;font-weight:600;margin-bottom:10px;">🔒 Encrypted AI key sync is ON — changes sync automatically with your paired Mac/iPad.</div>` : ''}
@@ -5458,7 +5794,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <input id="smartAIKeyInput" type="password" value="${escHTML(ai.apiKey || '')}" ${window.isSecureContext ? '' : 'disabled'} onchange="if(!applyDetectedAIKey(this.value)){state.aiConfig.apiKey=this.value.trim();saveAIConfig(false);}render();" placeholder="AIza…, gsk_…, or sk-…">
               <button class="btn small" onclick="pasteSmartAIKey()">Paste & Connect</button>
             </div>
-            <details style="margin-top:8px;">
+            <div class="diag-box" id="aiDiagnosticsBox">
+              <div class="diag-meta">
+                <span><strong>Build:</strong> ${PWA_APP_VERSION} (SW ${PWA_SW_VERSION})</span>
+                <span><strong>Provider:</strong> ${escHTML(providerLabel)}</span>
+                <span><strong>Key on this device:</strong> <code id="maskedKeyPreview">${escHTML(maskAPIKeyPreview(ai.apiKey))}</code></span>
+              </div>
+              <div class="row" style="gap:6px;">
+                <button id="testAllAIBtn" class="btn small primary" onclick="runFullAIDiagnosticsPWA()" ${state.aiTestBusy ? 'disabled' : ''}>${state.aiTestBusy ? '⏳ Testing…' : '🧪 Test AI & Studio Voice'}</button>
+                <button id="testChatOnlyBtn" class="btn small" onclick="testAIConnectionPWA()" ${state.aiTestBusy ? 'disabled' : ''}>Test Chat</button>
+                <button id="testVoiceOnlyBtn" class="btn small" onclick="testStudioVoicePWA()" ${state.aiTestBusy ? 'disabled' : ''}>🔊 Test Studio Voice</button>
+                ${!hasKey && state.magicVault?.vaultSecret ? `<button class="btn small" onclick="runMagicSync(true)">↻ Pull Key from Mac</button>` : ''}
+                <button class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+              </div>
+              ${chatRes ? `<div id="aiTestChatStatus" class="diag-line ${chatRes.ok === true ? 'ok' : (chatRes.ok === false ? 'err' : '')}">${chatRes.ok === true ? '✅ ' : (chatRes.ok === false ? '⚠️ ' : '⏳ ')}Chat: ${escHTML(chatRes.text)}</div>` : ''}
+              ${voiceRes ? `<div id="aiTestVoiceStatus" class="diag-line ${voiceRes.ok === true ? 'ok' : (voiceRes.ok === false ? 'err' : '')}">${voiceRes.ok === true ? '✅ ' : (voiceRes.ok === false ? '⚠️ ' : '⏳ ')}Voice: ${escHTML(voiceRes.text)} ${voiceRes.sampleBlobURL ? `<button class="btn small" style="margin-left:6px;" onclick="playVoiceTestSample()">▶ Play Sample</button>` : ''}</div>` : ''}
+            </div>
+            <details style="margin-top:10px;">
               <summary class="muted" style="cursor:pointer;font-weight:600;">Advanced AI Settings (Provider, Model & Endpoint)</summary>
               <div style="margin-top:10px;">
                 <div class="strip" style="margin-bottom:10px;">
@@ -5483,7 +5835,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
           <div class="card">
             <h3>Studio Voice Narration</h3>
-            <label class="muted">Gemini 3.8 TTS Voice</label>
+            <label class="muted">Gemini 3.8 TTS Voice (auto-falls back to Lite / 2.5 if quota-limited)</label>
             <select style="margin-top:4px;" onchange="setPref('preferredNarrationVoice', this.value)">
               ${STUDIO_VOICES.map(v => `<option value="${v.id}" ${(p.preferredNarrationVoice || 'Charon') === v.id ? 'selected' : ''}>${escHTML(v.label)}</option>`).join('')}
             </select>
@@ -5566,6 +5918,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
               <input id="backupImportInput" type="file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
             </div>
           </div>
+
+          <div class="card">
+            <div class="space-between">
+              <span class="muted">PWA ${PWA_APP_VERSION} · SW ${PWA_SW_VERSION}</span>
+              <button id="forceRefreshAppBtn" class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+            </div>
+          </div>
         `;
       } else {
         panel = `
@@ -5595,6 +5954,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
                 <button class="btn small" style="color:#c62828;" onclick="resetToFreshDayOne()">Reset Progress…</button>
               </div>
             </details>
+          </div>
+
+          <div class="card">
+            <div class="space-between">
+              <span class="muted">PWA ${PWA_APP_VERSION} · SW ${PWA_SW_VERSION}</span>
+              <button class="btn small" onclick="forceRefreshPWA()">↻ Check & Refresh App</button>
+            </div>
           </div>
         `;
       }
@@ -5653,7 +6019,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             location.reload();
           }
         });
-        try { swReg = await navigator.serviceWorker.register('./sw.js'); } catch (_) {}
+        try {
+          swReg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+          if (swReg && swReg.update) swReg.update().catch(() => {});
+        } catch (_) {}
       }
 
       loadAudioPrefsAndPositions();

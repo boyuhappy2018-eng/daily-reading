@@ -853,48 +853,94 @@ public final class PassageNarrationService: NSObject {
             return cached
         }
 
-        let ttsModel = "gemini-3.8-flash-tts"
-        guard let url = GeminiClient.buildGeminiGenerateURL(baseURL: baseURL, model: ttsModel) else {
-            throw CurriculumExpansionError.missingEndpointOrKey
-        }
-
         let script = buildRecitationScript(for: entry)
-        var (data, status) = try await sendTTSRequest(
-            url: url,
-            apiKey: apiKey,
-            body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: true, includeLanguageCode: true)
-        )
-        if status == 400 {
-            (data, status) = try await sendTTSRequest(
-                url: url,
-                apiKey: apiKey,
-                body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: true, includeLanguageCode: false)
-            )
-        }
-        if status == 400 {
-            (data, status) = try await sendTTSRequest(
-                url: url,
-                apiKey: apiKey,
-                body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: false, includeLanguageCode: false)
-            )
-        }
-        if !(200...299).contains(status) {
+        let modelChain: [(model: String, allowMeta: Bool)] = [
+            ("gemini-3.8-flash-tts", true),
+            ("gemini-3.8-flash-lite-tts", true),
+            ("gemini-2.5-flash-preview-tts", false)
+        ]
+
+        var lastErrorDescription = "Gemini TTS failed."
+        var extractedAudio: (data: Data, sampleRate: UInt32)? = nil
+
+        for spec in modelChain {
+            guard let url = GeminiClient.buildGeminiGenerateURL(baseURL: baseURL, model: spec.model) else {
+                throw CurriculumExpansionError.missingEndpointOrKey
+            }
+
+            var data = Data()
+            var status = 0
+            if spec.allowMeta {
+                (data, status) = try await sendTTSRequest(
+                    url: url,
+                    apiKey: apiKey,
+                    body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: true, includeLanguageCode: true)
+                )
+                if status == 400 {
+                    (data, status) = try await sendTTSRequest(
+                        url: url,
+                        apiKey: apiKey,
+                        body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: true, includeLanguageCode: false)
+                    )
+                }
+                if status == 400 {
+                    (data, status) = try await sendTTSRequest(
+                        url: url,
+                        apiKey: apiKey,
+                        body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: false, includeLanguageCode: false)
+                    )
+                }
+            } else {
+                (data, status) = try await sendTTSRequest(
+                    url: url,
+                    apiKey: apiKey,
+                    body: buildTTSRequestBody(script: script, voiceName: voiceName, includeMetadata: false, includeLanguageCode: false)
+                )
+                if status == 400 && voiceName != "Charon" {
+                    (data, status) = try await sendTTSRequest(
+                        url: url,
+                        apiKey: apiKey,
+                        body: buildTTSRequestBody(script: script, voiceName: "Charon", includeMetadata: false, includeLanguageCode: false)
+                    )
+                }
+            }
+
+            if (200...299).contains(status),
+               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let candidates = root["candidates"] as? [[String: Any]],
+               let first = candidates.first,
+               let content = first["content"] as? [String: Any],
+               let parts = content["parts"] as? [[String: Any]],
+               let inlineData = parts.compactMap({ $0["inlineData"] as? [String: Any] }).first,
+               let base64Audio = inlineData["data"] as? String,
+               let rawAudio = Data(base64Encoded: base64Audio) {
+                let mime = (inlineData["mimeType"] as? String) ?? "audio/wav"
+                var parsedRate: UInt32 = 24000
+                if let range = mime.range(of: #"rate=(\d+)"#, options: .regularExpression) {
+                    let digits = mime[range].replacingOccurrences(of: "rate=", with: "")
+                    if let r = UInt32(digits), r >= 8000, r <= 96000 {
+                        parsedRate = r
+                    }
+                }
+                extractedAudio = (rawAudio, parsedRate)
+                break
+            }
+
             let errText = String(decoding: data, as: UTF8.self)
-            throw CurriculumExpansionError.networkFailure("TTS HTTP \(status): \(errText.prefix(180))")
+            lastErrorDescription = "TTS (\(spec.model)) HTTP \(status): \(errText.prefix(180))"
+            if status == 401 {
+                throw CurriculumExpansionError.networkFailure(lastErrorDescription)
+            }
+            if !(status == 403 || status == 404 || status == 429 || (500...599).contains(status) || (200...299).contains(status)) {
+                throw CurriculumExpansionError.networkFailure(lastErrorDescription)
+            }
         }
 
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let candidates = root["candidates"] as? [[String: Any]],
-              let first = candidates.first,
-              let content = first["content"] as? [String: Any],
-              let parts = content["parts"] as? [[String: Any]],
-              let inlineData = parts.compactMap({ $0["inlineData"] as? [String: Any] }).first,
-              let base64Audio = inlineData["data"] as? String,
-              let rawAudio = Data(base64Encoded: base64Audio) else {
-            throw CurriculumExpansionError.invalidJSON("Gemini TTS response did not contain audio bytes.")
+        guard let audioResult = extractedAudio else {
+            throw CurriculumExpansionError.networkFailure(lastErrorDescription)
         }
 
-        let wavData = Self.ensureWAVContainer(rawAudio: rawAudio, sampleRate: 24000, channels: 1, bitsPerSample: 16)
+        let wavData = Self.ensureWAVContainer(rawAudio: audioResult.data, sampleRate: audioResult.sampleRate, channels: 1, bitsPerSample: 16)
         if let cacheURL = cacheFileURL(dayNumber: entry.dayNumber, voiceName: voiceName) {
             try? wavData.write(to: cacheURL, options: .atomic)
         }

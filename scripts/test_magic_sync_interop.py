@@ -50,6 +50,7 @@ def main() -> None:
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             captured_requests = []
+            tts_mock = {"mode": "ok"}
             def route_handler(r):
                 url = r.request.url
                 if url.startswith("https://fixture.invalid/"):
@@ -62,9 +63,22 @@ def main() -> None:
                         "api_key": r.request.headers.get("x-goog-api-key", ""),
                         "auth": r.request.headers.get("authorization", ""),
                     })
-                    if "gemini-3.8-flash-tts:generateContent" in url:
-                        # 44-byte valid WAV payload
-                        wav_b64 = "UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
+                    wav_b64 = "UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA"
+                    if "tts:generateContent" in url:
+                        if tts_mock["mode"] == "all_403":
+                            r.fulfill(
+                                status=403,
+                                content_type="application/json",
+                                body=json.dumps({"error": {"message": "Free tier TTS disabled"}}),
+                            )
+                            return
+                        if tts_mock["mode"] == "fallback_429" and "gemini-3.8-flash-tts:" in url:
+                            r.fulfill(
+                                status=429,
+                                content_type="application/json",
+                                body=json.dumps({"error": {"message": "Quota exceeded"}}),
+                            )
+                            return
                         r.fulfill(
                             status=200,
                             content_type="application/json",
@@ -264,12 +278,96 @@ def main() -> None:
             assert audio_res["audioError"] == "", audio_res
             print("   PASS Studio Voice used unlocked element and preserved WAV on NotAllowedError")
 
-            print("4. Verifying Settings Sync/AI tabs + #openAIWizardBtn + 3-step #aiWizardModal...")
+            print("3d. Verifying TTS 429 fallback chain -> gemini-3.8-flash-lite-tts...")
+            tts_mock["mode"] = "fallback_429"
+            captured_requests.clear()
+            fb_res = page.evaluate("""async () => {
+              state.ttsCache = {};
+              state.lastTTSModelUsed = '';
+              const entry = state.envelope.readings.find(r => r.dayNumber === 4);
+              const blobURL = await fetchGeminiTTSBlobURL(entry, 'Charon');
+              return { blobURL, modelUsed: state.lastTTSModelUsed };
+            }""")
+            assert fb_res["blobURL"].startswith("blob:"), fb_res
+            assert fb_res["modelUsed"] == "gemini-3.8-flash-lite-tts", fb_res
+            assert any("gemini-3.8-flash-tts:generateContent" in r["url"] for r in captured_requests)
+            assert any("gemini-3.8-flash-lite-tts:generateContent" in r["url"] for r in captured_requests)
+            print("   PASS TTS automatically fell back from 3.8-flash-tts (429) to 3.8-flash-lite-tts")
+
+            print("3e. Verifying iPad Book Pages audioDock surfaces HTTP 403 error + Retry + Test AI...")
+            tts_mock["mode"] = "all_403"
+            page.set_viewport_size({"width": 820, "height": 1180})
+            dock_text = page.evaluate("""async () => {
+              state.ttsCache = {};
+              state.envelope.preferences.layoutMode = 'Book Pages';
+              state.tab = 'reader';
+              state.readerSubTab = 'passage';
+              const entry = state.envelope.readings.find(r => r.dayNumber === 5);
+              state.selectedDay = 5;
+              await startNarration(entry);
+              render();
+              return document.getElementById('audioDock')?.innerText || '';
+            }""")
+            assert "Device Voice" in dock_text, dock_text
+            assert "403" in dock_text, dock_text
+            assert "Retry" in dock_text and "Test AI" in dock_text, dock_text
+            page.evaluate("() => { stopNarration(false); state.envelope.preferences.layoutMode = 'Web Scroll'; render(); }")
+            page.set_viewport_size({"width": 390, "height": 844})
+            tts_mock["mode"] = "ok"
+            print("   PASS iPad audioDock displays exact 403 error, Retry, and Test AI buttons")
+
+            print("3f. Verifying empty-seed runMagicSync guard refuses to overwrite empty remote vault...")
+            guard_res = page.evaluate("""async () => {
+              let published = 0;
+              const origPub = MagicVaultJS.publishToRelays;
+              const origFetch = MagicVaultJS.fetchFromRelays;
+              const origEnv = state.envelope;
+              const origKey = state.aiConfig.apiKey;
+              const origBusy = state.syncBusy;
+              MagicVaultJS.fetchFromRelays = async () => [];
+              MagicVaultJS.publishToRelays = async () => { published += 1; return 1; };
+              state.syncBusy = false;
+              state.envelope = { ...origEnv, updatedAtISO: SEED_BASELINE_ISO };
+              state.aiConfig.apiKey = '';
+              try {
+                const ok = await runMagicSync(false);
+                return { ok, published, status: state.magicStatusMsg, hasSecret: Boolean(state.magicVault.vaultSecret), origBusy };
+              } finally {
+                MagicVaultJS.publishToRelays = origPub;
+                MagicVaultJS.fetchFromRelays = origFetch;
+                state.envelope = origEnv;
+                state.aiConfig.apiKey = origKey;
+                state.syncBusy = origBusy;
+              }
+            }""")
+            assert guard_res["ok"] is False and guard_res["published"] == 0, guard_res
+            assert "Waiting for Mac" in guard_res["status"], guard_res
+            print("   PASS empty-seed runMagicSync refused to overwrite Mac vault")
+
+            print("4. Verifying Settings Sync/AI tabs + Live Diagnostic Card + #aiWizardModal...")
             page.click("#tab-settings")
             page.evaluate("() => setSettingsTab('sync')")
             assert page.locator("#enableMagicSyncBtn").count() == 0  # already paired from step 3
             assert "Instant Magic Sync" in page.inner_text("body")
+            assert "v1.0.43" in page.inner_text("body")
+            assert "SW v14" in page.inner_text("body")
             page.evaluate("() => setSettingsTab('ai')")
+            diag_text = page.inner_text("#aiDiagnosticsBox")
+            assert "v1.0.43" in diag_text and "SW v14" in diag_text, diag_text
+            masked = page.inner_text("#maskedKeyPreview")
+            assert masked == "AIza••••4321", f"Expected masked key AIza••••4321, got {masked!r}"
+            assert "AIzaSySecretPersistenceTest987654321" not in diag_text, "Full plaintext API key leaked into diagnostics box!"
+            captured_requests.clear()
+            page.click("#testAllAIBtn")
+            page.wait_for_function("() => !state.aiTestBusy && Boolean(document.getElementById('aiTestChatStatus')) && Boolean(document.getElementById('aiTestVoiceStatus'))", timeout=5000)
+            chat_status = page.inner_text("#aiTestChatStatus")
+            voice_status = page.inner_text("#aiTestVoiceStatus")
+            assert "Connected" in chat_status, chat_status
+            assert "Studio Voice OK" in voice_status, voice_status
+            assert any("gemini-4-hydrogen:generateContent" in r["url"] and r["api_key"] == "AIzaSySecretPersistenceTest987654321" for r in captured_requests)
+            assert any("gemini-3.8-flash-tts:generateContent" in r["url"] and r["api_key"] == "AIzaSySecretPersistenceTest987654321" for r in captured_requests)
+            print("   PASS Settings AI live diagnostic card tested Chat + Studio Voice with masked key preview")
+
             page.click("#openAIWizardBtn")
             assert page.locator("#aiWizardModal:not(.hidden)").count() == 1
             page.click("#wizardNextBtn")
