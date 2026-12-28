@@ -35,7 +35,8 @@ struct ExportIntegrityTests {
             CurriculumPayloadDTO.self,
             from: Data(bundle.jsonPayload.utf8)
         )
-        #expect(decoded.readings.count == 28)
+        #expect(decoded.readings.count == curriculum.readings.count)
+        #expect(decoded.readings.scheduled.count == 28)
         #expect(decoded.craftNotes.count == 24)
         #expect(decoded.weeklyCraftQuizzes.count == 4)
         #expect(decoded.monthlyExams.count == 1)

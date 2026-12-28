@@ -140,7 +140,8 @@ struct AdaptiveMemoryAndNotificationsTests {
             effectiveDateBJT: "2026-12-06",
             spoilerProtectionActive: true
         )
-        #expect(visibleBeforeDay3.map(\.dayNumber) == [1, 2, 3])
+        #expect(visibleBeforeDay3.scheduled.map(\.dayNumber) == [1, 2, 3])
+        #expect(visibleBeforeDay3.contains { $0.dayNumber == 1001 && $0.isSpecialEdition })
         let noticeBeforeDay3 = ReadingCadenceGate.lockNotice(
             allReadings: curriculum.readings,
             effectiveDateBJT: "2026-12-06",
@@ -157,7 +158,7 @@ struct AdaptiveMemoryAndNotificationsTests {
             requireCompletionBeforeAdvancing: true,
             manuallyUnlockedDays: [4]
         )
-        #expect(visibleWithManualDay4.map(\.dayNumber) == [1, 2, 3, 4])
+        #expect(visibleWithManualDay4.scheduled.map(\.dayNumber) == [1, 2, 3, 4])
 
         // Turning off requireCompletionBeforeAdvancing unlocks all days up to effectiveDateBJT
         let visibleDateOnly = ReadingCadenceGate.visibleReadings(
@@ -166,7 +167,7 @@ struct AdaptiveMemoryAndNotificationsTests {
             spoilerProtectionActive: true,
             requireCompletionBeforeAdvancing: false
         )
-        #expect(visibleDateOnly.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
+        #expect(visibleDateOnly.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
 
         // Complete Days 3, 4, 5, 6 -> Day 7 (2026-12-07) still stays locked on 2026-12-06 until tomorrow!
         for day in 3...6 {
@@ -179,7 +180,7 @@ struct AdaptiveMemoryAndNotificationsTests {
             effectiveDateBJT: "2026-12-06",
             spoilerProtectionActive: true
         )
-        #expect(visibleAfterDay6.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
+        #expect(visibleAfterDay6.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6])
         let noticeAfterDay6 = ReadingCadenceGate.lockNotice(
             allReadings: curriculum.readings,
             effectiveDateBJT: "2026-12-06",

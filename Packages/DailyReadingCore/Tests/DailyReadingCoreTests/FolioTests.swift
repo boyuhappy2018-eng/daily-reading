@@ -72,7 +72,7 @@ struct FolioTests {
         let positions = days.flatMap { day in day.quiz.compactMap { q in
             q.displayOptions(day: day.dayNumber).firstIndex { $0.key == q.correctKey }
         }}
-        #expect(positions.count == 84)
+        #expect(positions.count == days.count * 3)
         #expect(Set(positions).count == 4)
     }
 }

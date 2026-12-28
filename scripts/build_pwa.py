@@ -90,7 +90,7 @@ def write_manifest() -> None:
 
 def write_service_worker() -> None:
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
-    sw = """const CACHE_NAME = 'daily-reading-pwa-v15';
+    sw = """const CACHE_NAME = 'daily-reading-pwa-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -1375,8 +1375,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
-    const PWA_APP_VERSION = 'v1.0.44';
-    const PWA_SW_VERSION = 'v15';
+    const PWA_APP_VERSION = 'v1.0.45';
+    const PWA_SW_VERSION = 'v16';
 
     const UI_ICONS = {
       play: ['fill', '<path d="M7 5.2v13.6a.8.8 0 0 0 1.22.68l10.6-6.8a.8.8 0 0 0 0-1.36L8.22 4.52A.8.8 0 0 0 7 5.2Z"/>'],
@@ -5585,6 +5585,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         </div>
       `) : '';
 
+      const specials = visible.filter((r) => (r.unitTheme || '').startsWith('Special Edition'));
+      const featuredExtra = specials.find((r) => !r.completed) || specials.at(-1) || null;
+      const extraCardHTML = featuredExtra ? `
+        <div class="card" id="extraReadingCard">
+          <div class="space-between" style="margin-bottom:6px;">
+            <span class="pill">${ico('sparkles', 12)} Extra Reading · ${escHTML(featuredExtra.dateBJT || 'Today')}</span>
+            ${featuredExtra.completed ? `<span class="pill success">${ico('check', 11)} Done</span>` : `<span class="muted" style="font-size:0.74rem;">${escHTML(featuredExtra.estimatedMinutes || '')}</span>`}
+          </div>
+          <div style="font-family:var(--serif);font-size:1.12rem;font-weight:700;margin-bottom:2px;">${escHTML(featuredExtra.workTitle)}</div>
+          <div class="sub" style="margin-bottom:10px;">${escHTML(featuredExtra.author)} · ${escHTML(featuredExtra.year)}</div>
+          <button class="btn small primary" onclick="openDay(${featuredExtra.dayNumber})">${featuredExtra.completed ? 'Review Extra' : 'Read Extra'} →</button>
+        </div>
+      ` : '';
+
       return `
         <section class="card folio">
           <svg aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax meet">
@@ -5611,6 +5625,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div class="ipad-grid">
           ${unlockedCardHTML}
           <div>
+            ${extraCardHTML}
             ${craftCardHTML}
             ${state.pairingShareURL ? '' : pairingPromptHTML}
           </div>
@@ -6491,6 +6506,16 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       state.envelope = (parsedEnv && Array.isArray(parsedEnv.readings) && parsedEnv.readings.length > 0)
         ? parsedEnv
         : makeDefaultEnvelope();
+
+      const existingDays = new Set((state.envelope.readings || []).map((r) => r.dayNumber));
+      const missingBundled = (EMBEDDED_CURRICULUM.readings || []).filter((r) => !existingDays.has(r.dayNumber));
+      if (missingBundled.length > 0) {
+        state.envelope.readings = [
+          ...state.envelope.readings,
+          ...JSON.parse(JSON.stringify(missingBundled))
+        ].sort((a, b) => a.dayNumber - b.dayNumber);
+        persistLocal(false);
+      }
 
       try {
         const migKey = 'dailyReading.migratedPageCurlV37';

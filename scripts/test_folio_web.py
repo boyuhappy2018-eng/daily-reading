@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     assert page.locator('button[data-word]').count()==35
     assert 'Day 28' in page.inner_text('body')
     page.locator('button[data-word]').last.click()
-    assert run('state.envelope.readings.at(-1).vocabulary.at(-1).reviewCount')==1
+    assert run('state.envelope.readings.find(r=>r.dayNumber===28).vocabulary.at(-1).reviewCount')==1
     assert run("""()=>{
       const e=state.envelope.readings[2];
       state.envelope.readings[0].personalReflection='REFLECTION_FIXTURE';

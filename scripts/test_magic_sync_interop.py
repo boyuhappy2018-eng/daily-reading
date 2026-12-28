@@ -349,11 +349,11 @@ def main() -> None:
             page.evaluate("() => setSettingsTab('sync')")
             assert page.locator("#enableMagicSyncBtn").count() == 0  # already paired from step 3
             assert "Instant Magic Sync" in page.inner_text("body")
-            assert "v1.0.44" in page.inner_text("body")
-            assert "SW v15" in page.inner_text("body")
+            assert "v1.0.45" in page.inner_text("body")
+            assert "SW v16" in page.inner_text("body")
             page.evaluate("() => setSettingsTab('ai')")
             diag_text = page.inner_text("#aiDiagnosticsBox")
-            assert "v1.0.44" in diag_text and "SW v15" in diag_text, diag_text
+            assert "v1.0.45" in diag_text and "SW v16" in diag_text, diag_text
             masked = page.inner_text("#maskedKeyPreview")
             assert masked == "AIza••••4321", f"Expected masked key AIza••••4321, got {masked!r}"
             assert "AIzaSySecretPersistenceTest987654321" not in diag_text, "Full plaintext API key leaked into diagnostics box!"
@@ -504,6 +504,18 @@ def main() -> None:
                     if expect_2col and tab in ("today", "vocab", "progress"):
                         assert ov["cols"] == 2, (vp_name, tab, f"Expected 2-col grid, got {ov}")
             print("   PASS Zero horizontal overflow on iPhone/iPad & 2-column .ipad-grid active on iPad")
+
+            print("4f. Verifying Day 1001 Extra Reading (The Experience Machine) on Today, Passage & Context...")
+            page.evaluate("() => { state.focusMode = false; switchTab('today'); }")
+            extra_txt = page.inner_text("#extraReadingCard")
+            assert "The Experience Machine" in extra_txt and "Robert Nozick" in extra_txt, extra_txt
+            page.evaluate("() => openDay(1001)")
+            passage_txt = page.inner_text(".passage-body")
+            assert "indeterminate blob" in passage_txt and "an active verb" in passage_txt, passage_txt[:200]
+            page.evaluate("() => setReaderSubTab('context')")
+            ctx_txt = page.inner_text("#contextCard").lower()
+            assert "three objections to simulated bliss" in ctx_txt, ctx_txt[:200]
+            print("   PASS Day 1001 Extra Reading (Robert Nozick — The Experience Machine) live & verified")
 
             assert not errors, errors
             browser.close()

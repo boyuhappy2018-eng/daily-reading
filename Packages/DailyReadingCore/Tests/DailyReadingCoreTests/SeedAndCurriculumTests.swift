@@ -35,7 +35,8 @@ struct SeedAndCurriculumTests {
     func verifyFullMonth1Bootstrap() throws {
         let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
 
-        #expect(curriculum.readings.map(\.dayNumber) == Array(1...28))
+        #expect(curriculum.readings.scheduled.map(\.dayNumber) == Array(1...28))
+        #expect(curriculum.readings.contains { $0.dayNumber == 1001 && $0.isSpecialEdition && $0.workTitle == "The Experience Machine" })
         #expect(curriculum.craftNotes.map(\.noteNumber) == Array(1...24))
         #expect(curriculum.weeklyCraftQuizzes.count == 4)
         #expect(curriculum.monthlyExams.count == 1)
@@ -64,11 +65,12 @@ struct SeedAndCurriculumTests {
         #expect(week1.questions.compactMap(\.sourceRef) == ["Note #1", "Note #2", "Note #3", "Note #4", "Note #5", "Note #6"])
     }
 
-    @Test("Vocabulary Bank flattens all 140 Month 1 words and supports search + spaced repetition")
+    @Test("Vocabulary Bank flattens all 140 Month 1 words plus Special Editions and supports search + spaced repetition")
     func verifyVocabularyBankAndSpacedRepetition() throws {
         let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum()
         let flattened = VocabReviewEngine.flattenVocabulary(from: curriculum.readings)
-        #expect(flattened.count == 140)
+        #expect(flattened.count == curriculum.readings.count * 5)
+        #expect(VocabReviewEngine.flattenVocabulary(from: curriculum.readings.scheduled).count == 140)
 
         let matches = VocabReviewEngine.filterVocabulary(items: flattened, query: "patrimony")
         #expect(matches.count == 1)
