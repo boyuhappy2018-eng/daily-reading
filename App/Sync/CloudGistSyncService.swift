@@ -478,6 +478,7 @@ public final class MagicCloudSyncService {
         defer { isPublishingPairing = false }
 
         let code = MagicPairingCode.generateSixDigitCode()
+        statusMessage = "Refreshing pairing code…"
         let now = Int64(Date().timeIntervalSince1970)
         let bucket = MagicPairingCode.currentBucket(unixSeconds: now)
         guard let channel = MagicPairingCode.deriveChannel(code: code, bucket: bucket) else {
@@ -513,14 +514,27 @@ public final class MagicCloudSyncService {
                 throw MagicCryptoError.invalidKey
             }
 
-            let okCount = await Self.publishToRelays(event: event, relays: NostrEvent.defaultRelays)
-            connectedRelaysCount = max(connectedRelaysCount, okCount)
-            if okCount > 0 {
+            var outcome = await Self.publishToRelays(
+                event: event,
+                signingKey32: channel.privKey,
+                relays: NostrEvent.defaultRelays
+            )
+            if outcome.okCount == 0 {
+                try? await Task.sleep(for: .milliseconds(400))
+                outcome = await Self.publishToRelays(
+                    event: event,
+                    signingKey32: channel.privKey,
+                    relays: NostrEvent.defaultRelays
+                )
+            }
+            connectedRelaysCount = max(connectedRelaysCount, outcome.okCount)
+            if outcome.okCount > 0 {
                 activePairingCode = code
                 pairingCodeExpiresAt = Date(timeIntervalSince1970: Double((bucket + 2) * 300))
-                statusMessage = "Ready! Enter \(MagicPairingCode.format(code)) on your iPhone/iPad or scan the QR code."
+                lastError = nil
+                statusMessage = "Ready! Enter \(MagicPairingCode.format(code)) on your iPhone/iPad (synced to \(outcome.okCount) relays)."
             } else {
-                lastError = "Could not reach sync relays. Check Wi-Fi / internet and try again."
+                lastError = outcome.failureSummary ?? "Could not reach sync relays. Check Wi-Fi / VPN and try again."
                 statusMessage = "Pairing code could not be published."
             }
         } catch {
@@ -552,6 +566,7 @@ public final class MagicCloudSyncService {
             let events = await Self.fetchFromRelays(
                 pubKeyHex: ch.pubKeyHex,
                 dTag: ch.dTag,
+                signingKey32: ch.privKey,
                 relays: NostrEvent.defaultRelays
             )
             for evt in events where evt.verifySignature() {
@@ -600,6 +615,7 @@ public final class MagicCloudSyncService {
         let remoteEvents = await Self.fetchFromRelays(
             pubKeyHex: keys.nostrPubKeyHex,
             dTag: NostrEvent.vaultDTag,
+            signingKey32: keys.nostrPrivKey,
             relays: NostrEvent.defaultRelays
         )
         let sortedEvents = remoteEvents
@@ -653,16 +669,20 @@ public final class MagicCloudSyncService {
             ) else {
                 throw MagicCryptoError.invalidKey
             }
-            let okCount = await Self.publishToRelays(event: event, relays: NostrEvent.defaultRelays)
-            connectedRelaysCount = okCount
-            if okCount > 0 {
+            let outcome = await Self.publishToRelays(
+                event: event,
+                signingKey32: keys.nostrPrivKey,
+                relays: NostrEvent.defaultRelays
+            )
+            connectedRelaysCount = outcome.okCount
+            if outcome.okCount > 0 {
                 lastSyncedAt = Date()
                 let formatter = DateFormatter()
                 formatter.dateFormat = "HH:mm:ss"
                 let aiSuffix = appliedAI ? " · AI synced" : ""
-                statusMessage = "Synced (\(okCount) relays) at \(formatter.string(from: Date()))\(aiSuffix)"
+                statusMessage = "Synced (\(outcome.okCount) relays) at \(formatter.string(from: Date()))\(aiSuffix)"
             } else {
-                lastError = "Offline or relays unreachable — changes stay safe locally and will sync automatically."
+                lastError = outcome.failureSummary ?? "Offline or relays unreachable — changes stay safe locally and will sync automatically."
                 statusMessage = "Waiting for connection…"
             }
         } catch {
@@ -683,46 +703,137 @@ public final class MagicCloudSyncService {
         statusMessage = "Instant Cloud Sync turned off. Local data is untouched."
     }
 
-    // MARK: - Parallel Nostr WebSocket Relay Helpers
+    // MARK: - Parallel Nostr WebSocket Relay Helpers (Ephemeral URLSession, NIP-42 AUTH & Fast Quorum)
 
-    private nonisolated static func publishToRelays(event: NostrEvent, relays: [String]) async -> Int {
-        guard let eventObjData = try? JSONEncoder().encode(event),
-              let eventJSON = String(data: eventObjData, encoding: .utf8) else {
-            return 0
+    private struct RelayPublishResult: Sendable {
+        let relay: String
+        let ok: Bool
+        let reason: String?
+    }
+
+    private struct RelayBatchOutcome: Sendable {
+        let okCount: Int
+        let failureSummary: String?
+    }
+
+    private enum RelayGroupItem: Sendable {
+        case result(RelayPublishResult)
+        case graceTimeout
+    }
+
+    private enum FetchGroupItem: Sendable {
+        case batch([NostrEvent])
+        case graceTimeout
+    }
+
+    private nonisolated static func makeEphemeralSession(timeoutSeconds: TimeInterval) -> URLSession {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.waitsForConnectivity = false
+        cfg.timeoutIntervalForRequest = timeoutSeconds
+        cfg.timeoutIntervalForResource = timeoutSeconds + 2
+        return URLSession(configuration: cfg)
+    }
+
+    private nonisolated static func publishToRelays(
+        event: NostrEvent,
+        signingKey32: Data?,
+        relays: [String]
+    ) async -> RelayBatchOutcome {
+        guard let eventJSON = event.encodeWireJSON() else {
+            return RelayBatchOutcome(okCount: 0, failureSummary: "Could not encode sync packet.")
         }
         let messageText = "[\"EVENT\",\(eventJSON)]"
         let targetId = event.id
 
-        return await withTaskGroup(of: Bool.self) { group in
+        return await withTaskGroup(of: RelayGroupItem.self) { group in
             for relay in relays {
                 group.addTask {
-                    await publishSingleRelay(relay: relay, messageText: messageText, eventId: targetId)
+                    let res = await publishSingleRelay(
+                        relay: relay,
+                        messageText: messageText,
+                        eventId: targetId,
+                        signingKey32: signingKey32
+                    )
+                    return .result(res)
                 }
             }
             var okCount = 0
-            for await ok in group {
-                if ok { okCount += 1 }
+            var completedRelays = 0
+            var graceStarted = false
+            var reasons: [String] = []
+
+            for await item in group {
+                switch item {
+                case .result(let res):
+                    completedRelays += 1
+                    if res.ok {
+                        okCount += 1
+                        if okCount >= 3 {
+                            group.cancelAll()
+                            return RelayBatchOutcome(okCount: okCount, failureSummary: nil)
+                        }
+                        if okCount == 1 && !graceStarted {
+                            graceStarted = true
+                            group.addTask {
+                                try? await Task.sleep(for: .milliseconds(900))
+                                return .graceTimeout
+                            }
+                        }
+                    } else if let r = res.reason?.trimmingCharacters(in: .whitespacesAndNewlines),
+                              !r.isEmpty,
+                              !reasons.contains(r),
+                              reasons.count < 2 {
+                        reasons.append(r)
+                    }
+                    if completedRelays >= relays.count {
+                        group.cancelAll()
+                        return RelayBatchOutcome(
+                            okCount: okCount,
+                            failureSummary: okCount == 0 ? (reasons.isEmpty ? nil : reasons.joined(separator: " | ")) : nil
+                        )
+                    }
+                case .graceTimeout:
+                    if okCount > 0 {
+                        group.cancelAll()
+                        return RelayBatchOutcome(okCount: okCount, failureSummary: nil)
+                    }
+                }
             }
-            return okCount
+            return RelayBatchOutcome(
+                okCount: okCount,
+                failureSummary: okCount == 0 ? (reasons.isEmpty ? nil : reasons.joined(separator: " | ")) : nil
+            )
         }
     }
 
-    private nonisolated static func publishSingleRelay(relay: String, messageText: String, eventId: String) async -> Bool {
-        guard let url = URL(string: relay) else { return false }
-        let ws = URLSession.shared.webSocketTask(with: url)
+    private nonisolated static func publishSingleRelay(
+        relay: String,
+        messageText: String,
+        eventId: String,
+        signingKey32: Data?,
+        timeoutMs: Int = 10_000
+    ) async -> RelayPublishResult {
+        guard let url = URL(string: relay) else {
+            return RelayPublishResult(relay: relay, ok: false, reason: "Invalid relay URL")
+        }
+        let session = makeEphemeralSession(timeoutSeconds: TimeInterval(timeoutMs) / 1000.0)
+        let ws = session.webSocketTask(with: url)
         let timeoutTask = Task {
-            try? await Task.sleep(for: .milliseconds(4500))
+            try? await Task.sleep(for: .milliseconds(timeoutMs))
             ws.cancel(with: .goingAway, reason: nil)
         }
         defer {
             timeoutTask.cancel()
             ws.cancel(with: .normalClosure, reason: nil)
+            session.invalidateAndCancel()
         }
 
         ws.resume()
+        var sentAuth = false
+        var retriedAfterAuth = false
         do {
             try await ws.send(.string(messageText))
-            for _ in 0..<8 {
+            for _ in 0..<16 {
                 let msg = try await ws.receive()
                 let text: String
                 switch msg {
@@ -730,36 +841,99 @@ public final class MagicCloudSyncService {
                 case .data(let d): text = String(decoding: d, as: UTF8.self)
                 @unknown default: continue
                 }
-                if let data = text.data(using: .utf8),
-                   let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
-                   arr.count >= 3,
-                   (arr[0] as? String) == "OK",
-                   (arr[1] as? String) == eventId {
-                    return (arr[2] as? Bool) == true
+                guard let data = text.data(using: .utf8),
+                      let arr = try? JSONSerialization.jsonObject(with: data) as? [Any],
+                      let kind = arr.first as? String else {
+                    continue
+                }
+                if kind == "AUTH", arr.count >= 2,
+                   let challenge = arr[1] as? String,
+                   let sk = signingKey32,
+                   !sentAuth,
+                   let authEvent = NostrEvent.makeAuthEvent(privateKey32: sk, relay: relay, challenge: challenge),
+                   let authJSON = authEvent.encodeWireJSON() {
+                    sentAuth = true
+                    try? await ws.send(.string("[\"AUTH\",\(authJSON)]"))
+                } else if kind == "OK", arr.count >= 3,
+                          (arr[1] as? String) == eventId {
+                    if (arr[2] as? Bool) == true {
+                        return RelayPublishResult(relay: relay, ok: true, reason: nil)
+                    }
+                    let reason = (arr.count >= 4 ? (arr[3] as? String) : nil) ?? "rejected"
+                    if reason.lowercased().contains("auth-required"), !retriedAfterAuth {
+                        retriedAfterAuth = true
+                        try? await Task.sleep(for: .milliseconds(250))
+                        try? await ws.send(.string(messageText))
+                        continue
+                    }
+                    return RelayPublishResult(relay: relay, ok: false, reason: reason)
+                } else if kind == "NOTICE" {
+                    continue
                 }
             }
         } catch {
-            return false
+            return RelayPublishResult(relay: relay, ok: false, reason: error.localizedDescription)
         }
-        return false
+        return RelayPublishResult(relay: relay, ok: false, reason: "No confirmation received")
     }
 
-    private nonisolated static func fetchFromRelays(pubKeyHex: String, dTag: String, relays: [String]) async -> [NostrEvent] {
-        await withTaskGroup(of: [NostrEvent].self) { group in
+    private nonisolated static func fetchFromRelays(
+        pubKeyHex: String,
+        dTag: String,
+        signingKey32: Data?,
+        relays: [String]
+    ) async -> [NostrEvent] {
+        await withTaskGroup(of: FetchGroupItem.self) { group in
             for relay in relays {
                 group.addTask {
-                    await fetchSingleRelay(relay: relay, pubKeyHex: pubKeyHex, dTag: dTag)
+                    let batch = await fetchSingleRelay(
+                        relay: relay,
+                        pubKeyHex: pubKeyHex,
+                        dTag: dTag,
+                        signingKey32: signingKey32
+                    )
+                    return .batch(batch)
                 }
             }
             var all: [NostrEvent] = []
-            for await batch in group {
-                all.append(contentsOf: batch)
+            var completedRelays = 0
+            var graceStarted = false
+            for await item in group {
+                switch item {
+                case .batch(let batch):
+                    completedRelays += 1
+                    if !batch.isEmpty {
+                        all.append(contentsOf: batch)
+                        if !graceStarted {
+                            graceStarted = true
+                            group.addTask {
+                                try? await Task.sleep(for: .milliseconds(900))
+                                return .graceTimeout
+                            }
+                        }
+                    }
+                    if completedRelays >= relays.count {
+                        group.cancelAll()
+                        return all
+                    }
+                case .graceTimeout:
+                    if !all.isEmpty {
+                        group.cancelAll()
+                        return all
+                    }
+                }
             }
             return all
         }
     }
 
-    private nonisolated static func fetchSingleRelay(relay: String, pubKeyHex: String, dTag: String) async -> [NostrEvent] {
+    private nonisolated static func fetchSingleRelay(
+        relay: String,
+        pubKeyHex: String,
+        dTag: String,
+        signingKey32: Data?,
+        timeoutMs: Int = 10_000
+    ) async -> [NostrEvent] {
         guard let url = URL(string: relay) else { return [] }
         let subId = "dr-\(UUID().uuidString.prefix(8))"
         let reqObj: [Any] = [
@@ -777,18 +951,22 @@ public final class MagicCloudSyncService {
             return []
         }
 
-        let ws = URLSession.shared.webSocketTask(with: url)
+        let session = makeEphemeralSession(timeoutSeconds: TimeInterval(timeoutMs) / 1000.0)
+        let ws = session.webSocketTask(with: url)
         let timeoutTask = Task {
-            try? await Task.sleep(for: .milliseconds(4500))
+            try? await Task.sleep(for: .milliseconds(timeoutMs))
             ws.cancel(with: .goingAway, reason: nil)
         }
         defer {
             timeoutTask.cancel()
             ws.cancel(with: .normalClosure, reason: nil)
+            session.invalidateAndCancel()
         }
 
         ws.resume()
         var found: [NostrEvent] = []
+        var sentAuth = false
+        var retriedAfterAuth = false
         do {
             try await ws.send(.string(reqText))
             let decoder = JSONDecoder()
@@ -805,12 +983,29 @@ public final class MagicCloudSyncService {
                       let kind = arr.first as? String else {
                     continue
                 }
-                if kind == "EVENT", arr.count >= 3,
+                if kind == "AUTH", arr.count >= 2,
+                   let challenge = arr[1] as? String,
+                   let sk = signingKey32,
+                   !sentAuth,
+                   let authEvent = NostrEvent.makeAuthEvent(privateKey32: sk, relay: relay, challenge: challenge),
+                   let authJSON = authEvent.encodeWireJSON() {
+                    sentAuth = true
+                    try? await ws.send(.string("[\"AUTH\",\(authJSON)]"))
+                } else if kind == "EVENT", arr.count >= 3,
                    let eventDict = arr[2] as? [String: Any],
                    let eventData = try? JSONSerialization.data(withJSONObject: eventDict),
                    let event = try? decoder.decode(NostrEvent.self, from: eventData) {
                     found.append(event)
-                } else if kind == "EOSE" || kind == "CLOSED" {
+                } else if kind == "CLOSED" {
+                    let msgReason = (arr.count >= 3 ? (arr[2] as? String) : nil) ?? ""
+                    if msgReason.lowercased().contains("auth-required"), !retriedAfterAuth {
+                        retriedAfterAuth = true
+                        try? await Task.sleep(for: .milliseconds(250))
+                        try? await ws.send(.string(reqText))
+                        continue
+                    }
+                    break
+                } else if kind == "EOSE" {
                     try? await ws.send(.string("[\"CLOSE\",\"\(subId)\"]"))
                     break
                 }

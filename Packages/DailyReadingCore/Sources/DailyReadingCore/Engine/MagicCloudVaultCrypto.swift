@@ -818,11 +818,14 @@ public struct NostrEvent: Codable, Hashable, Sendable {
     public let sig: String
 
     public static let defaultRelays: [String] = [
-        "wss://relay.damus.io",
-        "wss://nos.lol",
+        "wss://offchain.pub",
         "wss://relay.primal.net",
+        "wss://nos.lol",
         "wss://nostr.mom",
-        "wss://offchain.pub"
+        "wss://relay.snort.social",
+        "wss://nostr.bitcoiner.social",
+        "wss://relay.nostr.wirednet.jp",
+        "wss://nostr-01.yakihonne.com"
     ]
     public static let vaultDTag = "daily-reading-vault-v1"
     public static let maxRelayContentBytes = 44_000
@@ -890,6 +893,28 @@ public struct NostrEvent: Codable, Hashable, Sendable {
             tags: tags,
             content: content,
             sig: MagicRandom.hexEncode(sigData)
+        )
+    }
+
+    public func encodeWireJSON() -> String? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        guard let data = try? encoder.encode(self) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    public static func makeAuthEvent(
+        privateKey32: Data,
+        relay: String,
+        challenge: String,
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970)
+    ) -> NostrEvent? {
+        signAndBuild(
+            privateKey32: privateKey32,
+            kind: 22242,
+            tags: [["relay", relay], ["challenge", challenge]],
+            content: "",
+            createdAt: createdAt
         )
     }
 

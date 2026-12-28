@@ -60,6 +60,9 @@ def main() -> None:
 
             print("2. Verifying Swift -> JS key derivation, BIP-340 verify, AES-256-GCM decrypt & delta unpack...")
             js_res = page.evaluate("""async (fx) => {
+              if (JSON.stringify(MagicVaultJS.DEFAULT_RELAYS) !== JSON.stringify(fx.defaultRelays)) {
+                throw new Error('DEFAULT_RELAYS mismatch between Swift and JS');
+              }
               const keys = await MagicVaultJS.deriveMagicVaultKeys(fx.vaultSecret);
               if (keys.nostrPubKeyHex !== fx.pubKeyHex) throw new Error('pubKeyHex mismatch');
               if (keys.persistentLanToken !== fx.persistentLanToken) throw new Error('lanToken mismatch');

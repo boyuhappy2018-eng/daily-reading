@@ -1359,11 +1359,14 @@
     // --- V40 Zero-Account Magic Cloud Sync (E2E AES-256-GCM over Nostr NIP-78) ---
     const MagicVaultJS = (() => {
       const DEFAULT_RELAYS = [
-        'wss://relay.damus.io',
-        'wss://nos.lol',
+        'wss://offchain.pub',
         'wss://relay.primal.net',
+        'wss://nos.lol',
         'wss://nostr.mom',
-        'wss://offchain.pub'
+        'wss://relay.snort.social',
+        'wss://nostr.bitcoiner.social',
+        'wss://relay.nostr.wirednet.jp',
+        'wss://nostr-01.yakihonne.com'
       ];
       const VAULT_DTAG = 'daily-reading-vault-v1';
       const MAX_CONTENT_BYTES = 44000;
@@ -1819,9 +1822,9 @@
         const jsonBytes = await unframePayload(framed);
         return JSON.parse(dec.decode(jsonBytes));
       }
-      function publishSingleRelay(relay, event, timeoutMs = 4500) {
+      function publishSingleRelay(relay, event, privKey = null, timeoutMs = 10000) {
         return new Promise((resolve) => {
-          let done = false, ws = null;
+          let done = false, ws = null, sentAuth = false, retriedAfterAuth = false;
           const finish = (ok) => {
             if (done) return;
             done = true;
@@ -1833,10 +1836,27 @@
           try {
             ws = new WebSocket(relay);
             ws.onopen = () => ws.send(JSON.stringify(['EVENT', event]));
-            ws.onmessage = (ev) => {
+            ws.onmessage = async (ev) => {
               try {
                 const msg = JSON.parse(String(ev.data || ''));
-                if (msg[0] === 'OK' && msg[1] === event.id) finish(Boolean(msg[2]));
+                if (msg[0] === 'AUTH' && msg[1] && privKey && !sentAuth) {
+                  sentAuth = true;
+                  const authEvt = await signAndBuildEvent(privKey, 22242, [['relay', relay], ['challenge', String(msg[1])]], '');
+                  if (!done) ws.send(JSON.stringify(['AUTH', authEvt]));
+                } else if (msg[0] === 'OK' && msg[1] === event.id) {
+                  if (Boolean(msg[2])) {
+                    finish(true);
+                  } else if (String(msg[3] || '').toLowerCase().includes('auth-required') && !retriedAfterAuth) {
+                    retriedAfterAuth = true;
+                    setTimeout(() => {
+                      if (!done && ws && ws.readyState === 1) {
+                        try { ws.send(JSON.stringify(['EVENT', event])); } catch (_) {}
+                      }
+                    }, 250);
+                  } else {
+                    finish(false);
+                  }
+                }
               } catch (_) {}
             };
             ws.onerror = () => finish(false);
@@ -1846,11 +1866,12 @@
           }
         });
       }
-      function fetchSingleRelay(relay, pubKeyHex, dTag, timeoutMs = 4500) {
+      function fetchSingleRelay(relay, pubKeyHex, dTag, privKey = null, timeoutMs = 10000) {
         return new Promise((resolve) => {
-          let done = false, ws = null;
+          let done = false, ws = null, sentAuth = false, retriedAfterAuth = false;
           const found = [];
           const subId = 'dr-' + Math.random().toString(36).slice(2, 10);
+          const reqPayload = JSON.stringify(['REQ', subId, { kinds: [30078], authors: [pubKeyHex], '#d': [dTag], limit: 3 }]);
           const finish = () => {
             if (done) return;
             done = true;
@@ -1861,12 +1882,28 @@
           const timer = setTimeout(finish, timeoutMs);
           try {
             ws = new WebSocket(relay);
-            ws.onopen = () => ws.send(JSON.stringify(['REQ', subId, { kinds: [30078], authors: [pubKeyHex], '#d': [dTag], limit: 3 }]));
-            ws.onmessage = (ev) => {
+            ws.onopen = () => ws.send(reqPayload);
+            ws.onmessage = async (ev) => {
               try {
                 const msg = JSON.parse(String(ev.data || ''));
-                if (msg[0] === 'EVENT' && msg[2]) found.push(msg[2]);
-                else if (msg[0] === 'EOSE' || msg[0] === 'CLOSED') {
+                if (msg[0] === 'AUTH' && msg[1] && privKey && !sentAuth) {
+                  sentAuth = true;
+                  const authEvt = await signAndBuildEvent(privKey, 22242, [['relay', relay], ['challenge', String(msg[1])]], '');
+                  if (!done) ws.send(JSON.stringify(['AUTH', authEvt]));
+                } else if (msg[0] === 'EVENT' && msg[2]) {
+                  found.push(msg[2]);
+                } else if (msg[0] === 'CLOSED') {
+                  if (String(msg[2] || '').toLowerCase().includes('auth-required') && !retriedAfterAuth) {
+                    retriedAfterAuth = true;
+                    setTimeout(() => {
+                      if (!done && ws && ws.readyState === 1) {
+                        try { ws.send(reqPayload); } catch (_) {}
+                      }
+                    }, 250);
+                  } else {
+                    finish();
+                  }
+                } else if (msg[0] === 'EOSE') {
                   try { ws.send(JSON.stringify(['CLOSE', subId])); } catch (_) {}
                   finish();
                 }
@@ -1879,13 +1916,53 @@
           }
         });
       }
-      async function publishToRelays(event, relays = DEFAULT_RELAYS) {
-        const results = await Promise.all(relays.map(r => publishSingleRelay(r, event)));
-        return results.filter(Boolean).length;
+      function publishToRelays(event, privKey = null, relays = DEFAULT_RELAYS) {
+        return new Promise((resolve) => {
+          let okCount = 0, completed = 0, settled = false, graceTimer = null;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (graceTimer) clearTimeout(graceTimer);
+            resolve(okCount);
+          };
+          if (!relays.length) { finish(); return; }
+          for (const relay of relays) {
+            publishSingleRelay(relay, event, privKey).then((ok) => {
+              completed++;
+              if (ok) {
+                okCount++;
+                if (okCount >= 3) { finish(); return; }
+                if (okCount === 1 && !graceTimer) {
+                  graceTimer = setTimeout(finish, 900);
+                }
+              }
+              if (completed >= relays.length) finish();
+            });
+          }
+        });
       }
-      async function fetchFromRelays(pubKeyHex, dTag, relays = DEFAULT_RELAYS) {
-        const batches = await Promise.all(relays.map(r => fetchSingleRelay(r, pubKeyHex, dTag)));
-        return batches.flat();
+      function fetchFromRelays(pubKeyHex, dTag, privKey = null, relays = DEFAULT_RELAYS) {
+        return new Promise((resolve) => {
+          const all = [];
+          let completed = 0, settled = false, graceTimer = null;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            if (graceTimer) clearTimeout(graceTimer);
+            resolve(all);
+          };
+          if (!relays.length) { finish(); return; }
+          for (const relay of relays) {
+            fetchSingleRelay(relay, pubKeyHex, dTag, privKey).then((batch) => {
+              completed++;
+              if (batch && batch.length > 0) {
+                all.push(...batch);
+                if (!graceTimer) graceTimer = setTimeout(finish, 900);
+              }
+              if (completed >= relays.length) finish();
+            });
+          }
+        });
       }
       function detectAIKey(rawInput) {
         const trimmed = String(rawInput || '').trim();
@@ -2066,14 +2143,18 @@
         };
         const encrypted = await MagicVaultJS.aesGcmSealBase64(new TextEncoder().encode(JSON.stringify(bundle)), ch.aesKey);
         const evt = await MagicVaultJS.signAndBuildEvent(ch.privKey, 30078, [['d', ch.dTag], ['expiration', String(now + 600)]], encrypted, now);
-        const okCount = await MagicVaultJS.publishToRelays(evt);
+        let okCount = await MagicVaultJS.publishToRelays(evt, ch.privKey);
+        if (okCount === 0) {
+          await new Promise(r => setTimeout(r, 400));
+          okCount = await MagicVaultJS.publishToRelays(evt, ch.privKey);
+        }
         if (okCount > 0) {
           state.magicActiveCode = code;
           state.magicRelayCount = Math.max(state.magicRelayCount, okCount);
-          state.magicStatusMsg = `Ready! Enter ${MagicVaultJS.formatCode(code)} on your other device.`;
+          state.magicStatusMsg = `Ready! Enter ${MagicVaultJS.formatCode(code)} on your other device (${okCount} relays).`;
           showToast(`Pairing code ready: ${MagicVaultJS.formatCode(code)}`);
         } else {
-          state.magicError = 'Could not reach sync relays. Check internet and try again.';
+          state.magicError = 'Could not reach sync relays. Check Wi-Fi / VPN and try again.';
         }
       } catch (err) {
         state.magicError = err.message || 'Could not publish pairing code.';
@@ -2101,7 +2182,7 @@
         let found = null;
         for (const b of buckets) {
           const ch = await MagicVaultJS.derivePairingChannel(clean, b);
-          const events = await MagicVaultJS.fetchFromRelays(ch.pubKeyHex, ch.dTag);
+          const events = await MagicVaultJS.fetchFromRelays(ch.pubKeyHex, ch.dTag, ch.privKey);
           for (const evt of events) {
             if (!(await MagicVaultJS.verifyEvent(evt))) continue;
             try {
@@ -2149,7 +2230,7 @@
       state.syncBusy = true;
       updateSyncBadge('busy', 'Syncing…');
       try {
-        const events = await MagicVaultJS.fetchFromRelays(keys.nostrPubKeyHex, MagicVaultJS.VAULT_DTAG);
+        const events = await MagicVaultJS.fetchFromRelays(keys.nostrPubKeyHex, MagicVaultJS.VAULT_DTAG, keys.nostrPrivKey);
         const valid = [];
         for (const evt of events) {
           if (await MagicVaultJS.verifyEvent(evt)) valid.push(evt);
@@ -2176,7 +2257,7 @@
         const outgoingDelta = MagicVaultJS.packCompactDelta(state.envelope, outgoingAI);
         const sealed = await MagicVaultJS.sealDelta(outgoingDelta, keys);
         const event = await MagicVaultJS.signAndBuildEvent(keys.nostrPrivKey, 30078, [['d', MagicVaultJS.VAULT_DTAG]], sealed);
-        const okCount = await MagicVaultJS.publishToRelays(event);
+        const okCount = await MagicVaultJS.publishToRelays(event, keys.nostrPrivKey);
         state.magicRelayCount = okCount;
         if (okCount > 0) {
           const t = new Date().toTimeString().slice(0, 5);

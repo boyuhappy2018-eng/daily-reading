@@ -120,6 +120,28 @@ struct MagicCloudSyncTests {
             sig: event.sig
         )
         #expect(!tampered.verifySignature())
+
+        // Verify unescaped wire JSON and NIP-42 AUTH event builder
+        let wireJSON = try #require(event.encodeWireJSON())
+        #expect(wireJSON.contains("abc/def+ghi=jkl=="))
+        #expect(!wireJSON.contains("\\/"))
+
+        let authEvent = try #require(NostrEvent.makeAuthEvent(
+            privateKey32: keys.nostrPrivKey,
+            relay: "wss://offchain.pub",
+            challenge: "test-challenge-123",
+            createdAt: 1_766_800_000
+        ))
+        #expect(authEvent.kind == 22242)
+        #expect(authEvent.content.isEmpty)
+        #expect(authEvent.tags == [["relay", "wss://offchain.pub"], ["challenge", "test-challenge-123"]])
+        #expect(authEvent.verifySignature())
+
+        // Verify 8 curated global+Asia relays without flaky relay.damus.io
+        #expect(NostrEvent.defaultRelays.count == 8)
+        #expect(NostrEvent.defaultRelays.contains("wss://relay.nostr.wirednet.jp"))
+        #expect(NostrEvent.defaultRelays.contains("wss://nostr-01.yakihonne.com"))
+        #expect(!NostrEvent.defaultRelays.contains("wss://relay.damus.io"))
     }
 
     @Test("DailyReadingCompactDelta round-trips progress, vocab, custom reading, chat, preferences, and SyncedAIConfig")
@@ -286,6 +308,7 @@ struct MagicCloudSyncTests {
                 "pairBucket": pairBucket,
                 "pairDTag": ch.dTag,
                 "pairPubKeyHex": ch.pubKeyHex,
+                "defaultRelays": NostrEvent.defaultRelays,
                 "vaultEventJSON": String(decoding: try JSONEncoder().encode(vaultEvent), as: UTF8.self),
                 "pairEventJSON": String(decoding: try JSONEncoder().encode(pairEvent), as: UTF8.self)
             ]
