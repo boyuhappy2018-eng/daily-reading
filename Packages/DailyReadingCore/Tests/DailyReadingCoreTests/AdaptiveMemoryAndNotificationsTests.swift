@@ -189,4 +189,87 @@ struct AdaptiveMemoryAndNotificationsTests {
         )
         #expect(noticeAfterDay6.contains("tomorrow 06:30"))
     }
+
+    @Test("scheduleOffsetDays defaults to 0, re-anchors Day 7 without mutating dateBJT, and syncs via anchor edit clock")
+    func verifyScheduleOffsetAnchorAndSync() throws {
+        let legacyJSON = #"{"theme":"Paper","notificationsEnabled":true}"#
+        let decodedLegacy = try JSONDecoder().decode(ReaderPreferences.self, from: Data(legacyJSON.utf8))
+        #expect(decodedLegacy.scheduleOffsetDays == 0)
+
+        let prefs = ReaderPreferences(scheduleOffsetDays: 22)
+        let roundTrip = try JSONDecoder().decode(ReaderPreferences.self, from: JSONEncoder().encode(prefs))
+        #expect(roundTrip.scheduleOffsetDays == 22)
+
+        let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
+        let day7 = try #require(curriculum.readings.first { $0.dayNumber == 7 })
+        let realToday = "2026-12-29"
+        let offset = try #require(BJTScheduler.daysBetween(startBJT: day7.dateBJT, endBJT: realToday))
+        let shiftedDate = BJTScheduler.scheduleDateBJT(from: realToday, offsetDays: offset)
+        #expect(shiftedDate == day7.dateBJT)
+        #expect(BJTScheduler.displayDateBJT(for: day7.dateBJT, offsetDays: offset) == realToday)
+
+        let manualPreDay7 = [3, 4, 5, 6]
+        let visible = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: shiftedDate,
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: true,
+            manuallyUnlockedDays: manualPreDay7
+        )
+        #expect(visible.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(!visible.contains { $0.dayNumber == 8 })
+        let active = ReadingCadenceGate.activeReadingForSchedule(
+            readings: curriculum.readings,
+            effectiveDateBJT: shiftedDate,
+            manuallyUnlockedDays: manualPreDay7
+        )
+        #expect(active?.dayNumber == 7)
+
+        let nowDec29 = try #require(BJTScheduler.parseDateBJT(realToday, hour: 10, minute: 0))
+        let anchoredPrefs = ReaderPreferences(
+            enableAfternoonSparkAlert: true,
+            manuallyUnlockedDays: manualPreDay7,
+            scheduleOffsetDays: offset
+        )
+        let schedule = BJTScheduler.buildDailySchedule(
+            now: nowDec29,
+            readings: curriculum.readings,
+            craftNotes: curriculum.craftNotes,
+            preferences: anchoredPrefs
+        )
+        #expect(schedule[0].title.contains("Day 7"))
+        let smart = BJTScheduler.buildSmartContextualNotifications(
+            now: nowDec29,
+            readings: curriculum.readings,
+            craftNotes: curriculum.craftNotes,
+            weeklyQuizzes: curriculum.weeklyCraftQuizzes,
+            monthlyExams: curriculum.monthlyExams,
+            preferences: anchoredPrefs
+        )
+        #expect(smart.contains { $0.slot == .afternoonReadingSpark && $0.body.contains("Day 7") })
+
+        // Sync merge with explicit "anchor" clock replaces stale unlocked Day 8 rather than unioning it back in
+        var localEnv = DailyReadingSyncEnvelope(
+            updatedAtISO: "2026-12-29T08:00:00Z",
+            deviceLabel: "Mac",
+            readings: curriculum.readings,
+            craftNotes: curriculum.craftNotes,
+            weeklyQuizzes: curriculum.weeklyCraftQuizzes,
+            monthlyExams: curriculum.monthlyExams,
+            scholarMemory: ScholarMemoryProfile(),
+            seminarHistoryByDay: [:],
+            preferences: anchoredPrefs
+        )
+        localEnv.edits["anchor"] = 500
+        var remoteEnv = localEnv
+        remoteEnv.deviceLabel = "iPhone"
+        remoteEnv.updatedAtISO = "2026-12-29T08:05:00Z"
+        remoteEnv.preferences = ReaderPreferences(manuallyUnlockedDays: [3, 4, 5, 6, 7, 8], scheduleOffsetDays: 0)
+        remoteEnv.edits["anchor"] = 100
+
+        let merged = DailyReadingSyncMerger.merge(local: localEnv, remote: remoteEnv, deviceLabel: "Mac")
+        #expect(merged.preferences.scheduleOffsetDays == offset)
+        #expect(merged.preferences.manuallyUnlockedDays == manualPreDay7)
+        #expect(!merged.preferences.manuallyUnlockedDays.contains(8))
+    }
 }

@@ -15,13 +15,47 @@ public struct HorizonStatusSnapshot: Hashable, Sendable {
     public let highestLoadedDay: Int
     public let highestLoadedUnit: Int
     public let remainingUnreadDays: Int
+    public let readingsPerYear: Int
+    public let unitsPerYear: Int
+    public let currentYearNumber: Int
+    public let completedInCurrentYear: Int
     public let threeYearTargetDays: Int
     public let nextUnitBlueprint: HorizonUnitBlueprint
     public let upcomingBlueprints: [HorizonUnitBlueprint]
+
+    public init(
+        loadedDaysCount: Int,
+        completedDaysCount: Int,
+        highestLoadedDay: Int,
+        highestLoadedUnit: Int,
+        remainingUnreadDays: Int,
+        readingsPerYear: Int = CurriculumHorizonPlanner.readingsPerYear,
+        unitsPerYear: Int = CurriculumHorizonPlanner.unitsPerYear,
+        currentYearNumber: Int? = nil,
+        completedInCurrentYear: Int? = nil,
+        threeYearTargetDays: Int = CurriculumHorizonPlanner.threeYearTargetDays,
+        nextUnitBlueprint: HorizonUnitBlueprint,
+        upcomingBlueprints: [HorizonUnitBlueprint]
+    ) {
+        self.loadedDaysCount = loadedDaysCount
+        self.completedDaysCount = completedDaysCount
+        self.highestLoadedDay = highestLoadedDay
+        self.highestLoadedUnit = highestLoadedUnit
+        self.remainingUnreadDays = remainingUnreadDays
+        self.readingsPerYear = readingsPerYear
+        self.unitsPerYear = unitsPerYear
+        self.currentYearNumber = currentYearNumber ?? ((completedDaysCount / max(1, readingsPerYear)) + 1)
+        self.completedInCurrentYear = completedInCurrentYear ?? (completedDaysCount % max(1, readingsPerYear))
+        self.threeYearTargetDays = threeYearTargetDays
+        self.nextUnitBlueprint = nextUnitBlueprint
+        self.upcomingBlueprints = upcomingBlueprints
+    }
 }
 
 public enum CurriculumHorizonPlanner {
-    public static let threeYearTargetDays = 1095 // 3-year IB Literature & Philosophy runway (Grades 10-12)
+    public static let readingsPerYear = 224 // 32 Units x 7 days (~4.3/week, ~141 built-in buffer days/year)
+    public static let unitsPerYear = 32
+    public static let threeYearTargetDays = 672 // 96 Units = 24 Monthly Cycles = 8 Quarterly Retrospectives
 
     /// Canonical spiral blueprint extending from Section 4.2 & 4.3 across Units 1–12 (First 84-Day Term & beyond).
     public static let canonicalBlueprints: [HorizonUnitBlueprint] = [
@@ -117,11 +151,23 @@ public enum CurriculumHorizonPlanner {
         }
         let startDay = (unitNumber - 1) * 7 + 1
         let endDay = startDay + 6
+        let yearNumber = ((unitNumber - 1) / unitsPerYear) + 1
+        let tier: String
+        switch yearNumber {
+        case 1:
+            tier = "Year 1 · Seminar Foundation (Days 1–224)"
+        case 2:
+            tier = "Year 2 · Comparative Hermeneutics (Days 225–448)"
+        case 3:
+            tier = "Year 3 · Oxford/Ivy Seminar Depth (Days 449–672)"
+        default:
+            tier = "Year \(yearNumber) · Beyond-Canon Spiral"
+        }
         return HorizonUnitBlueprint(
             unitNumber: unitNumber,
             title: "Unit \(unitNumber): Comparative Literature & Philosophy Spiral",
             dayRange: startDay...endDay,
-            gradeLevelTier: unitNumber >= 13 ? "Grade 11–12 · Oxford/Ivy Seminar Depth" : "Grade 10 · Seminar Foundation",
+            gradeLevelTier: tier,
             suggestedAuthors: ["Plato", "Dante Alighieri", "Spinoza", "Jane Austen", "Kafka", "Toni Morrison", "Anne Carson"]
         )
     }
@@ -142,6 +188,10 @@ public enum CurriculumHorizonPlanner {
             highestLoadedDay: highestDay,
             highestLoadedUnit: highestUnit,
             remainingUnreadDays: remaining,
+            readingsPerYear: readingsPerYear,
+            unitsPerYear: unitsPerYear,
+            currentYearNumber: (completed / readingsPerYear) + 1,
+            completedInCurrentYear: completed % readingsPerYear,
             threeYearTargetDays: threeYearTargetDays,
             nextUnitBlueprint: nextBlueprint,
             upcomingBlueprints: upcoming

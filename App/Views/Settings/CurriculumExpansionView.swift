@@ -58,7 +58,7 @@ public struct CurriculumExpansionView: View {
                         .font(LiteraryTypography.sectionHeadingFont(size: 18))
                         .foregroundStyle(palette.primaryInk)
 
-                    Text("\(horizon.loadedDaysCount) days unlocked out of \(horizon.threeYearTargetDays)-day Grade 10–12 runway. Next: \(horizon.nextUnitBlueprint.title) (Days \(horizon.nextUnitBlueprint.dayRange.lowerBound)–\(horizon.nextUnitBlueprint.dayRange.upperBound)).")
+                    Text("\(horizon.loadedDaysCount) days loaded · Year \(horizon.currentYearNumber) (\(horizon.completedInCurrentYear)/\(horizon.readingsPerYear) this year) · \(horizon.threeYearTargetDays)-day 3-year canon (224/yr · 32 Units/yr; finish early to roll straight into Year \(horizon.currentYearNumber + 1)). Next: \(horizon.nextUnitBlueprint.title) (Days \(horizon.nextUnitBlueprint.dayRange.lowerBound)–\(horizon.nextUnitBlueprint.dayRange.upperBound)).")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }

@@ -99,6 +99,26 @@ public enum BJTScheduler {
         return cal.dateComponents([.day], from: start, to: end).day
     }
 
+    /// Shifts real calendar date backward by `offsetDays` so canonical curriculum `dateBJT` values stay immutable.
+    public static func scheduleDateBJT(
+        from realDateBJT: String,
+        offsetDays: Int,
+        timezoneIdentifier: String = defaultTimezoneIdentifier
+    ) -> String {
+        guard offsetDays != 0 else { return realDateBJT }
+        return addingDays(-offsetDays, toDateBJT: realDateBJT, timezoneIdentifier: timezoneIdentifier) ?? realDateBJT
+    }
+
+    /// Maps a canonical reading `dateBJT` onto the user's re-anchored real calendar display date.
+    public static func displayDateBJT(
+        for canonicalDateBJT: String,
+        offsetDays: Int,
+        timezoneIdentifier: String = defaultTimezoneIdentifier
+    ) -> String {
+        guard offsetDays != 0 else { return canonicalDateBJT }
+        return addingDays(offsetDays, toDateBJT: canonicalDateBJT, timezoneIdentifier: timezoneIdentifier) ?? canonicalDateBJT
+    }
+
     public static func iso8601String(
         from date: Date,
         timezoneIdentifier: String = defaultTimezoneIdentifier
@@ -141,10 +161,16 @@ public enum BJTScheduler {
         suppressCelebratoryNightlyIfCompleted: Bool = false
     ) -> [ScheduledNotificationSpec] {
         let tz = preferences.timezoneIdentifier
-        let todayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
+        let realTodayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
+        let todayBJT = scheduleDateBJT(
+            from: realTodayBJT,
+            offsetDays: preferences.scheduleOffsetDays,
+            timezoneIdentifier: tz
+        )
         let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
 
         let activeReading = sorted.first(where: { $0.dateBJT == todayBJT })
+            ?? sorted.first(where: { !$0.completed && !preferences.manuallyUnlockedDays.contains($0.dayNumber) })
             ?? sorted.first(where: { !$0.completed })
             ?? sorted.last
 
@@ -267,9 +293,15 @@ public enum BJTScheduler {
         preferences: ReaderPreferences = ReaderPreferences()
     ) -> [ScheduledNotificationSpec] {
         let tz = preferences.timezoneIdentifier
-        let todayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
+        let realTodayBJT = dateStringBJT(from: now, timezoneIdentifier: tz)
+        let todayBJT = scheduleDateBJT(
+            from: realTodayBJT,
+            offsetDays: preferences.scheduleOffsetDays,
+            timezoneIdentifier: tz
+        )
         let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
         let activeReading = sorted.first(where: { $0.dateBJT == todayBJT })
+            ?? sorted.first(where: { !$0.completed && !preferences.manuallyUnlockedDays.contains($0.dayNumber) })
             ?? sorted.first(where: { !$0.completed })
             ?? sorted.last
         let dayNumber = activeReading?.dayNumber ?? 1
@@ -450,10 +482,11 @@ public enum ReadingCadenceGate {
 
     public static func activeReadingForSchedule(
         readings: [ReadingEntryDTO],
-        effectiveDateBJT: String
+        effectiveDateBJT: String,
+        manuallyUnlockedDays: [Int] = []
     ) -> ReadingEntryDTO? {
         let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
-        if let firstUnfinishedDue = sorted.first(where: { !$0.completed && $0.dateBJT <= effectiveDateBJT }) {
+        if let firstUnfinishedDue = sorted.first(where: { !$0.completed && !manuallyUnlockedDays.contains($0.dayNumber) && $0.dateBJT <= effectiveDateBJT }) {
             return firstUnfinishedDue
         }
         return sorted.first(where: { $0.dateBJT == effectiveDateBJT })

@@ -65,7 +65,7 @@ public struct GeminiSeminarTutorView: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .controlSize(.small)
-                    Text((store.tutorMode == "Deep" && store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
+                    Text((store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding)
                          ? "Gemini is close-reading and grounding with Google Search..."
                          : "Seminar tutor is close-reading the passage...")
                         .font(LiteraryTypography.uiFont(12, scale: scale))
@@ -145,7 +145,7 @@ public struct GeminiSeminarTutorView: View {
             }.pickerStyle(.segmented)
             Text(store.tutorMode == "Passage" ? "This reading and question only. Chats still sync." :
                  store.tutorMode == "Guided" ? "Includes profile, mistakes, earlier texts and eight recent turns." :
-                 "Also shares recent reflections, past questions and allows configured search.")
+                 "Adds reflections & cross-day seminar notes.")
                 .font(.caption).foregroundStyle(palette.secondaryInk)
         }
     }
@@ -191,14 +191,23 @@ public struct GeminiSeminarTutorView: View {
                     .foregroundStyle(palette.accent)
                     .clipShape(Capsule())
 
-                if store.tutorMode == "Deep" && store.aiConfiguration.provider == .googleGemini && store.aiConfiguration.enableGoogleSearchGrounding {
-                    Label("Live Google Search", systemImage: "globe")
+                if store.aiConfiguration.provider == .googleGemini {
+                    Button {
+                        store.aiConfiguration.enableGoogleSearchGrounding.toggle()
+                    } label: {
+                        Label(
+                            store.aiConfiguration.enableGoogleSearchGrounding ? "Live Search ON" : "Search OFF",
+                            systemImage: "globe"
+                        )
                         .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
                         .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
                         .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
-                        .background(palette.success.opacity(0.14))
-                        .foregroundStyle(palette.success)
+                        .background(store.aiConfiguration.enableGoogleSearchGrounding ? palette.success.opacity(0.14) : palette.subtleSurface)
+                        .foregroundStyle(store.aiConfiguration.enableGoogleSearchGrounding ? palette.success : palette.mutedInk)
                         .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Toggle Live Google Search grounding for Gemini Seminar turns")
                 }
             }
         }
@@ -334,9 +343,6 @@ public struct GeminiSeminarTutorView: View {
                     baseFontSize: 13.5
                 )
 
-                ForEach(Array(GeminiSeminarEngine.quoteChecks(turn.text, entry: entry).enumerated()), id: \.offset) { check in
-                    Text(check.element).font(.caption).foregroundStyle(palette.secondaryInk)
-                }
                 if !turn.searchQueries.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {

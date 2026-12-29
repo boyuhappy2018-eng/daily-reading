@@ -218,6 +218,7 @@ public enum DailyReadingSyncMerger {
         }
         clean.seminarHistoryByDay = [:]
         clean.preferences.manuallyUnlockedDays = []
+        clean.preferences.scheduleOffsetDays = 0
         return clean
     }
 
@@ -257,11 +258,24 @@ public enum DailyReadingSyncMerger {
         let mergedMemory = mergeScholarMemory(local: effectiveLocal.scholarMemory, remote: effectiveRemote.scholarMemory)
         let mergedSeminar = mergeSeminarHistories(local: effectiveLocal.seminarHistoryByDay, remote: effectiveRemote.seminarHistoryByDay)
 
+        // Legacy copies use union semantics. Explicit edits, including deletions and schedule re-anchors, take priority.
+        let clocks = effectiveLocal.edits.merging(effectiveRemote.edits, uniquingKeysWith: max)
+        func winner(_ key: String) -> DailyReadingSyncEnvelope? {
+            let left = effectiveLocal.edits[key] ?? 0, right = effectiveRemote.edits[key] ?? 0
+            guard left != right else { return nil }
+            return left > right ? effectiveLocal : effectiveRemote
+        }
+
         var mergedPrefs = remoteIsNewer ? effectiveRemote.preferences : effectiveLocal.preferences
-        let combinedManualDays = Set(effectiveLocal.preferences.manuallyUnlockedDays)
-            .union(effectiveRemote.preferences.manuallyUnlockedDays)
-            .sorted()
-        mergedPrefs.manuallyUnlockedDays = combinedManualDays
+        if let anchorWinner = winner("anchor") {
+            mergedPrefs.scheduleOffsetDays = anchorWinner.preferences.scheduleOffsetDays
+            mergedPrefs.manuallyUnlockedDays = anchorWinner.preferences.manuallyUnlockedDays.sorted()
+        } else {
+            let combinedManualDays = Set(effectiveLocal.preferences.manuallyUnlockedDays)
+                .union(effectiveRemote.preferences.manuallyUnlockedDays)
+                .sorted()
+            mergedPrefs.manuallyUnlockedDays = combinedManualDays
+        }
 
         let mergedResetDate: Date? = {
             switch (localResetDate, remoteResetDate) {
@@ -276,14 +290,6 @@ public enum DailyReadingSyncMerger {
         let newestDateCandidate = max(localDate, remoteDate)
         let newestDate = max(newestDateCandidate > .distantPast ? newestDateCandidate : Date(), mergedResetDate ?? .distantPast)
         let newestISO = DailyReadingSyncCoder.isoString(from: newestDate)
-
-        // Legacy copies use union semantics. Explicit edits, including deletions, take priority.
-        let clocks = effectiveLocal.edits.merging(effectiveRemote.edits, uniquingKeysWith: max)
-        func winner(_ key: String) -> DailyReadingSyncEnvelope? {
-            let left = effectiveLocal.edits[key] ?? 0, right = effectiveRemote.edits[key] ?? 0
-            guard left != right else { return nil }
-            return left > right ? effectiveLocal : effectiveRemote
-        }
         var result = DailyReadingSyncEnvelope(
             schemaVersion: max(effectiveLocal.schemaVersion, effectiveRemote.schemaVersion),
             updatedAtISO: newestISO,

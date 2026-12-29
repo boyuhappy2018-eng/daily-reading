@@ -25,16 +25,36 @@ struct SustainabilityAndMonth1Tests {
         }
     }
 
-    @Test("CurriculumHorizonPlanner tracks 3-year roadmap and forecasts Unit 5 after Day 28")
+    @Test("CurriculumHorizonPlanner tracks 224/yr 672-day canon, forecasts Unit 5, and rolls into Year 2 early")
     func verifyHorizonPlannerAndPromptGeneration() throws {
         let curriculum = try CurriculumBundleLoader.loadBootstrappedCurriculum(asOfDateBJT: "2026-12-02")
         let status = CurriculumHorizonPlanner.inspectHorizon(readings: curriculum.readings)
 
         #expect(status.loadedDaysCount == 28)
-        #expect(status.threeYearTargetDays == 1095)
+        #expect(CurriculumHorizonPlanner.readingsPerYear == 224)
+        #expect(status.readingsPerYear == 224)
+        #expect(status.unitsPerYear == 32)
+        #expect(status.threeYearTargetDays == 672)
+        #expect(status.currentYearNumber == 1)
         #expect(status.nextUnitBlueprint.unitNumber == 5)
         #expect(status.nextUnitBlueprint.dayRange == 29...35)
         #expect(!status.nextUnitBlueprint.title.isEmpty)
+
+        // Completing 224 readings rolls seamlessly into Year 2 regardless of calendar date
+        let base = curriculum.readings[0]
+        let yearOneReadings = (1...224).map { day -> ReadingEntryDTO in
+            var copy = base
+            copy.dayNumber = day
+            copy.unitNumber = ((day - 1) / 7) + 1
+            copy.completed = true
+            return copy
+        }
+        let yearTwoStatus = CurriculumHorizonPlanner.inspectHorizon(readings: yearOneReadings)
+        #expect(yearTwoStatus.completedDaysCount == 224)
+        #expect(yearTwoStatus.currentYearNumber == 2)
+        #expect(yearTwoStatus.completedInCurrentYear == 0)
+        #expect(yearTwoStatus.nextUnitBlueprint.unitNumber == 33)
+        #expect(yearTwoStatus.nextUnitBlueprint.gradeLevelTier.contains("Year 2"))
 
         let prompt = AICurriculumService.buildNextUnitPrompt(
             existingReadings: curriculum.readings,

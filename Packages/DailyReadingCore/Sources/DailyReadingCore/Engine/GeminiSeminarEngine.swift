@@ -454,7 +454,7 @@ public enum GeminiSeminarEngine {
         }()
 
         let groundingRule = googleSearchEnabled
-            ? "2. Use live Google Search (google_search tool) when helpful to verify historical context, biographical nuance, classical allusions, etymologies, or scholarly debates — do not guess dates or facts."
+            ? "2. Live Google Search (`google_search` tool) IS enabled for this session. Actively invoke `google_search` whenever the reader asks for real-time facts, web lookup, scholarly debates, historical/biographical verification, or modern references—never claim you lack internet or web-search access."
             : "2. Answer directly from your literary, historical, and etymological knowledge in clean Markdown. Do not call any external tools, web-search functions, or tool payloads."
 
         return """

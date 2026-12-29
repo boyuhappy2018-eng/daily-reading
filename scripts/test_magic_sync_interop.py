@@ -349,11 +349,11 @@ def main() -> None:
             page.evaluate("() => setSettingsTab('sync')")
             assert page.locator("#enableMagicSyncBtn").count() == 0  # already paired from step 3
             assert "Instant Magic Sync" in page.inner_text("body")
-            assert "v1.0.45" in page.inner_text("body")
-            assert "SW v16" in page.inner_text("body")
+            assert "v1.0.46" in page.inner_text("body")
+            assert "SW v17" in page.inner_text("body")
             page.evaluate("() => setSettingsTab('ai')")
             diag_text = page.inner_text("#aiDiagnosticsBox")
-            assert "v1.0.45" in diag_text and "SW v16" in diag_text, diag_text
+            assert "v1.0.46" in diag_text and "SW v17" in diag_text, diag_text
             masked = page.inner_text("#maskedKeyPreview")
             assert masked == "AIza••••4321", f"Expected masked key AIza••••4321, got {masked!r}"
             assert "AIzaSySecretPersistenceTest987654321" not in diag_text, "Full plaintext API key leaked into diagnostics box!"
@@ -516,6 +516,94 @@ def main() -> None:
             ctx_txt = page.inner_text("#contextCard").lower()
             assert "three objections to simulated bliss" in ctx_txt, ctx_txt[:200]
             print("   PASS Day 1001 Extra Reading (Robert Nozick — The Experience Machine) live & verified")
+
+            print("4g. Verifying Live Search in passage mode, clean reply UI, re-anchor catch-up & 224/672 horizon card...")
+            search_res = page.evaluate("""async () => {
+              state.aiConfig.provider = 'googleGemini';
+              state.aiConfig.endpointURL = 'https://generativelanguage.googleapis.com';
+              state.aiConfig.modelName = 'gemini-4-hydrogen';
+              state.aiConfig.context = 'passage';
+              state.aiConfig.enableGoogleSearch = true;
+              state.aiConfig.apiKey = 'AIzaSySecretPersistenceTest987654321';
+              saveAIConfig(true);
+              openDay(5);
+              setReaderSubTab('ai');
+              let capturedBody = '';
+              window.fetch = async (u, o) => {
+                capturedBody = String(o?.body || '');
+                return new Response(JSON.stringify({
+                  candidates: [{
+                    content: { parts: [{ text: 'Euripides sharpens Medea\\'s *"silence"* and *"deadlier thoughts"*.' }] },
+                    groundingMetadata: {
+                      webSearchQueries: ['Euripides Medea 431 BCE'],
+                      groundingChunks: [{ web: { uri: 'https://example.org/medea', title: 'Perseus Medea' } }]
+                    }
+                  }]
+                }), { headers: { 'Content-Type': 'application/json' } });
+              };
+              await sendSeminarMessage(5, 'Verify when Medea was first performed.');
+              const bodyTxt = document.body.innerText;
+              const hasSearchTool = capturedBody.includes('google_search');
+              const hasToggleBtn = Boolean(document.getElementById('seminarSearchToggleBtn'));
+              document.getElementById('seminarSearchToggleBtn')?.click();
+              const toggledOff = state.aiConfig.enableGoogleSearch === false;
+              document.getElementById('seminarSearchToggleBtn')?.click();
+              const toggledOn = state.aiConfig.enableGoogleSearch === true;
+              return {
+                hasSearchTool,
+                hasToggleBtn,
+                toggledOff,
+                toggledOn,
+                hasCitation: Boolean(document.querySelector('a[href="https://example.org/medea"]')),
+                hasNoExactMatch: bodyTxt.includes('No exact match'),
+                hasBlockClutter: /Block \\d+\\s*·/.test(bodyTxt)
+              };
+            }""")
+            assert search_res["hasSearchTool"] and search_res["hasToggleBtn"], search_res
+            assert search_res["toggledOff"] and search_res["toggledOn"], search_res
+            assert search_res["hasCitation"], search_res
+            assert not search_res["hasNoExactMatch"] and not search_res["hasBlockClutter"], search_res
+
+            anchor_res = page.evaluate("""() => {
+              state.envelope.preferences.hideFutureSpoilers = true;
+              state.envelope.preferences.requireCompletionBeforeAdvancing = true;
+              reanchorScheduleToDay(7);
+              const visibleDays = getVisibleReadings().filter(r => !(r.unitTheme || '').startsWith('Special Edition')).map(r => r.dayNumber);
+              const offset = state.envelope.preferences.scheduleOffsetDays;
+              const day7 = state.envelope.readings.find(r => r.dayNumber === 7);
+              const shiftedMatches = scheduleTodayBJTString() === day7.dateBJT;
+              const staleRemote = JSON.parse(JSON.stringify(state.envelope));
+              staleRemote.updatedAtISO = new Date(Date.now() + 60000).toISOString();
+              staleRemote.preferences.scheduleOffsetDays = 0;
+              staleRemote.preferences.manuallyUnlockedDays = [3, 4, 5, 6, 7, 8];
+              staleRemote.edits = { ...staleRemote.edits, anchor: 1 };
+              const merged = mergeEnvelopes(state.envelope, staleRemote);
+              switchTab('today');
+              const todayTxt = document.body.innerText;
+              resetScheduleOffset();
+              return {
+                visibleDays,
+                offset,
+                shiftedMatches,
+                mergedOffset: merged.preferences.scheduleOffsetDays,
+                mergedHas8: merged.preferences.manuallyUnlockedDays.includes(8),
+                todayMentionsDay7: todayTxt.includes('Day 7')
+              };
+            }""")
+            assert anchor_res["shiftedMatches"], anchor_res
+            assert anchor_res["visibleDays"] == [1, 2, 3, 4, 5, 6, 7], anchor_res
+            assert anchor_res["mergedOffset"] == anchor_res["offset"], anchor_res
+            assert not anchor_res["mergedHas8"], anchor_res
+            assert anchor_res["todayMentionsDay7"], anchor_res
+
+            page.evaluate("() => { switchTab('progress'); }")
+            horizon_txt = page.inner_text("#horizonProgressCard")
+            assert "224" in horizon_txt and "672" in horizon_txt, horizon_txt
+            assert not emoji_re.findall(horizon_txt), horizon_txt
+            page.evaluate("() => { switchTab('settings'); setSettingsTab('cadence'); }")
+            cadence_txt = page.inner_text("#catchUpAnchorCard")
+            assert "Catch-Up Schedule Anchor" in cadence_txt and not emoji_re.findall(cadence_txt), cadence_txt
+            print("   PASS Live Search in passage mode, zero quote-check clutter, Day 7 anchor + sync, and 224/672 horizon verified")
 
             assert not errors, errors
             browser.close()

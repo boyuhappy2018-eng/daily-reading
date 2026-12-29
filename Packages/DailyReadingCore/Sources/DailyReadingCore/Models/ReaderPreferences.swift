@@ -212,6 +212,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var hideFutureSpoilers: Bool
     public var requireCompletionBeforeAdvancing: Bool
     public var manuallyUnlockedDays: [Int]
+    public var scheduleOffsetDays: Int
     public var preferredNarrationVoice: String
     public var layoutMode: ReaderLayoutMode
     public var pageTurnStyle: PageTurnStyle
@@ -276,6 +277,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         hideFutureSpoilers: Bool = true,
         requireCompletionBeforeAdvancing: Bool = true,
         manuallyUnlockedDays: [Int] = [],
+        scheduleOffsetDays: Int = 0,
         preferredNarrationVoice: String = "Charon",
         layoutMode: ReaderLayoutMode = .webScroll,
         pageTurnStyle: PageTurnStyle = .curl,
@@ -306,6 +308,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.hideFutureSpoilers = hideFutureSpoilers
         self.requireCompletionBeforeAdvancing = requireCompletionBeforeAdvancing
         self.manuallyUnlockedDays = manuallyUnlockedDays
+        self.scheduleOffsetDays = scheduleOffsetDays
         self.preferredNarrationVoice = preferredNarrationVoice
         self.layoutMode = layoutMode
         self.pageTurnStyle = pageTurnStyle
@@ -338,6 +341,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case hideFutureSpoilers
         case requireCompletionBeforeAdvancing
         case manuallyUnlockedDays
+        case scheduleOffsetDays
         case preferredNarrationVoice
         case layoutMode
         case pageTurnStyle
@@ -371,6 +375,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.hideFutureSpoilers = try c.decodeIfPresent(Bool.self, forKey: .hideFutureSpoilers) ?? true
         self.requireCompletionBeforeAdvancing = try c.decodeIfPresent(Bool.self, forKey: .requireCompletionBeforeAdvancing) ?? true
         self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
+        self.scheduleOffsetDays = try c.decodeIfPresent(Int.self, forKey: .scheduleOffsetDays) ?? 0
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
         self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll
         self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .curl

@@ -181,6 +181,22 @@ public final class CurriculumStore {
         )
     }
 
+    public var scheduleEffectiveDateBJT: String {
+        BJTScheduler.scheduleDateBJT(
+            from: effectiveDateBJT,
+            offsetDays: preferences.scheduleOffsetDays,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+    }
+
+    public func displayDateBJT(for canonicalDateBJT: String) -> String {
+        BJTScheduler.displayDateBJT(
+            for: canonicalDateBJT,
+            offsetDays: preferences.scheduleOffsetDays,
+            timezoneIdentifier: preferences.timezoneIdentifier
+        )
+    }
+
     public var isSpoilerProtectionActive: Bool {
         preferences.hideFutureSpoilers && !bypassSpoilersForTesting
     }
@@ -189,7 +205,7 @@ public final class CurriculumStore {
         ReadingCadenceGate.isReadingUnlocked(
             entry,
             allReadings: readings,
-            effectiveDateBJT: effectiveDateBJT,
+            effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
             manuallyUnlockedDays: preferences.manuallyUnlockedDays
@@ -199,7 +215,7 @@ public final class CurriculumStore {
     public var visibleReadings: [ReadingEntryDTO] {
         ReadingCadenceGate.visibleReadings(
             allReadings: readings,
-            effectiveDateBJT: effectiveDateBJT,
+            effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
             manuallyUnlockedDays: preferences.manuallyUnlockedDays
@@ -209,7 +225,7 @@ public final class CurriculumStore {
     public var nextManuallyUnlockableDay: Int? {
         ReadingCadenceGate.nextManuallyUnlockableDay(
             allReadings: readings,
-            effectiveDateBJT: effectiveDateBJT,
+            effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
             manuallyUnlockedDays: preferences.manuallyUnlockedDays
@@ -224,10 +240,38 @@ public final class CurriculumStore {
         }
     }
 
+    public func reanchorScheduleToDay(_ dayNumber: Int) {
+        let standard = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
+        guard let target = standard.first(where: { $0.dayNumber == dayNumber }),
+              let offset = BJTScheduler.daysBetween(
+                startBJT: target.dateBJT,
+                endBJT: effectiveDateBJT,
+                timezoneIdentifier: preferences.timezoneIdentifier
+              ) else {
+            return
+        }
+        var adjustedManual = Set(preferences.manuallyUnlockedDays.filter { $0 < dayNumber })
+        for entry in standard where entry.dayNumber < dayNumber && !entry.completed {
+            adjustedManual.insert(entry.dayNumber)
+        }
+        mark("anchor")
+        var updated = preferences
+        updated.scheduleOffsetDays = offset
+        updated.manuallyUnlockedDays = adjustedManual.sorted()
+        preferences = updated
+    }
+
+    public func resetScheduleOffset() {
+        mark("anchor")
+        var updated = preferences
+        updated.scheduleOffsetDays = 0
+        preferences = updated
+    }
+
     public var sidebarLockNotice: String {
         ReadingCadenceGate.lockNotice(
             allReadings: readings,
-            effectiveDateBJT: effectiveDateBJT,
+            effectiveDateBJT: scheduleEffectiveDateBJT,
             morningHour: preferences.morningDropHour,
             morningMinute: preferences.morningDropMinute,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
@@ -262,7 +306,7 @@ public final class CurriculumStore {
     public var visibleCraftNotes: [CraftNoteDTO] {
         guard isSpoilerProtectionActive else { return craftNotes }
         let unlockedDays = Set(visibleReadings.map(\.dayNumber))
-        let today = effectiveDateBJT
+        let today = scheduleEffectiveDateBJT
         return craftNotes.filter { note in
             if note.readCompleted { return true }
             if let linked = note.linkedReadingDay, !unlockedDays.contains(linked) {
@@ -278,7 +322,7 @@ public final class CurriculumStore {
         StreakAndStatsEngine.computeSummaryStats(
             readings: readings,
             craftNotes: craftNotes,
-            asOfDateBJT: effectiveDateBJT
+            asOfDateBJT: scheduleEffectiveDateBJT
         )
     }
 
@@ -293,13 +337,14 @@ public final class CurriculumStore {
     public var primaryTodayReading: ReadingEntryDTO? {
         ReadingCadenceGate.activeReadingForSchedule(
             readings: readings,
-            effectiveDateBJT: effectiveDateBJT
+            effectiveDateBJT: scheduleEffectiveDateBJT,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
         )
     }
 
     public var activeOwlEvaluation: OwlCheckInEvaluation {
         LiteraryOwlEngine.evaluate(
-            forDateBJT: effectiveDateBJT,
+            forDateBJT: scheduleEffectiveDateBJT,
             readings: readings,
             targetReading: primaryTodayReading
         )
@@ -318,7 +363,7 @@ public final class CurriculumStore {
     }
 
     public var streakHeatmap: [StreakHeatmapDay] {
-        StreakAndStatsEngine.buildHeatmap(readings: readings, asOfDateBJT: effectiveDateBJT, windowDays: 28)
+        StreakAndStatsEngine.buildHeatmap(readings: readings, asOfDateBJT: scheduleEffectiveDateBJT, windowDays: 28)
     }
 
     public var horizonSnapshot: HorizonStatusSnapshot {
@@ -720,9 +765,7 @@ public final class CurriculumStore {
     }
     public var reflectionDraftPrefix: String { "DailyReading.draft.\(lastResetAtISO ?? "initial")." }
     private var tutorConfig: AICompanionConfiguration {
-        var value = aiConfiguration
-        if tutorMode != "Deep" { value.enableGoogleSearchGrounding = false }
-        return value
+        aiConfiguration
     }
 
     public var adaptivePerformanceDigest: String {
@@ -1243,6 +1286,9 @@ public final class CurriculumStore {
         reflectionCritiqueByDay = [:]
         if !preferences.manuallyUnlockedDays.isEmpty {
             preferences.manuallyUnlockedDays = []
+        }
+        if preferences.scheduleOffsetDays != 0 {
+            preferences.scheduleOffsetDays = 0
         }
 
         isApplyingRemoteSync = false

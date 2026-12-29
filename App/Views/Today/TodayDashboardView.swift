@@ -206,7 +206,7 @@ public struct TodayDashboardView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(palette.mutedInk)
                         .lineLimit(1)
-                    Text(String(item.dateBJT.suffix(5)))
+                    Text(String(store.displayDateBJT(for: item.dateBJT).suffix(5)))
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(palette.mutedInk.opacity(0.85))
                         .lineLimit(1)

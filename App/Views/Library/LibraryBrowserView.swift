@@ -122,13 +122,13 @@ public struct LibraryBrowserView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Label(
-                        "\(store.horizonSnapshot.loadedDaysCount) Days Loaded · \(store.horizonSnapshot.threeYearTargetDays)-Day 3-Year Runway",
+                        "Year \(store.horizonSnapshot.currentYearNumber) (\(store.horizonSnapshot.completedInCurrentYear)/\(store.horizonSnapshot.readingsPerYear)) · \(store.horizonSnapshot.threeYearTargetDays)-Day 3-Year Canon",
                         systemImage: "infinity.circle"
                     )
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.primaryInk)
 
-                    Text("Next scheduled unit: \(store.horizonSnapshot.nextUnitBlueprint.title) (Days \(store.horizonSnapshot.nextUnitBlueprint.dayRange.lowerBound)–\(store.horizonSnapshot.nextUnitBlueprint.dayRange.upperBound)). Generate Units 5+ automatically via AI, Remote JSON Feed, or Pack Import in Settings → AI & Memory.")
+                    Text("\(store.horizonSnapshot.loadedDaysCount) days loaded · \(store.horizonSnapshot.readingsPerYear) readings/year (\(store.horizonSnapshot.unitsPerYear) Units/yr); finish early to roll straight into Year \(store.horizonSnapshot.currentYearNumber + 1). Next unit: \(store.horizonSnapshot.nextUnitBlueprint.title) (Days \(store.horizonSnapshot.nextUnitBlueprint.dayRange.lowerBound)–\(store.horizonSnapshot.nextUnitBlueprint.dayRange.upperBound)).")
                         .font(.caption)
                         .foregroundStyle(palette.secondaryInk)
                 }

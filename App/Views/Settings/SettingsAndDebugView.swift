@@ -34,6 +34,7 @@ public struct SettingsAndDebugView: View {
     @State private var showFullSyllabusSheet: Bool = false
     @State private var showNotificationDiagnostics: Bool = false
     @State private var showIndividualCSVs: Bool = false
+    @State private var selectedAnchorDay: Int = 7
 
     public init(store: CurriculumStore, onSelectReadingDay: ((Int) -> Void)? = nil) {
         self.store = store
@@ -95,6 +96,17 @@ public struct SettingsAndDebugView: View {
         }
         .sheet(isPresented: $showFullSyllabusSheet) {
             fullSyllabusInspectorSheet
+        }
+        .onAppear {
+            let standard = store.readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
+            if let active = store.primaryTodayReading?.dayNumber,
+               standard.contains(where: { $0.dayNumber == active }) {
+                selectedAnchorDay = active
+            } else if standard.contains(where: { $0.dayNumber == 7 }) {
+                selectedAnchorDay = 7
+            } else if let first = standard.first?.dayNumber {
+                selectedAnchorDay = first
+            }
         }
         .task {
             await notificationManager.refreshAuthorizationStatus()
@@ -581,6 +593,10 @@ public struct SettingsAndDebugView: View {
 
             rowDivider
 
+            catchUpAnchorSectionRow
+
+            rowDivider
+
             settingsRow("Full Syllabus Inspector", subtitle: "\(store.readings.count) days & \(store.craftNotes.count) Craft Notes preloaded.") {
                 Button("Browse All") {
                     showFullSyllabusSheet = true
@@ -695,6 +711,70 @@ public struct SettingsAndDebugView: View {
             }
             .padding(.vertical, 8)
         }
+    }
+
+    @ViewBuilder
+    private var catchUpAnchorSectionRow: some View {
+        let standardReadings = store.readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
+        let activeAnchorDay = store.primaryTodayReading?.dayNumber ?? 1
+        let day7Entry = standardReadings.first { $0.dayNumber == 7 }
+        let isAlreadyDay7 = day7Entry?.dateBJT == store.scheduleEffectiveDateBJT
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Catch-Up Schedule Anchor")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(palette.primaryInk)
+                Text(
+                    store.preferences.scheduleOffsetDays != 0
+                    ? "Shifted by \(store.preferences.scheduleOffsetDays)d so today is Day \(activeAnchorDay) (next drop unlocks tomorrow)."
+                    : "Fell behind? Anchor today to your current day so future readings & Craft Notes drop on time."
+                )
+                .font(.caption)
+                .foregroundStyle(palette.secondaryInk)
+            }
+
+            HStack(spacing: 8) {
+                Picker("Anchor Day", selection: $selectedAnchorDay) {
+                    ForEach(standardReadings) { item in
+                        Text("Day \(item.dayNumber) · \(item.author)").tag(item.dayNumber)
+                    }
+                }
+                .labelsHidden()
+                .frame(maxWidth: 220)
+
+                Button("Set Today as Day \(selectedAnchorDay)") {
+                    store.reanchorScheduleToDay(selectedAnchorDay)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(palette.accent)
+                .controlSize(.small)
+                .accessibilityIdentifier("set_today_anchor_button")
+
+                Spacer(minLength: 0)
+            }
+
+            HStack(spacing: 8) {
+                if day7Entry != nil && !isAlreadyDay7 {
+                    Button("Quick: Set Today = Day 7") {
+                        selectedAnchorDay = 7
+                        store.reanchorScheduleToDay(7)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("quick_anchor_day7_button")
+                }
+
+                if store.preferences.scheduleOffsetDays != 0 {
+                    Button("Reset Offset") {
+                        store.resetScheduleOffset()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("reset_schedule_offset_button")
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: - Tab 4: Sync & Updates

@@ -59,9 +59,9 @@ with sync_playwright() as pw:
       let request;
       window.fetch=async(u,o)=>{request=o.body;return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'“A fabricated quotation here”'}]},groundingMetadata:{webSearchQueries:['play'],groundingChunks:[{web:{uri:'https://example.org',title:'Source'}}]}}]}))};
       await sendSeminarMessage(3);
-      return !request.includes('PRIVATE_SENTINEL') && !localStorage.getItem(AI_CFG_KEY).includes('fixture-only') && state.envelope.seminarHistoryByDay[3].at(-1).citations.length===1;
+      return !request.includes('PRIVATE_SENTINEL') && request.includes('google_search') && !localStorage.getItem(AI_CFG_KEY).includes('fixture-only') && state.envelope.seminarHistoryByDay[3].at(-1).citations.length===1;
     }""")
-    assert 'No exact match' in page.inner_text('body')
+    assert 'No exact match' not in page.inner_text('body')
     assert page.locator('a[href="https://example.org"]').count()==1
     page.fill('#aiDraftInput','A second question')
     run("""async()=>{window.fetch=async()=>new Response('{}');await sendSeminarMessage(3)}""")
