@@ -43,11 +43,13 @@ struct SwiftDataIntegrationTests {
         let store = CurriculumStore(containerOutcome: outcome)
         store.simulatedDateOverrideBJT = "2026-12-02"
 
-        #expect(store.readings.count == 28)
+        #expect(store.readings.count == 29)
+        #expect(store.readings.scheduled.count == 28)
+        #expect(store.readings.contains { $0.dayNumber == 1001 && $0.isSpecialEdition })
         #expect(store.craftNotes.count == 24)
         #expect(store.weeklyQuizzes.count == 4)
         #expect(store.monthlyExams.count == 1)
-        #expect(store.flattenedVocabulary.count == 140)
+        #expect(store.flattenedVocabulary.count == 145)
         #expect(store.horizonSnapshot.loadedDaysCount == 28)
         #expect(store.horizonSnapshot.nextUnitBlueprint.unitNumber == 5)
 
