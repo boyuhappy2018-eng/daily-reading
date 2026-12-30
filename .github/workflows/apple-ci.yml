@@ -18,17 +18,6 @@ jobs:
       - name: Run DailyReadingCore Swift Package Test Suite
         run: swift test --package-path Packages/DailyReadingCore
 
-      - name: Build & Test macOS 14+ Target
-        run: |
-          # Run full integration suite on macOS; skip XCUITest on headless Intel VM where Accessibility snapshots time out.
-          xcodebuild test \
-            -project DailyReading.xcodeproj \
-            -scheme DailyReading \
-            -configuration Debug \
-            -destination 'platform=macOS' \
-            -only-testing:DailyReadingTests \
-            CODE_SIGNING_ALLOWED=NO
-
       - name: Build Release macOS App & Package DailyReading-macOS.dmg
         run: |
           xcodebuild build \
@@ -98,6 +87,18 @@ jobs:
               --title "Daily Reading for macOS & iOS" \
               --notes "Automated cloud builds of Daily Reading (macOS .dmg, auto-update .zip, manifest, and unsigned iOS .ipa for Sideloadly/AltStore). Drag DailyReading.app to Applications; right-click -> Open on first launch. In-app Update & Restart is enabled for future builds."
           fi
+
+      - name: Build & Test macOS 14+ Target
+        timeout-minutes: 10
+        run: |
+          # Run full integration suite on macOS; skip XCUITest on headless Intel VM where Accessibility snapshots time out.
+          xcodebuild test \
+            -project DailyReading.xcodeproj \
+            -scheme DailyReading \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -only-testing:DailyReadingTests \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Build iOS 17+ (iPhone Simulator)
         run: |
