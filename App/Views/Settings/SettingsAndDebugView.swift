@@ -98,15 +98,7 @@ public struct SettingsAndDebugView: View {
             fullSyllabusInspectorSheet
         }
         .onAppear {
-            let standard = store.readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
-            if let active = store.primaryTodayReading?.dayNumber,
-               standard.contains(where: { $0.dayNumber == active }) {
-                selectedAnchorDay = active
-            } else if standard.contains(where: { $0.dayNumber == 7 }) {
-                selectedAnchorDay = 7
-            } else if let first = standard.first?.dayNumber {
-                selectedAnchorDay = first
-            }
+            selectedAnchorDay = store.recommendedAnchorDay
         }
         .task {
             await notificationManager.refreshAuthorizationStatus()
@@ -716,9 +708,10 @@ public struct SettingsAndDebugView: View {
     @ViewBuilder
     private var catchUpAnchorSectionRow: some View {
         let standardReadings = store.readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
-        let activeAnchorDay = store.primaryTodayReading?.dayNumber ?? 1
-        let day7Entry = standardReadings.first { $0.dayNumber == 7 }
-        let isAlreadyDay7 = day7Entry?.dateBJT == store.scheduleEffectiveDateBJT
+        let anchoredDay = store.currentAnchoredScheduleDay
+        let recommendedDay = store.recommendedAnchorDay
+        let displayDay = anchoredDay ?? recommendedDay
+        let isAlreadyRecommended = (anchoredDay == recommendedDay)
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Catch-Up Schedule Anchor")
@@ -726,7 +719,7 @@ public struct SettingsAndDebugView: View {
                     .foregroundStyle(palette.primaryInk)
                 Text(
                     store.preferences.scheduleOffsetDays != 0
-                    ? "Shifted by \(store.preferences.scheduleOffsetDays)d so today is Day \(activeAnchorDay) (0d debt; next drop tomorrow). Real streaks stay untouched; logged in Progress."
+                    ? "Shifted by \(store.preferences.scheduleOffsetDays)d so today is Day \(displayDay) (0d debt; next drop tomorrow). Real streaks stay untouched; logged in Progress."
                     : "Fell behind? Clear schedule debt by anchoring today to your current day. Real streaks stay untouched and usage is logged in Progress."
                 )
                 .font(.caption)
@@ -754,10 +747,10 @@ public struct SettingsAndDebugView: View {
             }
 
             HStack(spacing: 8) {
-                if day7Entry != nil && !isAlreadyDay7 {
-                    Button("Quick: Set Today = Day 7") {
-                        selectedAnchorDay = 7
-                        store.reanchorScheduleToDay(7)
+                if !isAlreadyRecommended {
+                    Button("Quick: Set Today = Day \(recommendedDay)") {
+                        selectedAnchorDay = recommendedDay
+                        store.reanchorScheduleToDay(recommendedDay)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)

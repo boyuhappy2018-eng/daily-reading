@@ -349,11 +349,11 @@ def main() -> None:
             page.evaluate("() => setSettingsTab('sync')")
             assert page.locator("#enableMagicSyncBtn").count() == 0  # already paired from step 3
             assert "Instant Magic Sync" in page.inner_text("body")
-            assert "v1.0.47" in page.inner_text("body")
-            assert "SW v18" in page.inner_text("body")
+            assert "v1.0.48" in page.inner_text("body")
+            assert "SW v19" in page.inner_text("body")
             page.evaluate("() => setSettingsTab('ai')")
             diag_text = page.inner_text("#aiDiagnosticsBox")
-            assert "v1.0.47" in diag_text and "SW v18" in diag_text, diag_text
+            assert "v1.0.48" in diag_text and "SW v19" in diag_text, diag_text
             masked = page.inner_text("#maskedKeyPreview")
             assert masked == "AIza••••4321", f"Expected masked key AIza••••4321, got {masked!r}"
             assert "AIzaSySecretPersistenceTest987654321" not in diag_text, "Full plaintext API key leaked into diagnostics box!"
@@ -505,7 +505,7 @@ def main() -> None:
                         assert ov["cols"] == 2, (vp_name, tab, f"Expected 2-col grid, got {ov}")
             print("   PASS Zero horizontal overflow on iPhone/iPad & 2-column .ipad-grid active on iPad")
 
-            print("4f. Verifying Day 1001 Extra Reading (The Experience Machine) on Today, Passage & Context...")
+            print("4f. Verifying Day 1001 Extra Reading (The Experience Machine) on Today, Passage, Context & hidden after Done...")
             page.evaluate("() => { state.focusMode = false; switchTab('today'); }")
             extra_txt = page.inner_text("#extraReadingCard")
             assert "The Experience Machine" in extra_txt and "Robert Nozick" in extra_txt, extra_txt
@@ -515,7 +515,16 @@ def main() -> None:
             page.evaluate("() => setReaderSubTab('context')")
             ctx_txt = page.inner_text("#contextCard").lower()
             assert "three objections to simulated bliss" in ctx_txt, ctx_txt[:200]
-            print("   PASS Day 1001 Extra Reading (Robert Nozick — The Experience Machine) live & verified")
+            extra_after_done = page.evaluate("""() => {
+              const ex = state.envelope.readings.find(r => r.dayNumber === 1001);
+              ex.completed = true;
+              switchTab('today');
+              const countWhenDone = document.querySelectorAll('#extraReadingCard').length;
+              ex.completed = false;
+              return countWhenDone;
+            }""")
+            assert extra_after_done == 0, f"Expected #extraReadingCard hidden when done, got {extra_after_done}"
+            print("   PASS Day 1001 Extra Reading live when unread & hidden from Today once completed")
 
             print("4g. Verifying Live Search in passage mode, clean reply UI, re-anchor catch-up & 224/672 horizon card...")
             search_res = page.evaluate("""async () => {
@@ -636,6 +645,72 @@ def main() -> None:
             cadence_txt = page.inner_text("#catchUpAnchorCard")
             assert "Catch-Up Schedule Anchor" in cadence_txt and not emoji_re.findall(cadence_txt), cadence_txt
             print("   PASS Inline Helium/Neon/Carbon switcher, Live Search, Catch-Up log + real streak preservation & 224/672 horizon verified")
+
+            print("4h. Verifying v1.0.48 regressions: Day 8/9/10 jump, post-Day-7 anchor & legacy-Mac sync guard...")
+            reg_res = page.evaluate("""() => {
+              const savedEnv = JSON.parse(JSON.stringify(state.envelope));
+              // Regression A: Days 1-7 done + manual [8] + offset 0 MUST keep Day 9 locked and next locked == 9 (NOT 10)
+              for (let d = 1; d <= 7; d++) {
+                const r = state.envelope.readings.find(x => x.dayNumber === d);
+                if (r) { r.completed = true; r.completedAtISO = new Date().toISOString(); }
+              }
+              state.envelope.preferences.hideFutureSpoilers = true;
+              state.envelope.preferences.requireCompletionBeforeAdvancing = true;
+              state.envelope.preferences.scheduleOffsetDays = 0;
+              state.envelope.preferences.anchoredDayNumber = null;
+              state.envelope.preferences.manuallyUnlockedDays = [8];
+              const visWithManual8 = getVisibleReadings().filter(r => !(r.unitTheme || '').startsWith('Special Edition')).map(r => r.dayNumber);
+              const nextAfterManual8 = getNextLockedDay();
+
+              // Regression B: Finishing Day 7 today -> getRecommendedAnchorDay() === 7; re-anchor locks Day 8 & 9 and hides Craft Note #7
+              const recDay = getRecommendedAnchorDay();
+              reanchorScheduleToDay(recDay);
+              const visAfter7Anchor = getVisibleReadings().filter(r => !(r.unitTheme || '').startsWith('Special Edition')).map(r => r.dayNumber);
+              const nextAfter7Anchor = getNextLockedDay();
+              const unlockedSet = new Set(visAfter7Anchor);
+              const note7 = (state.envelope.craftNotes || []).find(n => n.noteNumber === 7);
+              const note7Visible = note7 ? visibleNote(note7, unlockedSet) : false;
+              switchTab('today');
+              const heroBtnText = document.querySelector('.folio .btn')?.textContent?.trim() || '';
+
+              // Regression C: Legacy Mac (no scheduleOffsetDays field) echoing edits.anchor must NOT clobber offset/anchor/manual list
+              const localAnchored = JSON.parse(JSON.stringify(state.envelope));
+              localAnchored.preferences.scheduleOffsetDays = 23;
+              localAnchored.preferences.anchoredDayNumber = 7;
+              localAnchored.preferences.manuallyUnlockedDays = [];
+              localAnchored.edits = { ...(localAnchored.edits || {}), anchor: 9999 };
+              const legacyMac = JSON.parse(JSON.stringify(localAnchored));
+              legacyMac.updatedAtISO = new Date(Date.now() + 120000).toISOString();
+              delete legacyMac.preferences.scheduleOffsetDays;
+              delete legacyMac.preferences.anchoredDayNumber;
+              delete legacyMac.preferences.catchUpHistory;
+              legacyMac.preferences.manuallyUnlockedDays = [8, 9];
+              legacyMac.edits = { ...(legacyMac.edits || {}), anchor: 9999 };
+              const mergedLegacy = mergeEnvelopes(localAnchored, legacyMac);
+
+              state.envelope = savedEnv;
+              return {
+                visWithManual8,
+                nextAfterManual8,
+                recDay,
+                visAfter7Anchor,
+                nextAfter7Anchor,
+                note7Visible,
+                heroBtnText,
+                mergedOffset: mergedLegacy.preferences.scheduleOffsetDays,
+                mergedAnchor: mergedLegacy.preferences.anchoredDayNumber,
+                mergedManual: mergedLegacy.preferences.manuallyUnlockedDays
+              };
+            }""")
+            assert reg_res["visWithManual8"] == [1, 2, 3, 4, 5, 6, 7, 8], reg_res
+            assert reg_res["nextAfterManual8"] == 9, reg_res
+            assert reg_res["recDay"] == 7, reg_res
+            assert reg_res["visAfter7Anchor"] == [1, 2, 3, 4, 5, 6, 7], reg_res
+            assert reg_res["nextAfter7Anchor"] == 8, reg_res
+            assert not reg_res["note7Visible"], reg_res
+            assert "Review reading" in reg_res["heroBtnText"], reg_res
+            assert reg_res["mergedOffset"] == 23 and reg_res["mergedAnchor"] == 7 and reg_res["mergedManual"] == [], reg_res
+            print("   PASS All v1.0.48 regressions verified (no Day 9/10 jump, smart Day 7 anchor, Note #7 hidden, legacy-Mac guard)")
 
             assert not errors, errors
             browser.close()

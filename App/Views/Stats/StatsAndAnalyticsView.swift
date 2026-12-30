@@ -93,7 +93,8 @@ public struct StatsAndAnalyticsView: View {
     private var catchUpLogSection: some View {
         let debt = store.currentScheduleDebtDays
         let history = store.preferences.catchUpHistory
-        let activeDay = store.primaryTodayReading?.dayNumber ?? 1
+        let targetDay = store.recommendedAnchorDay
+        let needsDayAnchorSync = store.completedTodayStandardDay != nil && store.currentAnchoredScheduleDay != store.completedTodayStandardDay
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Schedule Cadence & Catch-Up Log", systemImage: "clock.arrow.circlepath")
@@ -120,9 +121,9 @@ public struct StatsAndAnalyticsView: View {
 
                 Spacer()
 
-                if debt > 0 {
-                    Button("Clear Debt (Anchor Today = Day \(activeDay))") {
-                        store.reanchorScheduleToDay(activeDay)
+                if debt > 0 || needsDayAnchorSync {
+                    Button("Clear Debt · Set Today = Day \(targetDay)") {
+                        store.reanchorScheduleToDay(targetDay)
                     }
                     .font(.caption2.weight(.semibold))
                     .buttonStyle(.bordered)

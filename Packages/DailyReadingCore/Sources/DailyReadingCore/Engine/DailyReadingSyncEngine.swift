@@ -219,6 +219,7 @@ public enum DailyReadingSyncMerger {
         clean.seminarHistoryByDay = [:]
         clean.preferences.manuallyUnlockedDays = []
         clean.preferences.scheduleOffsetDays = 0
+        clean.preferences.anchoredDayNumber = nil
         clean.preferences.catchUpHistory = []
         return clean
     }
@@ -270,6 +271,7 @@ public enum DailyReadingSyncMerger {
         var mergedPrefs = remoteIsNewer ? effectiveRemote.preferences : effectiveLocal.preferences
         if let anchorWinner = winner("anchor") {
             mergedPrefs.scheduleOffsetDays = anchorWinner.preferences.scheduleOffsetDays
+            mergedPrefs.anchoredDayNumber = anchorWinner.preferences.anchoredDayNumber
             mergedPrefs.manuallyUnlockedDays = anchorWinner.preferences.manuallyUnlockedDays.sorted()
         } else {
             let combinedManualDays = Set(effectiveLocal.preferences.manuallyUnlockedDays)

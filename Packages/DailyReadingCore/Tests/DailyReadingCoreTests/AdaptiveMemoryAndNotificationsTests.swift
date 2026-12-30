@@ -214,14 +214,16 @@ struct AdaptiveMemoryAndNotificationsTests {
             effectiveDateBJT: shiftedDate,
             spoilerProtectionActive: true,
             requireCompletionBeforeAdvancing: true,
-            manuallyUnlockedDays: manualPreDay7
+            manuallyUnlockedDays: manualPreDay7,
+            anchoredDayNumber: 7
         )
         #expect(visible.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6, 7])
         #expect(!visible.contains { $0.dayNumber == 8 })
         let active = ReadingCadenceGate.activeReadingForSchedule(
             readings: curriculum.readings,
             effectiveDateBJT: shiftedDate,
-            manuallyUnlockedDays: manualPreDay7
+            manuallyUnlockedDays: manualPreDay7,
+            anchoredDayNumber: 7
         )
         #expect(active?.dayNumber == 7)
 
@@ -316,5 +318,65 @@ struct AdaptiveMemoryAndNotificationsTests {
         let mergedHist = DailyReadingSyncMerger.merge(local: hLocal, remote: hRemote, deviceLabel: "Mac")
         #expect(mergedHist.preferences.catchUpHistory.map(\.id) == ["ev1", "ev2"])
         #expect(AICompanionConfiguration.recommendedGeminiModels.contains("gemini-helium"))
+
+        // Regression 1: Manual early unlock of Day 8 (with anchoredDayNumber nil or 7) MUST NOT auto-unlock Day 9 or show Unlock Day 10
+        var days1to7Done = curriculum.readings
+        for d in 1...7 {
+            if let idx = days1to7Done.firstIndex(where: { $0.dayNumber == d }) {
+                days1to7Done[idx].completed = true
+                days1to7Done[idx].completedAtISO = "2026-12-30T10:00:00+08:00"
+            }
+        }
+        for anchorOpt in [nil, 7] as [Int?] {
+            let vis = ReadingCadenceGate.visibleReadings(
+                allReadings: days1to7Done,
+                effectiveDateBJT: "2026-12-30",
+                spoilerProtectionActive: true,
+                requireCompletionBeforeAdvancing: true,
+                manuallyUnlockedDays: [8],
+                anchoredDayNumber: anchorOpt
+            )
+            #expect(vis.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6, 7, 8])
+            #expect(ReadingCadenceGate.nextManuallyUnlockableDay(
+                allReadings: days1to7Done,
+                effectiveDateBJT: "2026-12-30",
+                spoilerProtectionActive: true,
+                requireCompletionBeforeAdvancing: true,
+                manuallyUnlockedDays: [8],
+                anchoredDayNumber: anchorOpt
+            ) == 9)
+        }
+
+        // Regression 2: Anchoring after completing Day 7 locks Day 8 & Day 9 until tomorrow
+        let anchoredAfter7 = ReadingCadenceGate.visibleReadings(
+            allReadings: days1to7Done,
+            effectiveDateBJT: day7.dateBJT,
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: true,
+            manuallyUnlockedDays: [],
+            anchoredDayNumber: 7
+        )
+        #expect(anchoredAfter7.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(ReadingCadenceGate.nextManuallyUnlockableDay(
+            allReadings: days1to7Done,
+            effectiveDateBJT: day7.dateBJT,
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: true,
+            manuallyUnlockedDays: [],
+            anchoredDayNumber: 7
+        ) == 8)
+
+        // Regression 3: Skipping unfinished Days 3-6 via reanchorScheduleToDay(7) keeps Day 7 unlocked today AND tomorrow while Day 8 waits
+        let day7NextDate = try #require(BJTScheduler.addingDays(1, toDateBJT: day7.dateBJT))
+        let skippedNextDay = ReadingCadenceGate.visibleReadings(
+            allReadings: curriculum.readings,
+            effectiveDateBJT: day7NextDate,
+            spoilerProtectionActive: true,
+            requireCompletionBeforeAdvancing: true,
+            manuallyUnlockedDays: [3, 4, 5, 6],
+            anchoredDayNumber: 7
+        )
+        #expect(skippedNextDay.scheduled.map(\.dayNumber) == [1, 2, 3, 4, 5, 6, 7])
+        #expect(!skippedNextDay.contains { $0.dayNumber == 8 })
     }
 }

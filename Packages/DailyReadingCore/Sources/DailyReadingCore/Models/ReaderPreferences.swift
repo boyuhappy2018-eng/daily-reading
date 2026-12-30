@@ -235,6 +235,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var requireCompletionBeforeAdvancing: Bool
     public var manuallyUnlockedDays: [Int]
     public var scheduleOffsetDays: Int
+    public var anchoredDayNumber: Int?
     public var catchUpHistory: [CatchUpAnchorEvent]
     public var preferredNarrationVoice: String
     public var layoutMode: ReaderLayoutMode
@@ -301,6 +302,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         requireCompletionBeforeAdvancing: Bool = true,
         manuallyUnlockedDays: [Int] = [],
         scheduleOffsetDays: Int = 0,
+        anchoredDayNumber: Int? = nil,
         catchUpHistory: [CatchUpAnchorEvent] = [],
         preferredNarrationVoice: String = "Charon",
         layoutMode: ReaderLayoutMode = .webScroll,
@@ -333,6 +335,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = requireCompletionBeforeAdvancing
         self.manuallyUnlockedDays = manuallyUnlockedDays
         self.scheduleOffsetDays = scheduleOffsetDays
+        self.anchoredDayNumber = anchoredDayNumber
         self.catchUpHistory = catchUpHistory
         self.preferredNarrationVoice = preferredNarrationVoice
         self.layoutMode = layoutMode
@@ -367,6 +370,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case requireCompletionBeforeAdvancing
         case manuallyUnlockedDays
         case scheduleOffsetDays
+        case anchoredDayNumber
         case catchUpHistory
         case preferredNarrationVoice
         case layoutMode
@@ -402,6 +406,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = try c.decodeIfPresent(Bool.self, forKey: .requireCompletionBeforeAdvancing) ?? true
         self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
         self.scheduleOffsetDays = try c.decodeIfPresent(Int.self, forKey: .scheduleOffsetDays) ?? 0
+        self.anchoredDayNumber = try c.decodeIfPresent(Int.self, forKey: .anchoredDayNumber)
         self.catchUpHistory = try c.decodeIfPresent([CatchUpAnchorEvent].self, forKey: .catchUpHistory) ?? []
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
         self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll

@@ -208,7 +208,8 @@ public final class CurriculumStore {
             effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
-            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays,
+            anchoredDayNumber: preferences.anchoredDayNumber
         )
     }
 
@@ -218,7 +219,8 @@ public final class CurriculumStore {
             effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
-            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays,
+            anchoredDayNumber: preferences.anchoredDayNumber
         )
     }
 
@@ -228,16 +230,48 @@ public final class CurriculumStore {
             effectiveDateBJT: scheduleEffectiveDateBJT,
             spoilerProtectionActive: isSpoilerProtectionActive,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
-            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays,
+            anchoredDayNumber: preferences.anchoredDayNumber
         )
     }
 
     public func unlockNextDayAnyway() {
         guard let nextDay = nextManuallyUnlockableDay else { return }
         if !preferences.manuallyUnlockedDays.contains(nextDay) {
-            preferences.manuallyUnlockedDays.append(nextDay)
-            preferences.manuallyUnlockedDays.sort()
+            mark("anchor")
+            var updated = preferences
+            updated.manuallyUnlockedDays.append(nextDay)
+            updated.manuallyUnlockedDays.sort()
+            preferences = updated
         }
+    }
+
+    public var currentAnchoredScheduleDay: Int? {
+        readings.scheduled.first(where: { $0.dateBJT == scheduleEffectiveDateBJT })?.dayNumber
+    }
+
+    public var completedTodayStandardDay: Int? {
+        let today = effectiveDateBJT
+        return readings.scheduled.compactMap { entry -> Int? in
+            guard entry.completed,
+                  let iso = entry.completedAtISO,
+                  let parsed = DailyReadingSyncCoder.parseISO(iso),
+                  BJTScheduler.dateStringBJT(from: parsed, timezoneIdentifier: preferences.timezoneIdentifier) == today else {
+                return nil
+            }
+            return entry.dayNumber
+        }.max()
+    }
+
+    public var recommendedAnchorDay: Int {
+        if let doneToday = completedTodayStandardDay {
+            return doneToday
+        }
+        let standard = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
+        let skipLimit = preferences.anchoredDayNumber ?? 0
+        return standard.first(where: {
+            !$0.completed && !($0.dayNumber < skipLimit && preferences.manuallyUnlockedDays.contains($0.dayNumber))
+        })?.dayNumber ?? standard.first(where: { !$0.completed })?.dayNumber ?? standard.last?.dayNumber ?? 1
     }
 
     public var currentScheduleDebtDays: Int {
@@ -269,6 +303,7 @@ public final class CurriculumStore {
         mark("anchor")
         var updated = preferences
         updated.scheduleOffsetDays = offset
+        updated.anchoredDayNumber = dayNumber
         updated.manuallyUnlockedDays = adjustedManual.sorted()
         if shouldLogEvent {
             updated.catchUpHistory.append(
@@ -287,6 +322,7 @@ public final class CurriculumStore {
         mark("anchor")
         var updated = preferences
         updated.scheduleOffsetDays = 0
+        updated.anchoredDayNumber = nil
         preferences = updated
     }
 
@@ -297,7 +333,8 @@ public final class CurriculumStore {
             morningHour: preferences.morningDropHour,
             morningMinute: preferences.morningDropMinute,
             requireCompletionBeforeAdvancing: preferences.requireCompletionBeforeAdvancing,
-            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays,
+            anchoredDayNumber: preferences.anchoredDayNumber
         )
     }
 
@@ -363,7 +400,8 @@ public final class CurriculumStore {
         ReadingCadenceGate.activeReadingForSchedule(
             readings: readings,
             effectiveDateBJT: scheduleEffectiveDateBJT,
-            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays,
+            anchoredDayNumber: preferences.anchoredDayNumber
         )
     }
 
@@ -539,6 +577,13 @@ public final class CurriculumStore {
         )
 
         guard persistReadingDTO(updatedDTO) else { return nil }
+
+        if preferences.manuallyUnlockedDays.contains(dayNumber) {
+            mark("anchor")
+            var updatedPrefs = preferences
+            updatedPrefs.manuallyUnlockedDays.removeAll { $0 == dayNumber }
+            preferences = updatedPrefs
+        }
 
         Task {
             await NotificationManager.shared.cancelNightlyGuiltTripForCompletedDay(
@@ -1314,6 +1359,9 @@ public final class CurriculumStore {
         }
         if preferences.scheduleOffsetDays != 0 {
             preferences.scheduleOffsetDays = 0
+        }
+        if preferences.anchoredDayNumber != nil {
+            preferences.anchoredDayNumber = nil
         }
         if !preferences.catchUpHistory.isEmpty {
             preferences.catchUpHistory = []

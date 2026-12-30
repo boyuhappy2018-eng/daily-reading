@@ -1198,8 +1198,8 @@
     const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
-    const PWA_APP_VERSION = 'v1.0.47';
-    const PWA_SW_VERSION = 'v18';
+    const PWA_APP_VERSION = 'v1.0.48';
+    const PWA_SW_VERSION = 'v19';
     const READINGS_PER_YEAR = 224;
     const UNITS_PER_YEAR = 32;
     const THREE_YEAR_TARGET = 672;
@@ -1451,6 +1451,7 @@
           requireCompletionBeforeAdvancing: true,
           manuallyUnlockedDays: [],
           scheduleOffsetDays: 0,
+          anchoredDayNumber: null,
           catchUpHistory: []
         }
       };
@@ -1548,6 +1549,7 @@
       if (!clean.preferences) clean.preferences = {};
       clean.preferences.manuallyUnlockedDays = [];
       clean.preferences.scheduleOffsetDays = 0;
+      clean.preferences.anchoredDayNumber = null;
       clean.preferences.catchUpHistory = [];
       return clean;
     }
@@ -1676,16 +1678,45 @@
       const basePrefs = remoteNewer && effectiveRemote.preferences
         ? { ...effectiveLocal.preferences, ...effectiveRemote.preferences }
         : { ...(effectiveRemote.preferences || {}), ...(effectiveLocal.preferences || {}) };
+      const localSupportsAnchor = Boolean(effectiveLocal.preferences && typeof effectiveLocal.preferences.scheduleOffsetDays === 'number');
+      const remoteSupportsAnchor = Boolean(effectiveRemote.preferences && typeof effectiveRemote.preferences.scheduleOffsetDays === 'number');
       const anchorChange = newer('anchor');
       if (anchorChange) {
-        const anchorSrc = (anchorChange > 0 ? effectiveRemote : effectiveLocal).preferences || {};
+        const winnerSide = anchorChange > 0 ? effectiveRemote : effectiveLocal;
+        const winnerSupports = anchorChange > 0 ? remoteSupportsAnchor : localSupportsAnchor;
+        const fallbackSide = winnerSupports ? winnerSide : (localSupportsAnchor ? effectiveLocal : effectiveRemote);
+        const anchorSrc = fallbackSide.preferences || {};
         basePrefs.scheduleOffsetDays = Number(anchorSrc.scheduleOffsetDays) || 0;
+        basePrefs.anchoredDayNumber = anchorSrc.anchoredDayNumber ?? null;
         basePrefs.manuallyUnlockedDays = Array.from(new Set(anchorSrc.manuallyUnlockedDays || [])).sort((a, b) => a - b);
+      } else if (localSupportsAnchor && !remoteSupportsAnchor) {
+        basePrefs.scheduleOffsetDays = Number(effectiveLocal.preferences.scheduleOffsetDays) || 0;
+        basePrefs.anchoredDayNumber = effectiveLocal.preferences.anchoredDayNumber ?? null;
+        if ((effectiveLocal.edits?.anchor || 0) > 0) {
+          basePrefs.manuallyUnlockedDays = Array.from(new Set(effectiveLocal.preferences.manuallyUnlockedDays || [])).sort((a, b) => a - b);
+        } else {
+          basePrefs.manuallyUnlockedDays = Array.from(new Set([
+            ...(effectiveLocal.preferences?.manuallyUnlockedDays || []),
+            ...(effectiveRemote.preferences?.manuallyUnlockedDays || [])
+          ])).sort((a, b) => a - b);
+        }
+      } else if (!localSupportsAnchor && remoteSupportsAnchor) {
+        basePrefs.scheduleOffsetDays = Number(effectiveRemote.preferences.scheduleOffsetDays) || 0;
+        basePrefs.anchoredDayNumber = effectiveRemote.preferences.anchoredDayNumber ?? null;
+        if ((effectiveRemote.edits?.anchor || 0) > 0) {
+          basePrefs.manuallyUnlockedDays = Array.from(new Set(effectiveRemote.preferences.manuallyUnlockedDays || [])).sort((a, b) => a - b);
+        } else {
+          basePrefs.manuallyUnlockedDays = Array.from(new Set([
+            ...(effectiveLocal.preferences?.manuallyUnlockedDays || []),
+            ...(effectiveRemote.preferences?.manuallyUnlockedDays || [])
+          ])).sort((a, b) => a - b);
+        }
       } else {
         basePrefs.manuallyUnlockedDays = Array.from(new Set([
           ...(effectiveLocal.preferences?.manuallyUnlockedDays || []),
           ...(effectiveRemote.preferences?.manuallyUnlockedDays || [])
         ])).sort((a, b) => a - b);
+        basePrefs.anchoredDayNumber = basePrefs.anchoredDayNumber ?? null;
       }
       const catchUpMap = new Map();
       (effectiveLocal.preferences?.catchUpHistory || []).forEach((ev) => { if (ev?.id) catchUpMap.set(ev.id, ev); });
@@ -3487,7 +3518,8 @@
       const manual = Array.isArray(prefs.manuallyUnlockedDays) ? prefs.manuallyUnlockedDays : [];
       const requireDone = prefs.requireCompletionBeforeAdvancing !== false;
       const standard = all.filter((r) => !(r.unitTheme || '').startsWith('Special Edition'));
-      const firstUnfinished = standard.find((r) => !r.completed && !manual.includes(r.dayNumber)) || standard.find((r) => !r.completed) || null;
+      const skipLimit = Number(prefs.anchoredDayNumber) || 0;
+      const firstUnfinished = standard.find((r) => !r.completed && !(r.dayNumber < skipLimit && manual.includes(r.dayNumber))) || standard.find((r) => !r.completed) || null;
       const allIncomplete = standard.every((r) => !r.completed);
 
       const unlocked = all.filter((r) => {
@@ -3511,15 +3543,45 @@
       return next ? next.dayNumber : null;
     }
 
+    function getAnchoredTodayDay() {
+      const schedToday = scheduleTodayBJTString();
+      const standard = (state.envelope.readings || []).filter((r) => !(r.unitTheme || '').startsWith('Special Edition'));
+      return standard.find((r) => r.dateBJT === schedToday)?.dayNumber || null;
+    }
+
+    function getCompletedTodayStandardDay() {
+      const realToday = todayBJTString();
+      const standard = (state.envelope.readings || []).filter((r) => !(r.unitTheme || '').startsWith('Special Edition'));
+      const doneToday = standard.filter((r) => r.completed && completionDateBJT(r) === realToday);
+      return doneToday.length ? Math.max(...doneToday.map((r) => r.dayNumber)) : null;
+    }
+
+    function getRecommendedAnchorDay() {
+      const doneToday = getCompletedTodayStandardDay();
+      if (doneToday) return doneToday;
+      const standard = (state.envelope.readings || [])
+        .filter((r) => !(r.unitTheme || '').startsWith('Special Edition'))
+        .sort((a, b) => a.dayNumber - b.dayNumber);
+      const prefs = state.envelope.preferences || {};
+      const manual = Array.isArray(prefs.manuallyUnlockedDays) ? prefs.manuallyUnlockedDays : [];
+      const skipLimit = Number(prefs.anchoredDayNumber) || 0;
+      const next = standard.find((r) => !r.completed && !(r.dayNumber < skipLimit && manual.includes(r.dayNumber)))
+        || standard.find((r) => !r.completed)
+        || standard.at(-1);
+      return next ? next.dayNumber : 1;
+    }
+
     function unlockNextDayAnyway() {
       const nextDay = getNextLockedDay();
       if (!nextDay) return;
+      if (!state.envelope.preferences) state.envelope.preferences = {};
       if (!Array.isArray(state.envelope.preferences.manuallyUnlockedDays)) {
         state.envelope.preferences.manuallyUnlockedDays = [];
       }
       if (!state.envelope.preferences.manuallyUnlockedDays.includes(nextDay)) {
         state.envelope.preferences.manuallyUnlockedDays.push(nextDay);
         state.envelope.preferences.manuallyUnlockedDays.sort((a, b) => a - b);
+        markEdit('anchor');
       }
       persistLocal(true);
       showToast(`Day ${nextDay} unlocked!`);
@@ -3549,6 +3611,7 @@
         if (r.dayNumber < targetDay && !r.completed) adjusted.add(r.dayNumber);
       });
       prefs.scheduleOffsetDays = offset;
+      prefs.anchoredDayNumber = targetDay;
       prefs.manuallyUnlockedDays = Array.from(adjusted).sort((a, b) => a - b);
       if (shouldLog) {
         if (!Array.isArray(prefs.catchUpHistory)) prefs.catchUpHistory = [];
@@ -3570,6 +3633,7 @@
     function resetScheduleOffset() {
       if (!state.envelope.preferences) state.envelope.preferences = {};
       state.envelope.preferences.scheduleOffsetDays = 0;
+      state.envelope.preferences.anchoredDayNumber = null;
       markEdit('anchor');
       persistLocal(true);
       showToast('Schedule offset cleared.');
@@ -5372,6 +5436,10 @@
       entry.completedAtISO = new Date().toISOString();
       entry.userAnswers = { ...answers };
       entry.score = score;
+      if (state.envelope.preferences?.manuallyUnlockedDays?.includes(dayNumber)) {
+        state.envelope.preferences.manuallyUnlockedDays = state.envelope.preferences.manuallyUnlockedDays.filter((d) => d !== dayNumber);
+        markEdit('anchor');
+      }
       persistLocal(true);
       showToast(`${labelFor(entry)} completed · Score ${score}/${entry.quiz.length}`);
       render();
@@ -5430,6 +5498,7 @@
       if (state.envelope.preferences) {
         state.envelope.preferences.manuallyUnlockedDays = [];
         state.envelope.preferences.scheduleOffsetDays = 0;
+        state.envelope.preferences.anchoredDayNumber = null;
         state.envelope.preferences.catchUpHistory = [];
       }
       state.envelope.edits = {};
@@ -5449,8 +5518,9 @@
       const visible = getVisibleReadings();
       const regular = visible.filter(r => !r.unitTheme.startsWith('Special Edition'));
       const manual = Array.isArray(state.envelope.preferences?.manuallyUnlockedDays) ? state.envelope.preferences.manuallyUnlockedDays : [];
+      const skipLimit = Number(state.envelope.preferences?.anchoredDayNumber) || 0;
       const schedToday = scheduleTodayBJTString();
-      const active = regular.find(r => !r.completed && !manual.includes(r.dayNumber)) || regular.find(r => r.dateBJT === schedToday) || regular.find(r => !r.completed) || regular.at(-1) || visible[0];
+      const active = regular.find(r => !r.completed && !(r.dayNumber < skipLimit && manual.includes(r.dayNumber))) || regular.find(r => r.dateBJT === schedToday) || regular.find(r => !r.completed) || regular.at(-1) || visible[0];
       const tonightNote = (state.envelope.craftNotes || []).find((c) => c.linkedReadingDay === active?.dayNumber);
       const craftUnlocked = tonightNote && visibleNote(tonightNote, new Set(visible.map(r => r.dayNumber)));
       const hasSyncConfigured = Boolean(state.magicVault?.vaultSecret || (state.syncConfig.gistId && state.syncConfig.githubToken) || state.syncConfig.lanURL);
@@ -5521,7 +5591,7 @@
       `) : '';
 
       const specials = visible.filter((r) => (r.unitTheme || '').startsWith('Special Edition'));
-      const featuredExtra = specials.find((r) => !r.completed) || specials.at(-1) || null;
+      const featuredExtra = specials.find((r) => !r.completed) || null;
       const extraCardHTML = featuredExtra ? `
         <div class="card" id="extraReadingCard">
           <div class="space-between" style="margin-bottom:6px;">
@@ -6050,9 +6120,10 @@
       const doneInYear = stats.completedCount % READINGS_PER_YEAR;
       const pct = Math.min(100, Math.round((doneInYear / READINGS_PER_YEAR) * 100));
       const history = Array.isArray(state.envelope.preferences?.catchUpHistory) ? state.envelope.preferences.catchUpHistory : [];
-      const standard = (state.envelope.readings || []).filter(r => !(r.unitTheme || '').startsWith('Special Edition')).sort((a, b) => a.dayNumber - b.dayNumber);
-      const manual = Array.isArray(state.envelope.preferences?.manuallyUnlockedDays) ? state.envelope.preferences.manuallyUnlockedDays : [];
-      const activeDay = (standard.find(r => !r.completed && !manual.includes(r.dayNumber)) || standard.find(r => !r.completed) || standard[0])?.dayNumber || 1;
+      const targetDay = getRecommendedAnchorDay();
+      const completedTodayDay = getCompletedTodayStandardDay();
+      const anchoredTodayDay = getAnchoredTodayDay();
+      const needsDayAnchorSync = Boolean(completedTodayDay && anchoredTodayDay !== completedTodayDay);
       return `
         <div class="ipad-grid">
           <div class="card">
@@ -6081,7 +6152,7 @@
               </div>
               <div class="space-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
                 <span class="sub">Catch-Up Anchor used: <strong>${history.length} time${history.length === 1 ? '' : 's'}</strong></span>
-                ${stats.debtDays > 0 ? `<button id="progressClearDebtBtn" class="btn small" onclick="reanchorScheduleToDay(${activeDay})">Clear Debt (Anchor Day ${activeDay})</button>` : ''}
+                ${(stats.debtDays > 0 || needsDayAnchorSync) ? `<button id="progressClearDebtBtn" class="btn small" onclick="reanchorScheduleToDay(${targetDay})">Clear Debt · Set Today = Day ${targetDay}</button>` : ''}
               </div>
               ${history.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
                 ${history.slice().reverse().slice(0, 8).map(ev => `
@@ -6393,12 +6464,11 @@
         const standard = (state.envelope.readings || [])
           .filter(r => !(r.unitTheme || '').startsWith('Special Edition'))
           .sort((a, b) => a.dayNumber - b.dayNumber);
-        const manualDays = Array.isArray(p.manuallyUnlockedDays) ? p.manuallyUnlockedDays : [];
-        const activeAnchor = standard.find(r => !r.completed && !manualDays.includes(r.dayNumber)) || standard.find(r => !r.completed) || standard[0];
-        const defaultAnchorDay = activeAnchor?.dayNumber || 7;
+        const recommendedDay = getRecommendedAnchorDay();
+        const anchoredToday = getAnchoredTodayDay();
+        const displayDay = anchoredToday ?? recommendedDay;
         const offsetDays = Number(p.scheduleOffsetDays) || 0;
-        const day7Entry = standard.find(r => r.dayNumber === 7);
-        const isAlreadyDay7 = day7Entry && day7Entry.dateBJT === scheduleTodayBJTString();
+        const isAlreadyRecommended = (anchoredToday === recommendedDay);
         panel = `
           <div class="card">
             <h3>Cadence & Spoilers</h3>
@@ -6422,17 +6492,17 @@
             <h3>Catch-Up Schedule Anchor</h3>
             <div class="sub" style="margin-bottom:10px;">
               ${offsetDays !== 0
-                ? `Shifted by ${offsetDays}d so today is Day ${defaultAnchorDay}. Next drop unlocks tomorrow.`
-                : 'Fell behind? Anchor today to your current reading day so future passages and Craft Notes drop on time.'}
+                ? `Shifted by ${offsetDays}d so today is Day ${displayDay} (0d debt; next drop unlocks tomorrow). Real streaks stay untouched; logged in Progress.`
+                : 'Fell behind? Clear schedule debt by anchoring today to your current reading day. Real streaks stay untouched and usage is logged in Progress.'}
             </div>
             <div class="row" style="gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
               <select id="anchorDaySelect" style="flex:1;min-width:160px;">
-                ${standard.map(r => `<option value="${r.dayNumber}" ${r.dayNumber === defaultAnchorDay ? 'selected' : ''}>Day ${r.dayNumber} · ${escHTML(r.author)}</option>`).join('')}
+                ${standard.map(r => `<option value="${r.dayNumber}" ${r.dayNumber === recommendedDay ? 'selected' : ''}>Day ${r.dayNumber} · ${escHTML(r.author)}</option>`).join('')}
               </select>
               <button id="setTodayAnchorBtn" class="btn small primary" onclick="reanchorScheduleToDay(document.getElementById('anchorDaySelect').value)">Set Today as Day</button>
             </div>
             <div class="row" style="gap:8px;flex-wrap:wrap;">
-              ${day7Entry && !isAlreadyDay7 ? `<button id="quickAnchorDay7Btn" class="btn small" onclick="reanchorScheduleToDay(7)">Quick: Set Today = Day 7</button>` : ''}
+              ${!isAlreadyRecommended ? `<button id="quickAnchorDay7Btn" class="btn small" onclick="reanchorScheduleToDay(${recommendedDay})">Quick: Set Today = Day ${recommendedDay}</button>` : ''}
               ${offsetDays !== 0 ? `<button id="resetScheduleOffsetBtn" class="btn small" onclick="resetScheduleOffset()">Reset Offset</button>` : ''}
             </div>
           </div>
