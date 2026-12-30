@@ -20,11 +20,13 @@ jobs:
 
       - name: Build & Test macOS 14+ Target
         run: |
+          # Run full integration suite on macOS; skip XCUITest on headless Intel VM where Accessibility snapshots time out.
           xcodebuild test \
             -project DailyReading.xcodeproj \
             -scheme DailyReading \
             -configuration Debug \
             -destination 'platform=macOS' \
+            -only-testing:DailyReadingTests \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Build Release macOS App & Package DailyReading-macOS.dmg
