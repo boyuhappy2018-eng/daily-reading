@@ -1198,11 +1198,17 @@
     const MAGIC_VAULT_KEY = 'DailyReading.pwa.magicVault.v1';
     const IDB_NAME = 'DailyReadingPWA_v1';
     const IDB_STORE = 'state';
-    const PWA_APP_VERSION = 'v1.0.46';
-    const PWA_SW_VERSION = 'v17';
+    const PWA_APP_VERSION = 'v1.0.47';
+    const PWA_SW_VERSION = 'v18';
     const READINGS_PER_YEAR = 224;
     const UNITS_PER_YEAR = 32;
     const THREE_YEAR_TARGET = 672;
+    const GEMINI_SEMINAR_MODELS = [
+      { id: 'gemini-helium', label: 'Helium · Fast' },
+      { id: 'gemini-4-neon', label: 'Neon · Deep' },
+      { id: 'gemini-4-carbon', label: 'Carbon · Flagship' },
+      { id: 'gemini-4-hydrogen', label: 'Hydrogen · Classic' }
+    ];
 
     const UI_ICONS = {
       play: ['fill', '<path d="M7 5.2v13.6a.8.8 0 0 0 1.22.68l10.6-6.8a.8.8 0 0 0 0-1.36L8.22 4.52A.8.8 0 0 0 7 5.2Z"/>'],
@@ -1444,7 +1450,8 @@
           hideFutureSpoilers: true,
           requireCompletionBeforeAdvancing: true,
           manuallyUnlockedDays: [],
-          scheduleOffsetDays: 0
+          scheduleOffsetDays: 0,
+          catchUpHistory: []
         }
       };
     }
@@ -1541,6 +1548,7 @@
       if (!clean.preferences) clean.preferences = {};
       clean.preferences.manuallyUnlockedDays = [];
       clean.preferences.scheduleOffsetDays = 0;
+      clean.preferences.catchUpHistory = [];
       return clean;
     }
 
@@ -1679,6 +1687,10 @@
           ...(effectiveRemote.preferences?.manuallyUnlockedDays || [])
         ])).sort((a, b) => a - b);
       }
+      const catchUpMap = new Map();
+      (effectiveLocal.preferences?.catchUpHistory || []).forEach((ev) => { if (ev?.id) catchUpMap.set(ev.id, ev); });
+      (effectiveRemote.preferences?.catchUpHistory || []).forEach((ev) => { if (ev?.id) catchUpMap.set(ev.id, ev); });
+      basePrefs.catchUpHistory = Array.from(catchUpMap.values()).sort((a, b) => String(a.createdAtISO || '').localeCompare(String(b.createdAtISO || '')));
 
       const maxResetTime = Math.max(localResetDate, remoteResetDate);
       const mergedResetISO = maxResetTime > 0 ? new Date(maxResetTime).toISOString() : null;
@@ -3521,7 +3533,12 @@
         .sort((a, b) => a.dayNumber - b.dayNumber);
       const target = standard.find((r) => r.dayNumber === targetDay);
       if (!target) return;
-      const realMs = Date.parse(todayBJTString() + 'T00:00:00Z');
+      const realToday = todayBJTString();
+      const prevSchedToday = scheduleTodayBJTString();
+      const previousDueDays = standard.filter((r) => r.dateBJT <= prevSchedToday).length;
+      const clearedDebt = Math.max(0, previousDueDays - targetDay);
+      const shouldLog = (target.dateBJT !== prevSchedToday) || clearedDebt > 0;
+      const realMs = Date.parse(realToday + 'T00:00:00Z');
       const targetMs = Date.parse(target.dateBJT + 'T00:00:00Z');
       const offset = Math.round((realMs - targetMs) / 86400000);
       if (!state.envelope.preferences) state.envelope.preferences = {};
@@ -3533,10 +3550,20 @@
       });
       prefs.scheduleOffsetDays = offset;
       prefs.manuallyUnlockedDays = Array.from(adjusted).sort((a, b) => a - b);
+      if (shouldLog) {
+        if (!Array.isArray(prefs.catchUpHistory)) prefs.catchUpHistory = [];
+        prefs.catchUpHistory.push({
+          id: turnID(),
+          usedOnDateBJT: realToday,
+          anchoredDayNumber: targetDay,
+          clearedDebtDays: clearedDebt,
+          createdAtISO: new Date().toISOString()
+        });
+      }
       markEdit('anchor');
       state.selectedDay = targetDay;
       persistLocal(true);
-      showToast(`Schedule anchored: Today is now Day ${targetDay}. Day ${targetDay + 1} unlocks tomorrow.`);
+      showToast(`Debt cleared: Today is now Day ${targetDay}. Day ${targetDay + 1} unlocks tomorrow.`);
       render();
     }
 
@@ -3547,6 +3574,14 @@
       persistLocal(true);
       showToast('Schedule offset cleared.');
       render();
+    }
+
+    function completionDateBJT(reading) {
+      if (reading.completedAtISO) {
+        const ms = Date.parse(reading.completedAtISO);
+        if (Number.isFinite(ms)) return new Date(ms + 8 * 3600000).toISOString().slice(0, 10);
+      }
+      return reading.dateBJT;
     }
 
     function computeStats() {
@@ -3564,17 +3599,21 @@
           }
         });
       });
-      const dates = new Set(done.map(r=>r.dateBJT));
-      let cursor = Date.parse(scheduleTodayBJTString()+'T00:00:00Z');
+      // Strictly real-calendar completion dates anchored to real today (never altered by scheduleOffsetDays)
+      const dates = new Set(done.map(completionDateBJT));
+      let cursor = Date.parse(todayBJTString()+'T00:00:00Z');
       const finished = dt => dates.has(new Date(dt).toISOString().slice(0,10));
       if (!finished(cursor)) cursor -= 86400000;
-      else while(finished(cursor+86400000)) cursor += 86400000;
       let streak=0;
       while(finished(cursor)){streak++;cursor-=86400000;}
+      const manual = Array.isArray(state.envelope.preferences?.manuallyUnlockedDays) ? state.envelope.preferences.manuallyUnlockedDays : [];
+      const schedToday = scheduleTodayBJTString();
+      const debtDays = readings.filter((r) => r.dateBJT < schedToday && !r.completed && !manual.includes(r.dayNumber)).length;
       return {
         completedCount: done.length,
         totalCount: readings.length,
         streak,
+        debtDays,
         avgScore: avg.toFixed(1),
         mistakes
       };
@@ -5391,6 +5430,7 @@
       if (state.envelope.preferences) {
         state.envelope.preferences.manuallyUnlockedDays = [];
         state.envelope.preferences.scheduleOffsetDays = 0;
+        state.envelope.preferences.catchUpHistory = [];
       }
       state.envelope.edits = {};
       state.quizDrafts = {};
@@ -5887,9 +5927,14 @@
         <div class="card">
           <div class="space-between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap;">
             <div class="section-title-row" style="margin:0;">${ico('sparkles', 15)} <h3>Socratic AI Seminar</h3></div>
-            <div class="row" style="gap:6px;align-items:center;">
-              <span class="pill subtle">${escHTML(state.aiConfig.modelName)}</span>
-              ${isGeminiProviderJS() ? `<button id="seminarSearchToggleBtn" class="btn small ${state.aiConfig.enableGoogleSearch !== false ? 'primary' : ''}" style="padding:3px 9px;font-size:0.72rem;" onclick="state.aiConfig.enableGoogleSearch = (state.aiConfig.enableGoogleSearch === false); saveAIConfig(); render();">${ico('globe', 11)} ${state.aiConfig.enableGoogleSearch !== false ? 'Live Search ON' : 'Search OFF'}</button>` : ''}
+            <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;">
+              ${isGeminiProviderJS() ? `
+                <select id="seminarModelSelect" aria-label="Gemini Model" style="width:auto;min-width:118px;padding:3px 8px;font-size:0.74rem;font-weight:600;border-radius:999px;background:var(--subtle);color:var(--accent);border:1px solid var(--border);" onchange="state.aiConfig.modelName=this.value;saveAIConfig();showToast('Switched model: '+this.value);render();">
+                  ${GEMINI_SEMINAR_MODELS.map(m => `<option value="${m.id}" ${(state.aiConfig.modelName || 'gemini-4-hydrogen') === m.id ? 'selected' : ''}>${escHTML(m.label)}</option>`).join('')}
+                  ${!GEMINI_SEMINAR_MODELS.some(m => m.id === (state.aiConfig.modelName || 'gemini-4-hydrogen')) ? `<option value="${escHTML(state.aiConfig.modelName)}" selected>${escHTML(state.aiConfig.modelName)}</option>` : ''}
+                </select>
+                <button id="seminarSearchToggleBtn" class="btn small ${state.aiConfig.enableGoogleSearch !== false ? 'primary' : ''}" style="padding:3px 9px;font-size:0.72rem;" onclick="state.aiConfig.enableGoogleSearch = (state.aiConfig.enableGoogleSearch === false); saveAIConfig(); render();">${ico('globe', 11)} ${state.aiConfig.enableGoogleSearch !== false ? 'Live Search ON' : 'Search OFF'}</button>
+              ` : `<span class="pill subtle">${escHTML(state.aiConfig.modelName)}</span>`}
             </div>
           </div>
           ${!(state.aiConfig.apiKey || '').trim() ? `
@@ -6004,6 +6049,10 @@
       const currentYear = Math.floor(stats.completedCount / READINGS_PER_YEAR) + 1;
       const doneInYear = stats.completedCount % READINGS_PER_YEAR;
       const pct = Math.min(100, Math.round((doneInYear / READINGS_PER_YEAR) * 100));
+      const history = Array.isArray(state.envelope.preferences?.catchUpHistory) ? state.envelope.preferences.catchUpHistory : [];
+      const standard = (state.envelope.readings || []).filter(r => !(r.unitTheme || '').startsWith('Special Edition')).sort((a, b) => a.dayNumber - b.dayNumber);
+      const manual = Array.isArray(state.envelope.preferences?.manuallyUnlockedDays) ? state.envelope.preferences.manuallyUnlockedDays : [];
+      const activeDay = (standard.find(r => !r.completed && !manual.includes(r.dayNumber)) || standard.find(r => !r.completed) || standard[0])?.dayNumber || 1;
       return `
         <div class="ipad-grid">
           <div class="card">
@@ -6024,6 +6073,25 @@
               <div class="muted" style="font-size:0.78rem;line-height:1.45;">
                 Designed for ${READINGS_PER_YEAR} reading days/year (${UNITS_PER_YEAR} Units/yr · ${THREE_YEAR_TARGET}-day 3-year canon, ~141 built-in buffer days). Finish early to advance straight into Year ${currentYear + 1}.
               </div>
+            </div>
+            <div id="catchUpLogCard" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+              <div class="space-between" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                <span style="font-weight:700;font-size:0.9rem;display:inline-flex;align-items:center;gap:6px;">${ico('restart', 14)} Schedule Cadence & Catch-Up Log</span>
+                <span class="pill ${stats.debtDays === 0 ? 'success' : 'subtle'}">${stats.debtDays === 0 ? 'On Track · 0d Debt' : stats.debtDays + 'd Behind'}</span>
+              </div>
+              <div class="space-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <span class="sub">Catch-Up Anchor used: <strong>${history.length} time${history.length === 1 ? '' : 's'}</strong></span>
+                ${stats.debtDays > 0 ? `<button id="progressClearDebtBtn" class="btn small" onclick="reanchorScheduleToDay(${activeDay})">Clear Debt (Anchor Day ${activeDay})</button>` : ''}
+              </div>
+              ${history.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
+                ${history.slice().reverse().slice(0, 8).map(ev => `
+                  <div class="space-between" style="padding:6px 10px;background:var(--subtle);border-radius:8px;font-size:0.76rem;gap:8px;">
+                    <span><strong style="color:var(--accent);">${escHTML(ev.usedOnDateBJT)}</strong> · Anchored Today = Day ${Number(ev.anchoredDayNumber)}</span>
+                    <span class="muted">${ev.clearedDebtDays > 0 ? 'Cleared ' + Number(ev.clearedDebtDays) + 'd debt' : 'Re-anchored'}</span>
+                  </div>
+                `).join('')}
+              </div>` : ''}
+              <div class="muted" style="font-size:0.76rem;">Real completion timestamps and calendar streaks are strictly preserved and never altered.</div>
             </div>
           </div>
 
@@ -6198,10 +6266,11 @@
               <summary>Advanced AI Settings (Provider, Model & Endpoint)</summary>
               <div class="disclosure-body">
                 <div class="strip" style="margin-bottom:10px;">
-                  <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
-                  <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+                  <button class="btn small ${ai.modelName === 'gemini-helium' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-helium','https://generativelanguage.googleapis.com')">Gemini Helium</button>
+                  <button class="btn small ${ai.modelName === 'gemini-4-neon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-neon','https://generativelanguage.googleapis.com')">Gemini 4 Neon</button>
                   <button class="btn small ${ai.modelName === 'gemini-4-carbon' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-carbon','https://generativelanguage.googleapis.com')">Gemini 4 Carbon</button>
-                  <button class="btn small ${ai.modelName === 'gemini-2.5-flash' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-2.5-flash','https://generativelanguage.googleapis.com')">Gemini 2.5 Flash</button>
+                  <button class="btn small ${ai.modelName === 'gemini-4-hydrogen' ? 'primary' : ''}" onclick="applyModelPreset('googleGemini','gemini-4-hydrogen','https://generativelanguage.googleapis.com')">Gemini 4 Hydrogen</button>
+                  <button class="btn small ${ai.modelName === 'gpt-4.1-mini' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','gpt-4.1-mini','https://api.openai.com/v1/chat/completions')">OpenAI · GPT-4.1 mini</button>
                   <button class="btn small ${ai.modelName === 'openai/gpt-oss-120b' ? 'primary' : ''}" onclick="applyModelPreset('openAICompatible','openai/gpt-oss-120b','https://api.groq.com/openai/v1/chat/completions')">Groq GPT-OSS-120B</button>
                 </div>
                 <label class="muted">Provider</label>

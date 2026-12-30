@@ -726,8 +726,8 @@ public struct SettingsAndDebugView: View {
                     .foregroundStyle(palette.primaryInk)
                 Text(
                     store.preferences.scheduleOffsetDays != 0
-                    ? "Shifted by \(store.preferences.scheduleOffsetDays)d so today is Day \(activeAnchorDay) (next drop unlocks tomorrow)."
-                    : "Fell behind? Anchor today to your current day so future readings & Craft Notes drop on time."
+                    ? "Shifted by \(store.preferences.scheduleOffsetDays)d so today is Day \(activeAnchorDay) (0d debt; next drop tomorrow). Real streaks stay untouched; logged in Progress."
+                    : "Fell behind? Clear schedule debt by anchoring today to your current day. Real streaks stay untouched and usage is logged in Progress."
                 )
                 .font(.caption)
                 .foregroundStyle(palette.secondaryInk)

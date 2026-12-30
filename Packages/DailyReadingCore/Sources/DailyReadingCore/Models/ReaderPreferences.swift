@@ -188,6 +188,28 @@ public enum ReadingColumnWidth: String, Codable, CaseIterable, Hashable, Sendabl
     }
 }
 
+public struct CatchUpAnchorEvent: Codable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let usedOnDateBJT: String
+    public let anchoredDayNumber: Int
+    public let clearedDebtDays: Int
+    public let createdAtISO: String
+
+    public init(
+        id: String = UUID().uuidString,
+        usedOnDateBJT: String,
+        anchoredDayNumber: Int,
+        clearedDebtDays: Int,
+        createdAtISO: String
+    ) {
+        self.id = id
+        self.usedOnDateBJT = usedOnDateBJT
+        self.anchoredDayNumber = anchoredDayNumber
+        self.clearedDebtDays = clearedDebtDays
+        self.createdAtISO = createdAtISO
+    }
+}
+
 public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var theme: ReaderTheme
     public var fontFamily: ReaderFontFamily
@@ -213,6 +235,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
     public var requireCompletionBeforeAdvancing: Bool
     public var manuallyUnlockedDays: [Int]
     public var scheduleOffsetDays: Int
+    public var catchUpHistory: [CatchUpAnchorEvent]
     public var preferredNarrationVoice: String
     public var layoutMode: ReaderLayoutMode
     public var pageTurnStyle: PageTurnStyle
@@ -278,6 +301,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         requireCompletionBeforeAdvancing: Bool = true,
         manuallyUnlockedDays: [Int] = [],
         scheduleOffsetDays: Int = 0,
+        catchUpHistory: [CatchUpAnchorEvent] = [],
         preferredNarrationVoice: String = "Charon",
         layoutMode: ReaderLayoutMode = .webScroll,
         pageTurnStyle: PageTurnStyle = .curl,
@@ -309,6 +333,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = requireCompletionBeforeAdvancing
         self.manuallyUnlockedDays = manuallyUnlockedDays
         self.scheduleOffsetDays = scheduleOffsetDays
+        self.catchUpHistory = catchUpHistory
         self.preferredNarrationVoice = preferredNarrationVoice
         self.layoutMode = layoutMode
         self.pageTurnStyle = pageTurnStyle
@@ -342,6 +367,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         case requireCompletionBeforeAdvancing
         case manuallyUnlockedDays
         case scheduleOffsetDays
+        case catchUpHistory
         case preferredNarrationVoice
         case layoutMode
         case pageTurnStyle
@@ -376,6 +402,7 @@ public struct ReaderPreferences: Codable, Hashable, Sendable {
         self.requireCompletionBeforeAdvancing = try c.decodeIfPresent(Bool.self, forKey: .requireCompletionBeforeAdvancing) ?? true
         self.manuallyUnlockedDays = try c.decodeIfPresent([Int].self, forKey: .manuallyUnlockedDays) ?? []
         self.scheduleOffsetDays = try c.decodeIfPresent(Int.self, forKey: .scheduleOffsetDays) ?? 0
+        self.catchUpHistory = try c.decodeIfPresent([CatchUpAnchorEvent].self, forKey: .catchUpHistory) ?? []
         self.preferredNarrationVoice = try c.decodeIfPresent(String.self, forKey: .preferredNarrationVoice) ?? "Charon"
         self.layoutMode = (try c.decodeIfPresent(String.self, forKey: .layoutMode)).flatMap(ReaderLayoutMode.init(rawValue:)) ?? .webScroll
         self.pageTurnStyle = (try c.decodeIfPresent(String.self, forKey: .pageTurnStyle)).flatMap(PageTurnStyle.init(rawValue:)) ?? .curl

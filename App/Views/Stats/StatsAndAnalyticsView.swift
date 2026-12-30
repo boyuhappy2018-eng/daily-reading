@@ -21,6 +21,7 @@ public struct StatsAndAnalyticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 metricsGrid(stats: stats)
+                catchUpLogSection
                 mistakeNotebookSection
                 heatmapSection
                 genreAccuracySection
@@ -87,6 +88,79 @@ public struct StatsAndAnalyticsView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .literaryCard(palette: palette, cornerRadius: 14)
+    }
+
+    private var catchUpLogSection: some View {
+        let debt = store.currentScheduleDebtDays
+        let history = store.preferences.catchUpHistory
+        let activeDay = store.primaryTodayReading?.dayNumber ?? 1
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Schedule Cadence & Catch-Up Log", systemImage: "clock.arrow.circlepath")
+                    .font(LiteraryTypography.sectionHeadingFont(size: 18))
+                    .foregroundStyle(palette.primaryInk)
+                Spacer()
+                Text(debt == 0 ? "On Track · 0d Debt" : "\(debt)d Behind")
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(debt == 0 ? palette.success.opacity(0.15) : palette.warning.opacity(0.16))
+                    .foregroundStyle(debt == 0 ? palette.success : palette.warning)
+                    .clipShape(Capsule())
+            }
+
+            HStack(spacing: 10) {
+                Text(
+                    history.isEmpty
+                    ? "Catch-Up Anchor used: 0 times."
+                    : "Catch-Up Anchor used: \(history.count) time\(history.count == 1 ? "" : "s")."
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.primaryInk)
+
+                Spacer()
+
+                if debt > 0 {
+                    Button("Clear Debt (Anchor Today = Day \(activeDay))") {
+                        store.reanchorScheduleToDay(activeDay)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                    .accessibilityIdentifier("progress_clear_debt_button")
+                }
+            }
+
+            if !history.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(history.reversed().prefix(8)) { event in
+                        HStack(spacing: 8) {
+                            Text(event.usedOnDateBJT)
+                                .font(.caption2.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(palette.accent)
+                            Text("Anchored Today = Day \(event.anchoredDayNumber)")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(palette.primaryInk)
+                            Spacer()
+                            Text(event.clearedDebtDays > 0 ? "Cleared \(event.clearedDebtDays)d debt" : "Re-anchored")
+                                .font(.caption2)
+                                .foregroundStyle(palette.secondaryInk)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(palette.subtleSurface.opacity(0.55))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+            }
+
+            Text("Real completion timestamps and calendar streaks are strictly preserved and never altered.")
+                .font(.caption2)
+                .foregroundStyle(palette.mutedInk)
+        }
+        .padding(18)
+        .literaryCard(palette: palette, cornerRadius: 16)
+        .accessibilityIdentifier("catch_up_log_card")
     }
 
     private var mistakeNotebookSection: some View {

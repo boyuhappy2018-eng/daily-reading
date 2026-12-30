@@ -240,6 +240,14 @@ public final class CurriculumStore {
         }
     }
 
+    public var currentScheduleDebtDays: Int {
+        StreakAndStatsEngine.computeScheduleDebtDays(
+            readings: readings,
+            scheduleEffectiveDateBJT: scheduleEffectiveDateBJT,
+            manuallyUnlockedDays: preferences.manuallyUnlockedDays
+        )
+    }
+
     public func reanchorScheduleToDay(_ dayNumber: Int) {
         let standard = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
         guard let target = standard.first(where: { $0.dayNumber == dayNumber }),
@@ -250,6 +258,10 @@ public final class CurriculumStore {
               ) else {
             return
         }
+        let previousDueDays = standard.filter { $0.dateBJT <= scheduleEffectiveDateBJT }.count
+        let clearedDebt = max(0, previousDueDays - dayNumber)
+        let shouldLogEvent = (target.dateBJT != scheduleEffectiveDateBJT) || clearedDebt > 0
+
         var adjustedManual = Set(preferences.manuallyUnlockedDays.filter { $0 < dayNumber })
         for entry in standard where entry.dayNumber < dayNumber && !entry.completed {
             adjustedManual.insert(entry.dayNumber)
@@ -258,6 +270,16 @@ public final class CurriculumStore {
         var updated = preferences
         updated.scheduleOffsetDays = offset
         updated.manuallyUnlockedDays = adjustedManual.sorted()
+        if shouldLogEvent {
+            updated.catchUpHistory.append(
+                CatchUpAnchorEvent(
+                    usedOnDateBJT: effectiveDateBJT,
+                    anchoredDayNumber: dayNumber,
+                    clearedDebtDays: clearedDebt,
+                    createdAtISO: DailyReadingSyncCoder.isoString(from: Date())
+                )
+            )
+        }
         preferences = updated
     }
 
@@ -322,7 +344,10 @@ public final class CurriculumStore {
         StreakAndStatsEngine.computeSummaryStats(
             readings: readings,
             craftNotes: craftNotes,
-            asOfDateBJT: scheduleEffectiveDateBJT
+            asOfDateBJT: scheduleEffectiveDateBJT,
+            streakAsOfDateBJT: effectiveDateBJT,
+            useActualCompletionDatesForStreak: simulatedDateOverrideBJT == nil,
+            timezoneIdentifier: preferences.timezoneIdentifier
         )
     }
 
@@ -363,7 +388,7 @@ public final class CurriculumStore {
     }
 
     public var streakHeatmap: [StreakHeatmapDay] {
-        StreakAndStatsEngine.buildHeatmap(readings: readings, asOfDateBJT: scheduleEffectiveDateBJT, windowDays: 28)
+        StreakAndStatsEngine.buildHeatmap(readings: readings, asOfDateBJT: effectiveDateBJT, windowDays: 28)
     }
 
     public var horizonSnapshot: HorizonStatusSnapshot {
@@ -1289,6 +1314,9 @@ public final class CurriculumStore {
         }
         if preferences.scheduleOffsetDays != 0 {
             preferences.scheduleOffsetDays = 0
+        }
+        if !preferences.catchUpHistory.isEmpty {
+            preferences.catchUpHistory = []
         }
 
         isApplyingRemoteSync = false

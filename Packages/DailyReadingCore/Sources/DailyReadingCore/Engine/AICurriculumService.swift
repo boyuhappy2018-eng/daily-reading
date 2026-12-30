@@ -39,9 +39,10 @@ public struct AICompanionConfiguration: Codable, Hashable, Sendable {
     public static let defaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
     public static let defaultGeminiModel = "gemini-4-hydrogen"
     public static let recommendedGeminiModels: [String] = [
-        "gemini-4-hydrogen",
-        "gemini-4-carbon",
+        "gemini-helium",
         "gemini-4-neon",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
         "gemini-3.8-flash",
         "gemini-2.5-pro"
     ]

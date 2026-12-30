@@ -271,5 +271,50 @@ struct AdaptiveMemoryAndNotificationsTests {
         #expect(merged.preferences.scheduleOffsetDays == offset)
         #expect(merged.preferences.manuallyUnlockedDays == manualPreDay7)
         #expect(!merged.preferences.manuallyUnlockedDays.contains(8))
+
+        // Real-calendar streak must NEVER be inflated by scheduleOffsetDays, while schedule debt drops to 0
+        #expect(StreakAndStatsEngine.computeScheduleDebtDays(
+            readings: curriculum.readings,
+            scheduleEffectiveDateBJT: realToday,
+            manuallyUnlockedDays: []
+        ) > 0)
+        #expect(StreakAndStatsEngine.computeScheduleDebtDays(
+            readings: curriculum.readings,
+            scheduleEffectiveDateBJT: shiftedDate,
+            manuallyUnlockedDays: manualPreDay7
+        ) == 0)
+
+        var realStreakReadings = curriculum.readings
+        // Days 1-2 were completed on 2026-12-01 and 2026-12-02; suppose user also completed Day 6 on 2026-12-28 and Day 7 on 2026-12-29
+        if let i6 = realStreakReadings.firstIndex(where: { $0.dayNumber == 6 }) {
+            realStreakReadings[i6].completed = true
+            realStreakReadings[i6].completedAtISO = "2026-12-28T20:00:00+08:00"
+        }
+        if let i7 = realStreakReadings.firstIndex(where: { $0.dayNumber == 7 }) {
+            realStreakReadings[i7].completed = true
+            realStreakReadings[i7].completedAtISO = "2026-12-29T10:00:00+08:00"
+        }
+        let realStats = StreakAndStatsEngine.computeSummaryStats(
+            readings: realStreakReadings,
+            craftNotes: curriculum.craftNotes,
+            asOfDateBJT: shiftedDate,
+            streakAsOfDateBJT: realToday,
+            useActualCompletionDatesForStreak: true
+        )
+        #expect(realStats.currentStreakDays == 2)
+        #expect(realStats.longestStreakDays == 2)
+
+        // Catch-up history unions across devices without losing records
+        var hLocal = localEnv
+        var hRemote = remoteEnv
+        hLocal.preferences.catchUpHistory = [
+            CatchUpAnchorEvent(id: "ev1", usedOnDateBJT: "2026-12-20", anchoredDayNumber: 5, clearedDebtDays: 15, createdAtISO: "2026-12-20T09:00:00Z")
+        ]
+        hRemote.preferences.catchUpHistory = [
+            CatchUpAnchorEvent(id: "ev2", usedOnDateBJT: "2026-12-29", anchoredDayNumber: 7, clearedDebtDays: 22, createdAtISO: "2026-12-29T09:00:00Z")
+        ]
+        let mergedHist = DailyReadingSyncMerger.merge(local: hLocal, remote: hRemote, deviceLabel: "Mac")
+        #expect(mergedHist.preferences.catchUpHistory.map(\.id) == ["ev1", "ev2"])
+        #expect(AICompanionConfiguration.recommendedGeminiModels.contains("gemini-helium"))
     }
 }

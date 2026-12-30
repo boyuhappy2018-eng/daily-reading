@@ -40,6 +40,25 @@ public struct GeminiSeminarTutorView: View {
         return model.isEmpty ? AICompanionConfiguration.defaultGeminiModel : model
     }
 
+    private var seminarGeminiPresets: [(id: String, title: String, subtitle: String)] {
+        [
+            ("gemini-helium", "Helium", "Fast Everyday"),
+            ("gemini-4-neon", "Neon", "Deep Analysis"),
+            ("gemini-4-carbon", "Carbon", "Flagship Reasoning"),
+            ("gemini-4-hydrogen", "Hydrogen", "Classic")
+        ]
+    }
+
+    private var friendlyModelPillLabel: String {
+        switch activeModelLabel.lowercased() {
+        case "gemini-helium": return "Helium"
+        case "gemini-4-neon": return "Neon"
+        case "gemini-4-carbon": return "Carbon"
+        case "gemini-4-hydrogen": return "Hydrogen"
+        default: return activeModelLabel
+        }
+    }
+
     private var scale: Double {
         store.preferences.globalFontScale
     }
@@ -183,15 +202,37 @@ public struct GeminiSeminarTutorView: View {
             }
 
             HStack(spacing: 6) {
-                Text(activeModelLabel)
-                    .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
-                    .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
-                    .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
-                    .background(palette.accent.opacity(0.14))
-                    .foregroundStyle(palette.accent)
-                    .clipShape(Capsule())
-
                 if store.aiConfiguration.provider == .googleGemini {
+                    Menu {
+                        ForEach(seminarGeminiPresets, id: \.id) { preset in
+                            Button {
+                                store.aiConfiguration.modelName = preset.id
+                            } label: {
+                                if activeModelLabel == preset.id {
+                                    Label("\(preset.title) — \(preset.subtitle)", systemImage: "checkmark")
+                                } else {
+                                    Text("\(preset.title) — \(preset.subtitle)")
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(friendlyModelPillLabel)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
+                        .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
+                        .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                        .background(palette.accent.opacity(0.14))
+                        .foregroundStyle(palette.accent)
+                        .clipShape(Capsule())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Switch Gemini model for the next reply (Helium, Neon, Carbon, Hydrogen)")
+                    .accessibilityIdentifier("seminar_model_picker_menu")
+
                     Button {
                         store.aiConfiguration.enableGoogleSearchGrounding.toggle()
                     } label: {
@@ -208,6 +249,14 @@ public struct GeminiSeminarTutorView: View {
                     }
                     .buttonStyle(.plain)
                     .help("Toggle Live Google Search grounding for Gemini Seminar turns")
+                } else {
+                    Text(activeModelLabel)
+                        .font(LiteraryTypography.uiFont(11, weight: .semibold, scale: scale))
+                        .padding(.horizontal, LiteraryTypography.scaled(8, by: scale))
+                        .padding(.vertical, LiteraryTypography.scaled(3, by: scale))
+                        .background(palette.accent.opacity(0.14))
+                        .foregroundStyle(palette.accent)
+                        .clipShape(Capsule())
                 }
             }
         }

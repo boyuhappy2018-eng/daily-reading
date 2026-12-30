@@ -40,7 +40,10 @@ public enum StreakAndStatsEngine {
     public static func computeSummaryStats(
         readings: [ReadingEntryDTO],
         craftNotes: [CraftNoteDTO],
-        asOfDateBJT: String
+        asOfDateBJT: String,
+        streakAsOfDateBJT: String? = nil,
+        useActualCompletionDatesForStreak: Bool = false,
+        timezoneIdentifier: String = BJTScheduler.defaultTimezoneIdentifier
     ) -> SummaryStatsDTO {
         let sorted = readings.scheduled.sorted { $0.dayNumber < $1.dayNumber }
 
@@ -60,7 +63,12 @@ public enum StreakAndStatsEngine {
             : (Double(scoredReadings.reduce(0, +)) / Double(scoredReadings.count))
         let perfectCount = completedReadings.filter { ($0.score ?? 0) >= $0.quiz.count && !$0.quiz.isEmpty }.count
 
-        let streaks = computeStreaks(readings: sorted, asOfDateBJT: asOfDateBJT)
+        let streaks = computeStreaks(
+            readings: sorted,
+            asOfDateBJT: streakAsOfDateBJT ?? asOfDateBJT,
+            useActualCompletionDates: useActualCompletionDatesForStreak,
+            timezoneIdentifier: timezoneIdentifier
+        )
         let completedCraftNotes = craftNotes.filter(\.readCompleted).count
 
         return SummaryStatsDTO(
@@ -75,10 +83,62 @@ public enum StreakAndStatsEngine {
         )
     }
 
+    /// Computes how many scheduled readings strictly before `scheduleEffectiveDateBJT` remain unfinished (and not manually cleared).
+    public static func computeScheduleDebtDays(
+        readings: [ReadingEntryDTO],
+        scheduleEffectiveDateBJT: String,
+        manuallyUnlockedDays: [Int] = []
+    ) -> Int {
+        let manual = Set(manuallyUnlockedDays)
+        return readings.scheduled.filter { entry in
+            entry.dateBJT < scheduleEffectiveDateBJT && !entry.completed && !manual.contains(entry.dayNumber)
+        }.count
+    }
+
     public static func computeStreaks(
         readings: [ReadingEntryDTO],
-        asOfDateBJT: String
+        asOfDateBJT: String,
+        useActualCompletionDates: Bool = false,
+        timezoneIdentifier: String = BJTScheduler.defaultTimezoneIdentifier
     ) -> (current: Int, longest: Int) {
+        if useActualCompletionDates {
+            var completedDates = Set<String>()
+            for entry in readings.scheduled where entry.completed {
+                if let iso = entry.completedAtISO, let parsed = DailyReadingSyncCoder.parseISO(iso) {
+                    completedDates.insert(BJTScheduler.dateStringBJT(from: parsed, timezoneIdentifier: timezoneIdentifier))
+                } else {
+                    completedDates.insert(entry.dateBJT)
+                }
+            }
+            guard !completedDates.isEmpty else { return (0, 0) }
+            let sortedDates = completedDates.sorted()
+            var longest = 0
+            var running = 0
+            var prevDate: String?
+            for d in sortedDates {
+                if let p = prevDate, let diff = BJTScheduler.daysBetween(startBJT: p, endBJT: d, timezoneIdentifier: timezoneIdentifier) {
+                    running = (diff == 1) ? (running + 1) : 1
+                } else {
+                    running = 1
+                }
+                prevDate = d
+                longest = max(longest, running)
+            }
+            var cursor: String?
+            if completedDates.contains(asOfDateBJT) {
+                cursor = asOfDateBJT
+            } else if let yesterday = BJTScheduler.addingDays(-1, toDateBJT: asOfDateBJT, timezoneIdentifier: timezoneIdentifier),
+                      completedDates.contains(yesterday) {
+                cursor = yesterday
+            }
+            var current = 0
+            while let key = cursor, completedDates.contains(key) {
+                current += 1
+                cursor = BJTScheduler.addingDays(-1, toDateBJT: key, timezoneIdentifier: timezoneIdentifier)
+            }
+            return (current, max(longest, current))
+        }
+
         let sorted = readings.scheduled.sorted { $0.dateBJT < $1.dateBJT }
         guard !sorted.isEmpty else { return (0, 0) }
 
